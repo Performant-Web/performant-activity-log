@@ -1,0 +1,33 @@
+<?php
+/**
+ * PHPUnit bootstrap: loads the WordPress test suite (wp-env tests-cli sets WP_TESTS_DIR) and the plugin.
+ *
+ * @package Performant\ActivityLog
+ */
+
+$perflog_tests_dir = getenv( 'WP_TESTS_DIR' );
+if ( ! $perflog_tests_dir ) {
+	$perflog_tests_dir = '/wordpress-phpunit';
+}
+
+if ( ! file_exists( $perflog_tests_dir . '/includes/functions.php' ) ) {
+	fwrite( STDERR, "WordPress test suite not found in {$perflog_tests_dir}. Run the tests inside wp-env (see CLAUDE.md).\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.Security.EscapeOutput.OutputNotEscaped
+	exit( 1 );
+}
+
+// The WordPress test suite reads this exact name.
+define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 2 ) . '/vendor/yoast/phpunit-polyfills' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound
+
+require_once $perflog_tests_dir . '/includes/functions.php';
+
+tests_add_filter(
+	'muplugins_loaded',
+	static function () {
+		require dirname( __DIR__, 2 ) . '/performant-activity-log.php';
+	}
+);
+
+require $perflog_tests_dir . '/includes/bootstrap.php';
+
+// get_plugin_data() for the header tests.
+require_once ABSPATH . 'wp-admin/includes/plugin.php';

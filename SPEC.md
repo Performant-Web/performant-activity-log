@@ -1,0 +1,77 @@
+# SPEC: Performant Activity Log
+
+| Field | Value |
+| --- | --- |
+| Slug | `performant-activity-log` |
+| Status | approved (Mike, 12-12, factory#344) |
+| Last updated | 2026-12-12 |
+| Minimum versions | WordPress 6.8, PHP 8.0 (as cm; factory `research/PRODUCTION_PROFILE.md`) |
+| Research | factory `research/performant-activity-log.md`; data in Performant-Web/plugin-scout |
+| Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
+
+## 1. One-liner
+Who changed what, and when. A fast activity log that never slows your site, never takes it down, and never floods your inbox.
+
+## 2. Who has the problem
+Site owners and agencies who need to answer "who changed this page / setting / plugin, and when" after something breaks or for a client handover; stores that need a record of order and product edits; anyone asked for an audit trail (SOC 2 questionnaires, GDPR records).
+
+## 3. The pains we fix (77 low-star reviews across the top plugins; shares overlap)
+- **P1 Crashes and slowdowns (47%):** fatal errors after updates, four updates in a month, logging that adds work to every page load.
+- **P2 Paywalled basics (26%):** "doesn't really have features, you need Premium"; retention and search behind a paywall.
+- **P3 Nags and noise (22%):** notices outside the plugin's pages; "40 emails a week"; log tables full of transient and option churn nobody asked for.
+- **P4 Trust:** an activity log that misses events, or that logs secrets, is worse than none.
+
+## 4. Competitors and our angle
+Simple History (300k+, 4.9★) is excellent and free-first; WP Activity Log (300k+) is the enterprise one with a heavy Pro. The market is large (978k+ installs across 13 plugins). **Our angle:** Simple History's honesty with a performance promise competitors can't make (zero added work on page loads, write-once at shutdown, bounded tables), no nags, retention and search free, and Pro only for alerts, export and external storage.
+
+## 5. Must never
+1. Log passwords, tokens, API keys, nonces or secret option values. Mask by key pattern (`*password*`, `*secret*`, `*token*`, `*key*`) and by WordPress's known sensitive options; the masking list is public and extensible.
+2. Add work to a front-end page load beyond buffering events in memory; write once at `shutdown`, in one query. On cron-time and REST requests the same.
+3. Flood the inbox: free sends no email; Pro alerts are digests with per-rule rate limits, never one email per event.
+4. Let the table grow without bound: a row cap and a retention period are always on (defaults below), pruned by a daily event in small batches.
+5. Log transient and cache churn, cron ticks, or our own writes. The ignore list is on by default and editable.
+6. Show a notice outside the plugin's own screen, or an admin-bar item.
+
+## 6. Scope
+**Free (v0.1):**
+- **F1 Record:** logins and failed logins (rate-limited per IP/user), content (posts, pages, CPTs: create, edit, publish, trash, delete, with a before/after diff for title, content, status, slug), media, comments moderation, users (create, role change, delete, profile), plugins and themes (install, activate, update, delete), core updates, settings changes (option key, masked values), WooCommerce products, orders and settings when WooCommerce is active, multisite network actions. Each event: who (user or "system/cron/WP-CLI"), what, when (UTC, shown local), where (IP, user agent summarised), and context (object type and ID, link).
+- **F2 Browse:** one screen, newest first, with search and filters (user, type, object, date range), a diff view for content and settings changes, keyboard-accessible; a dashboard widget **off** by default.
+- **F3 Retention:** keep 60 days or 10,000 rows (whichever first) by default; both configurable; pruning daily in batches of 500; a status line "rows, oldest, last prune".
+- **F4 Privacy:** IP storage optional (default on, since it is the point of a log; anonymised to /24 or /64 with one switch); exporter and eraser integration; a per-user "my activity" view in the profile.
+- **F5 WP-CLI:** `wp performant-log list --user= --type= --since=`, `--format=json|csv`.
+- **F6 Developer API:** `perflog_record( $event )` for other plugins; `perflog_ignore` filter; stable event types documented.
+
+**Pro (later, candidates):** alert digests by rule (hourly/daily, email or webhook), export (CSV, JSON, scheduled), session view and forced logout, external storage (syslog, S3-compatible, Logtail), longer retention and search across archives, per-site policies on multisite.
+
+## 7. Design
+- One custom table `perflog_events` (id, ts, user_id, user_label, type, action, object_type, object_id, summary, data JSON, ip, ua_short, site_id), indexed on (ts), (user_id, ts), (type, ts), (object_type, object_id). No `wp_options` writes per event.
+- Buffer in memory per request; one multi-row INSERT at shutdown; if the table is missing, skip silently and show Repair on the status screen (SPEC §8-style, as cm's run log).
+- Diffs computed at write time for text fields with a size cap (store a hash and the first N KB).
+- Login brute-force noise: failed logins collapsed per IP/user per 10 minutes with a count.
+
+## 8. Performance budget
+- Front-end page load: +0 queries when nothing changed; +1 INSERT at shutdown when something did; under 2 ms added.
+- Admin screens: +0 queries on screens other than ours.
+- The log screen with 10,000 rows: under 300 ms server time, 5 queries or fewer; with 200k rows (large fixture) under 600 ms.
+- Daily prune: batched; never a full-table DELETE.
+
+## 9. Compatibility and tests
+- WordPress oldest-supported/most-common/newest; multisite; WooCommerce current and one back; object cache on and off.
+- PHPUnit: masking (a settings change containing a key never reaches the table), buffering and single write, retention/prune, ignore list, exporter/eraser, every recorded event type.
+- Playwright: edit a page → the event with a diff; a failed login burst → one collapsed row; filters; the org pain suite reproduces P1–P3 (a page load with the plugin active adds no queries).
+- Large fixture: 200k rows, screen and prune within budget (§8).
+
+## 10. Privacy, security, install
+- No outside connections. IPs are personal data: documented, optional, anonymisable, erased by the eraser.
+- The table is readable only by `manage_options` (filterable); the per-user view shows only the user's own rows.
+- Uninstall drops the table and options unless the user keeps the log.
+
+## 11. Decisions (Mike, 12-12; factory#344)
+
+Approved with every recommendation accepted.
+
+1. **Default retention:** 60 days or 10,000 rows, whichever comes first (F3); Pro extends.
+2. **IP storage default:** on, full IP, with the anonymise switch on the settings screen and in the readme's privacy section (F4).
+3. **WooCommerce events:** free (F1). Pro is alerts, export and external storage.
+4. **Diff storage cap:** 64 KB per field (§7).
+5. **Name and slug:** "Performant Activity Log", `performant-activity-log`.
