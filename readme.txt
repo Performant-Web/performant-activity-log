@@ -13,8 +13,22 @@ Who changed what, and when: a fast WordPress activity log that never slows your 
 
 Performant Activity Log is in development and not yet released.
 
+== Frequently Asked Questions ==
+
+= What is never logged? =
+
+Passwords, tokens, API keys, nonces and other secrets. Before an event is stored, every value is checked and secrets are replaced with `[masked]`:
+
+* Any field whose name contains, in any letter case: `password`, `passwd`, `pwd`, `secret`, `token`, `key`, `nonce`, `salt`, `credential`, `authorization`, `cookie` or `session`. The whole value is masked, even when it is a list of settings.
+* WordPress's known sensitive names: `user_pass`, `user_activation_key`, `mailserver_login`, `mailserver_pass`, `recovery_keys`, `_application_passwords` and `session_tokens`.
+* Any value shaped like a credential, whatever its field: private keys (`-----BEGIN … PRIVATE KEY-----`), JSON Web Tokens, and keys starting `sk_live_`, `sk_test_`, `rk_live_`, `ghp_`, `github_pat_`, `xoxb-`, `xoxp-` or `AKIA`.
+* Values inside JSON text are checked the same way. Serialized PHP values are never opened: the log records only their size.
+
+Developers can extend both lists with the `perflog_sensitive_patterns` filter (parts of a name) and the `perflog_sensitive_options` filter (exact names).
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
 * The events table: created on activation (and repaired from the admin when its version changes), written in one query per request, read newest first with filters.
+* Secrets are masked before anything is logged; the list is in the FAQ.
