@@ -28,6 +28,9 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		// Admin requests only: a front-end request never checks the schema version (SPEC §8).
+		add_action( 'admin_init', array( Store::class, 'maybe_upgrade' ) );
+
 		/**
 		 * Fires once the plugin has booted.
 		 */

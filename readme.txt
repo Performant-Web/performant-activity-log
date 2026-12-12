@@ -17,3 +17,4 @@ Performant Activity Log is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* The events table: created on activation (and repaired from the admin when its version changes), written in one query per request, read newest first with filters.
