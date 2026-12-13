@@ -47,6 +47,7 @@ Simple History (300k+, 4.9★) is excellent and free-first; WP Activity Log (300
 - One custom table `perflog_events` (id, ts, user_id, user_label, type, action, object_type, object_id, summary, data JSON, ip, ua_short, site_id), indexed on (ts), (user_id, ts), (type, ts), (object_type, object_id). No `wp_options` writes per event.
 - Buffer in memory per request; one multi-row INSERT at shutdown; if the table is missing, skip silently and show Repair on the status screen (SPEC §8-style, as cm's run log).
 - Diffs computed at write time for text fields with a size cap (store a hash and the first N KB).
+- `Masker` (`src/Masker.php`): pure functions that replace secret values with `[masked]` before an event is buffered (§5.1); patterns and known names extensible by `perflog_sensitive_patterns` and `perflog_sensitive_options`, listed in the readme FAQ.
 - Login brute-force noise: failed logins collapsed per IP/user per 10 minutes with a count.
 
 ## 8. Performance budget
