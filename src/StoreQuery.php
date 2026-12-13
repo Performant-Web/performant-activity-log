@@ -45,6 +45,15 @@ final class StoreQuery {
 	}
 
 	/**
+	 * Each user and label that has events on this site, for the log screen's User filter.
+	 *
+	 * @param string $table Events table.
+	 */
+	public static function users_sql( string $table ): string {
+		return "SELECT DISTINCT user_id, user_label FROM {$table} WHERE " . self::where( array() ) . ' ORDER BY user_label LIMIT 500';
+	}
+
+	/**
 	 * The WHERE clause, prepared; `1=1` when nothing filters.
 	 *
 	 * @param array<string, mixed> $args {

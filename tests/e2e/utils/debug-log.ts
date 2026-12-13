@@ -50,3 +50,17 @@ export function e2eEvents( action: 'add' | 'remove' ): void {
 export function e2eLog( action: 'add' | 'empty' | 'drop' | 'remove' ): void {
 	testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/log.php ${ action }` );
 }
+
+/** Test-only events table for the log screen (tests/e2e/fixtures/log-events.php): 55 known events, or no table. */
+export function logEvents( action: 'seed' | 'drop' ): void {
+	testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/log-events.php ${ action }` );
+}
+
+/** Test-only editor account (no manage_options). The password is letters and digits only. */
+export function editorAccount( action: 'create' | 'delete', login: string, password = '' ): void {
+	testsCli(
+		action === 'create'
+			? `wp user create ${ login } ${ login }@example.com --role=editor --user_pass=${ password }`
+			: `wp user delete ${ login } --yes`
+	);
+}

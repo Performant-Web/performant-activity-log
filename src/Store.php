@@ -147,6 +147,23 @@ KEY object (object_type,object_id)
 	}
 
 	/**
+	 * The users who have events on this site, as user ID => their labels, in one query. A user ID
+	 * can have more than one label: user 0 is WP-CLI, Cron and System, and a user may be renamed.
+	 *
+	 * @return array<int, string[]>
+	 */
+	public static function users(): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- StoreQuery prepares it.
+		$rows  = $wpdb->get_results( StoreQuery::users_sql( self::table() ), ARRAY_A );
+		$users = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$users[ (int) $row['user_id'] ][] = (string) $row['user_label'];
+		}
+		return $users;
+	}
+
+	/**
 	 * One event as the column values in INSERT order, each string cut to fit its column.
 	 *
 	 * @param array<string, mixed> $event Event row.

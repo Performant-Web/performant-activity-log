@@ -1,0 +1,167 @@
+import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { editorAccount, logEvents } from './utils/debug-log';
+
+// Tools → Activity Log (#5). The events come from tests/e2e/fixtures/log-events.php: 53 content
+// edits by admin, one plugin activation by WP-CLI (the oldest, 2026-10-01) and one settings change
+// by editor_jo (the newest): 55 in all.
+const SCREEN = 'tools.php?page=perflog';
+const PLUGIN = 'performant-activity-log/performant-activity-log';
+const MISSING = 'The log table is missing. Repair creates it again; your settings are kept.';
+
+test.describe( 'Log screen', () => {
+	test.beforeEach( async ( { requestUtils } ) => {
+		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'active' } } );
+		logEvents( 'seed' );
+	} );
+
+	test( 'lists events newest first, 50 a page', async ( { admin, page } ) => {
+		await admin.visitAdminPage( SCREEN );
+		await expect( page.getByRole( 'heading', { level: 1, name: 'Activity Log' } ) ).toBeVisible();
+		const events = page.locator( 'tr.perflog-event' );
+		await expect( events ).toHaveCount( 50 );
+		await expect( events.nth( 0 ) ).toContainText( 'Changed the site title' );
+		await expect( events.nth( 1 ) ).toContainText( 'Updated “Post 53”' );
+		await expect( page.locator( '.displaying-num' ) ).toHaveText( '55 events' );
+		await expect( events.nth( 0 ).locator( 'time' ) ).toHaveAttribute( 'datetime', '2026-11-20T09:00:00Z' );
+
+		await page.locator( '.perflog-pages' ).getByRole( 'link', { name: '2', exact: true } ).click();
+		await expect( events ).toHaveCount( 5 );
+		await expect( events.nth( 0 ) ).toContainText( 'Updated “Post 04”' );
+		await expect( events.nth( 4 ) ).toContainText( 'Activated Akismet Anti-spam' );
+	} );
+
+	test( 'search, each filter and Clear filters', async ( { admin, page } ) => {
+		const events = page.locator( 'tr.perflog-event' );
+		await admin.visitAdminPage( SCREEN );
+		await expect( page.getByRole( 'link', { name: 'Clear filters' } ) ).toHaveCount( 0 );
+
+		await page.getByLabel( 'Search the log', { exact: true } ).fill( 'Akismet' );
+		await page.getByRole( 'button', { name: 'Filter', exact: true } ).click();
+		await expect( events ).toHaveCount( 1 );
+		await expect( events.nth( 0 ) ).toContainText( 'Activated Akismet Anti-spam' );
+
+		await page.getByRole( 'link', { name: 'Clear filters' } ).click();
+		await expect( page.locator( '.displaying-num' ) ).toHaveText( '55 events' );
+
+		await page.getByLabel( 'User', { exact: true } ).selectOption( { label: 'editor_jo' } );
+		await page.getByRole( 'button', { name: 'Filter', exact: true } ).click();
+		await expect( events ).toHaveCount( 1 );
+		await expect( events.nth( 0 ) ).toContainText( 'Changed the site title' );
+		await page.getByRole( 'link', { name: 'Clear filters' } ).click();
+
+		await page.getByLabel( 'Type', { exact: true } ).selectOption( 'plugin' );
+		await page.getByRole( 'button', { name: 'Filter', exact: true } ).click();
+		await expect( events ).toHaveCount( 1 );
+		await expect( events.nth( 0 ) ).toContainText( 'Activated Akismet Anti-spam' );
+		await page.getByRole( 'link', { name: 'Clear filters' } ).click();
+
+		await page.getByLabel( 'From', { exact: true } ).fill( '2026-11-20' );
+		await page.getByLabel( 'To', { exact: true } ).fill( '2026-11-30' );
+		await page.getByRole( 'button', { name: 'Filter', exact: true } ).click();
+		await expect( events ).toHaveCount( 1 );
+		await expect( events.nth( 0 ) ).toContainText( 'Changed the site title' );
+
+		await page.getByLabel( 'Search the log', { exact: true } ).fill( 'nothing like this' );
+		await page.getByRole( 'button', { name: 'Filter', exact: true } ).click();
+		await expect( page.getByText( 'No events match these filters.' ) ).toBeVisible();
+
+		await page.getByRole( 'link', { name: 'Clear filters' } ).click();
+		await expect( page.locator( '.displaying-num' ) ).toHaveText( '55 events' );
+		await expect( page.getByRole( 'link', { name: 'Clear filters' } ) ).toHaveCount( 0 );
+	} );
+
+	test( 'Who links to the user, details link to the item', async ( { admin, page } ) => {
+		const events = page.locator( 'tr.perflog-event' );
+		await admin.visitAdminPage( SCREEN );
+		await events.nth( 0 ).getByRole( 'link', { name: 'editor_jo' } ).click();
+		await expect( events ).toHaveCount( 1 );
+		await page.getByRole( 'link', { name: 'Clear filters' } ).click();
+
+		await events.nth( 1 ).getByRole( 'button', { name: /^Details/ } ).click();
+		await page.locator( 'tr.perflog-details:visible' ).getByRole( 'link', { name: 'Show everything for this item' } ).click();
+		await expect( events ).toHaveCount( 1 );
+		await expect( events.nth( 0 ) ).toContainText( 'Updated “Post 53”' );
+	} );
+
+	test( 'Tab reaches Details; Enter opens it', async ( { admin, page } ) => {
+		await admin.visitAdminPage( SCREEN );
+		const first = page.locator( 'tr.perflog-event' ).nth( 0 );
+		const details = first.getByRole( 'button', { name: /^Details/ } );
+		await expect( details ).toHaveAttribute( 'aria-expanded', 'false' );
+		await expect( page.locator( 'tr.perflog-details' ).nth( 0 ) ).toBeHidden();
+
+		await first.getByRole( 'link', { name: 'editor_jo' } ).focus();
+		await page.keyboard.press( 'Tab' );
+		await expect( details ).toBeFocused();
+		await page.keyboard.press( 'Enter' );
+
+		await expect( details ).toHaveAttribute( 'aria-expanded', 'true' );
+		const row = page.locator( 'tr.perflog-details' ).nth( 0 );
+		await expect( row ).toBeVisible();
+		await expect( row ).toContainText( 'Our site' );
+		await expect( row ).toContainText( 'Safari on macOS' );
+		await expect( row ).toContainText( 'blogname' );
+
+		await page.keyboard.press( 'Enter' );
+		await expect( details ).toHaveAttribute( 'aria-expanded', 'false' );
+		await expect( row ).toBeHidden();
+	} );
+
+	test( 'our assets and nothing in the admin bar elsewhere', async ( { admin, page } ) => {
+		await admin.visitAdminPage( 'index.php' );
+		await expect( page.locator( 'link[href*="admin-log.css"], script[src*="admin-log.js"]' ) ).toHaveCount( 0 );
+		await admin.visitAdminPage( SCREEN );
+		await expect( page.locator( 'link[href*="admin-log.css"]' ) ).toHaveCount( 1 );
+		await expect( page.locator( '#wpadminbar [id*="perflog"]' ) ).toHaveCount( 0 );
+	} );
+
+	test( 'missing table: notice and Repair on this screen only', async ( { admin, page } ) => {
+		logEvents( 'drop' );
+		for ( const screen of [ 'index.php', 'plugins.php', 'tools.php' ] ) {
+			await admin.visitAdminPage( screen );
+			await expect( page.getByText( MISSING ) ).toHaveCount( 0 );
+		}
+
+		await admin.visitAdminPage( SCREEN );
+		await expect( page.getByText( MISSING ) ).toBeVisible();
+		await page.getByRole( 'button', { name: 'Repair' } ).click();
+
+		await expect( page.getByText( 'The log table is back.' ) ).toBeVisible();
+		await expect( page.getByText( MISSING ) ).toHaveCount( 0 );
+		await expect( page.getByText( 'Nothing logged yet. Events appear here as people change things on your site.' ) ).toBeVisible();
+	} );
+} );
+
+test.describe( 'Log screen without the capability', () => {
+	test.use( { storageState: { cookies: [], origins: [] } } );
+	const login = 'perflog_e2e_editor';
+	const password = `E2e${ Date.now() }x${ Math.floor( Math.random() * 1e9 ) }`;
+
+	test.beforeAll( () => {
+		try {
+			editorAccount( 'delete', login );
+		} catch {
+			// Not there: the usual case.
+		}
+		editorAccount( 'create', login, password );
+	} );
+
+	test.afterAll( () => {
+		editorAccount( 'delete', login );
+	} );
+
+	test( 'an editor has no menu item and is not allowed in', async ( { page } ) => {
+		await page.goto( '/wp-login.php' );
+		await page.locator( '#user_login' ).fill( login );
+		await page.locator( '#user_pass' ).fill( password );
+		await page.locator( '#wp-submit' ).click();
+		await expect( page.locator( '#wpadminbar' ) ).toBeVisible();
+
+		await page.goto( '/wp-admin/tools.php' );
+		await expect( page.locator( '#adminmenu a[href="tools.php?page=perflog"]' ) ).toHaveCount( 0 );
+
+		const response = await page.goto( `/wp-admin/${ SCREEN }` );
+		expect( response?.status() ).toBe( 403 );
+		await expect( page.getByText( 'Sorry, you are not allowed to access this page.' ) ).toBeVisible();
+	} );
+} );

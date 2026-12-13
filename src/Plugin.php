@@ -31,6 +31,10 @@ final class Plugin {
 		// Admin requests only: a front-end request never checks the schema version (SPEC §8).
 		add_action( 'admin_init', array( Store::class, 'maybe_upgrade' ) );
 
+		if ( is_admin() ) {
+			( new Admin\LogScreen() )->hook();
+		}
+
 		// Early, so a filter at the default priority can let an ignored event through.
 		add_filter( 'perflog_ignore', array( Recorder::class, 'ignore_by_default' ), 5, 2 );
 
