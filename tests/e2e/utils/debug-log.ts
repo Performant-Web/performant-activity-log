@@ -69,3 +69,8 @@ export function editorAccount( action: 'create' | 'delete', login: string, passw
 export function loginEvents( action: 'reset' | 'read' ): string {
 	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/login-events.php ${ action }` );
 }
+
+/** Test-only: empty the events table, or read one post's content events (tests/e2e/fixtures/content-events.php). */
+export function contentEvents( action: 'reset' | 'read', postId = 0 ): string {
+	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/content-events.php ${ action } ${ action === 'read' ? String( postId ) : '' }` );
+}

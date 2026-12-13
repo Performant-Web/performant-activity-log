@@ -59,4 +59,5 @@ The time, the user (or WP-CLI, Cron or System), the IP address and a short brows
 * Secrets are masked before anything is logged; the list is in the FAQ.
 * Tools → Activity Log: every event, newest first, 50 a page, with a search box, User, Type and date filters, and a Details button per event. When the log table is missing, a Repair button there creates it again. The `perflog_view_capability` filter changes who can see the log (default `manage_options`).
 * Logins, logouts, failed logins (collapsed per IP address and user for 10 minutes, with a count) and password resets; users created, deleted, given a new role, or edited.
+* Posts, pages and custom post types created, edited, published (also by cron), moved to the trash and deleted, with the old and new title, content, status and slug of each edit (64 KB per value at most).
 * Events are buffered in memory and written once at the end of the request; `perflog_record()`, `perflog_ignore` and `perflog_ip` for developers.
