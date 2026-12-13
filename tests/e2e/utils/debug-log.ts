@@ -79,3 +79,8 @@ export function contentEvents( action: 'reset' | 'read', postId = 0 ): string {
 export function pluginEvents( action: 'reset' | 'read', file: string ): string {
 	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/plugin-events.php ${ action } ${ file }` );
 }
+
+/** Test-only: a pending comment and an image, the media and comment events, or cleanup (tests/e2e/fixtures/media-comment-events.php). */
+export function mediaCommentEvents( action: 'setup' | 'read' | 'cleanup' ): string {
+	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/media-comment-events.php ${ action }` );
+}

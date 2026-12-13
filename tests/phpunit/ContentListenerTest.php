@@ -7,6 +7,7 @@
 
 namespace Performant\ActivityLog\Tests;
 
+use Performant\ActivityLog\Recorder;
 use Performant\ActivityLog\Store;
 
 require_once __DIR__ . '/RecorderTestCase.php';
@@ -228,8 +229,10 @@ class ContentListenerTest extends RecorderTestCase {
 			)
 		);
 		wp_delete_attachment( $attachment, true );
+		Recorder::flush();
 
-		$this->assertSame( array(), $this->flushed_rows() );
+		// Attachments are media events (Listeners\Media), never content events.
+		$this->assertSame( array(), Store::query( array( 'type' => 'content' ) )['rows'] );
 	}
 
 	public function test_a_password_is_named_and_never_stored() {

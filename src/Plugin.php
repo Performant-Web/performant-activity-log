@@ -40,6 +40,9 @@ final class Plugin {
 		( new Listeners\Users() )->hook();
 		// Every request: posts are saved from the editor, over REST, by cron and by WP-CLI.
 		( new Listeners\Content() )->hook();
+		// Every request: media is edited over REST and admin-ajax, and comments are moderated by cron.
+		( new Listeners\Media() )->hook();
+		( new Listeners\Comments() )->hook();
 		// Every request: automatic updates run under cron, and WP-CLI installs and updates too.
 		( new Listeners\Extensions() )->hook();
 
