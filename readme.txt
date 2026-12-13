@@ -26,9 +26,27 @@ Passwords, tokens, API keys, nonces and other secrets. Before an event is stored
 
 Developers can extend both lists with the `perflog_sensitive_patterns` filter (parts of a name) and the `perflog_sensitive_options` filter (exact names).
 
+= Does logging slow my site down? =
+
+No. Events are held in memory during the request and written once, in a single query, when the request ends. A page where nothing is logged runs no extra query. At most 100 events are kept per request; if more happen, one entry says how many were not recorded.
+
+= What is ignored? =
+
+Changes to transients, the `cron` and `rewrite_rules` options, Action Scheduler's options, and this plugin's own settings: they change all the time and say nothing about who did what.
+
+= Can my plugin add events to the log? =
+
+Yes. Call `perflog_record()` (check `function_exists( 'perflog_record' )` first) with an array:
+
+* `type`, `action` and `summary` are required. `type` and `action` are 1 to 40 characters of a-z, 0-9, `_` and `-`. The stable types are `auth`, `content`, `media`, `comment`, `user`, `plugin`, `theme`, `core`, `setting`, `woocommerce`, `network` and `system`; you may use your own.
+* `object_type`, `object_id`, `data` (an array), `user_id` and `user_label` are optional.
+
+The time, the user (or WP-CLI, Cron or System), the IP address and a short browser summary are filled in for you, and secrets in `data` are masked. The `perflog_ignore` filter (`false`, the event) can drop any event, or return `false` to keep one the default list would ignore. The `perflog_ip` filter changes the stored IP address, for example behind a trusted proxy: by default only the connecting address is used, never a forwarded header.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
 * The events table: created on activation (and repaired from the admin when its version changes), written in one query per request, read newest first with filters.
 * Secrets are masked before anything is logged; the list is in the FAQ.
+* Events are buffered in memory and written once at the end of the request; `perflog_record()`, `perflog_ignore` and `perflog_ip` for developers.
