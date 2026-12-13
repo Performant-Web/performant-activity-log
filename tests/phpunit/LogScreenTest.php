@@ -1,0 +1,312 @@
+<?php
+/**
+ * The log screen: rendering, escaping, filters, the missing table, the query budget and where
+ * our assets load.
+ *
+ * @package Performant\ActivityLog
+ */
+
+namespace Performant\ActivityLog\Tests;
+
+use Performant\ActivityLog\Admin\LogFilters;
+use Performant\ActivityLog\Admin\LogScreen;
+use Performant\ActivityLog\Store;
+
+require_once __DIR__ . '/StoreTestCase.php';
+
+/**
+ * Covers Admin\LogScreen, Admin\LogFilters and Admin\LogTable.
+ */
+class LogScreenTest extends StoreTestCase {
+
+	/**
+	 * The screen under test.
+	 *
+	 * @var LogScreen
+	 */
+	private LogScreen $screen;
+
+	public function set_up() {
+		parent::set_up();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->screen = new LogScreen();
+		$_GET         = array( 'page' => LogScreen::SLUG );
+	}
+
+	public function tear_down() {
+		$_GET = array();
+		wp_dequeue_style( LogScreen::HANDLE );
+		wp_dequeue_script( LogScreen::HANDLE );
+		parent::tear_down();
+	}
+
+	/**
+	 * The screen's HTML.
+	 */
+	private function render(): string {
+		ob_start();
+		$this->screen->render();
+		return (string) ob_get_clean();
+	}
+
+	public function test_lists_events_newest_first_with_local_time_and_utc_datetime(): void {
+		update_option( 'timezone_string', 'Europe/Paris' );
+		Store::insert_many(
+			array(
+				$this->event( self::timed( 'Older one', '2026-12-01 10:00:00' ) ),
+				$this->event( self::timed( 'Newer one', '2026-12-02 10:00:00' ) ),
+			)
+		);
+
+		$html = $this->render();
+
+		$this->assertLessThan( strpos( $html, 'Older one' ), strpos( $html, 'Newer one' ) );
+		$this->assertStringContainsString( '<time datetime="2026-12-02T10:00:00Z">', $html );
+		$this->assertStringContainsString( '11:00', $html, 'Paris is UTC+1 in December.' );
+	}
+
+	public function test_summary_and_data_holding_script_are_escaped(): void {
+		Store::insert_many(
+			array(
+				$this->event(
+					array(
+						'summary' => '<script>alert(1)</script>',
+						'data'    => array(
+							'<b>name</b>' => '<script>alert(2)</script>',
+							'nested'      => array( '<img src=x onerror=alert(3)>' ),
+						),
+					)
+				),
+			)
+		);
+
+		$html = $this->render();
+
+		$this->assertStringNotContainsString( '<script>', $html );
+		$this->assertStringNotContainsString( '<b>name', $html );
+		$this->assertStringNotContainsString( '<img', $html );
+		$this->assertStringContainsString( '&lt;script&gt;alert(1)&lt;/script&gt;', $html );
+		$this->assertStringContainsString( '&lt;script&gt;alert(2)&lt;/script&gt;', $html );
+	}
+
+	public function test_details_row_has_a_button_the_data_browser_and_object(): void {
+		Store::insert_many( array( $this->event( array( 'data' => array( 'option' => 'blogname' ) ) ) ) );
+
+		$html = $this->render();
+
+		$this->assertMatchesRegularExpression( '/<button type="button" class="button-link perflog-toggle" aria-expanded="false" aria-controls="perflog-details-\d+">/', $html );
+		$this->assertStringContainsString( '<dt>option</dt><dd>blogname</dd>', $html );
+		$this->assertStringContainsString( 'Firefox on Linux', $html );
+		$this->assertStringContainsString( 'object_type=post&#038;object_id=42', $html );
+		$this->assertStringContainsString( 'Show everything for this item', $html );
+	}
+
+	public function test_empty_states(): void {
+		$this->assertStringContainsString( 'Nothing logged yet. Events appear here as people change things on your site.', $this->render() );
+
+		Store::insert_many( array( $this->event() ) );
+		$_GET['s'] = 'no such thing';
+		$html      = $this->render();
+		$this->assertStringContainsString( 'No events match these filters.', $html );
+		$this->assertStringContainsString( 'Clear filters', $html );
+	}
+
+	public function test_clear_filters_shows_only_when_a_filter_is_set(): void {
+		Store::insert_many( array( $this->event() ) );
+		$this->assertStringNotContainsString( 'Clear filters', $this->render() );
+	}
+
+	public function test_filters_become_query_args_with_local_dates_in_utc(): void {
+		update_option( 'timezone_string', 'Europe/Paris' );
+		$filters = new LogFilters(
+			array(
+				's'       => ' hello ',
+				'user_id' => '0',
+				'type'    => 'plugin',
+				'from'    => '2026-12-01',
+				'to'      => '2026-12-02',
+				'paged'   => '3',
+			)
+		);
+
+		$args = $filters->query_args();
+
+		$this->assertSame( 'hello', $args['search'] );
+		$this->assertSame( 0, $args['user_id'] );
+		$this->assertSame( 'plugin', $args['type'] );
+		$this->assertSame( '2026-11-30 23:00:00', $args['since'] );
+		$this->assertSame( '2026-12-02 22:59:59', $args['until'] );
+		$this->assertSame( 3, $args['page'] );
+		$this->assertSame( LogScreen::PER_PAGE, $args['per_page'] );
+		$this->assertTrue( $filters->is_filtered() );
+	}
+
+	public function test_invalid_filter_values_are_ignored(): void {
+		$request = array(
+			'user_id' => 'x',
+			'type'    => 'Bad Type!',
+			'from'    => '2026-13-45',
+			'to'      => 'today',
+		);
+		$args    = ( new LogFilters( $request ) )->query_args();
+
+		$this->assertArrayNotHasKey( 'user_id', $args );
+		$this->assertArrayNotHasKey( 'type', $args );
+		$this->assertArrayNotHasKey( 'since', $args );
+		$this->assertArrayNotHasKey( 'until', $args );
+	}
+
+	public function test_user_select_lists_each_user_once(): void {
+		Store::insert_many(
+			array(
+				$this->event( self::by( 0, 'WP-CLI' ) ),
+				$this->event( self::by( 0, 'Cron' ) ),
+				$this->event( self::by( 7, 'editor_jo' ) ),
+				$this->event( self::by( 7, 'editor_jo' ) ),
+			)
+		);
+
+		$html = $this->render();
+
+		$this->assertStringContainsString( '<option value="0">Cron, WP-CLI</option>', $html );
+		$this->assertSame( 1, substr_count( $html, '<option value="7">editor_jo</option>' ) );
+	}
+
+	public function test_missing_table_shows_the_repair_notice(): void {
+		$this->drop_table();
+
+		$html = $this->render();
+
+		$this->assertStringContainsString( 'The log table is missing. Repair creates it again; your settings are kept.', $html );
+		$this->assertStringContainsString( 'name="action" value="perflog_repair"', $html );
+		$this->assertStringContainsString( 'name="_wpnonce"', $html );
+		$this->assertStringNotContainsString( '<table', $html );
+	}
+
+	public function test_no_notice_on_other_screens(): void {
+		$this->drop_table();
+		$this->screen->hook();
+
+		ob_start();
+		do_action( 'admin_notices' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's hook, fired as the admin does.
+		do_action( 'all_admin_notices' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's hook, fired as the admin does.
+		$this->assertSame( '', ob_get_clean() );
+	}
+
+	public function test_without_the_capability_nothing_renders(): void {
+		Store::insert_many( array( $this->event() ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+
+		$this->assertSame( '', $this->render() );
+	}
+
+	public function test_capability_is_filterable(): void {
+		add_filter( 'perflog_view_capability', static fn() => 'edit_posts' );
+		$this->assertSame( 'edit_posts', LogScreen::capability() );
+		remove_all_filters( 'perflog_view_capability' );
+		$this->assertSame( 'manage_options', LogScreen::capability() );
+	}
+
+	public function test_assets_load_on_our_screen_only(): void {
+		set_current_screen( 'tools' );
+		$this->screen->add_menu();
+
+		$this->screen->enqueue( 'index.php' );
+		$this->screen->enqueue( 'tools.php' );
+		$this->assertFalse( wp_style_is( LogScreen::HANDLE ) );
+		$this->assertFalse( wp_script_is( LogScreen::HANDLE ) );
+
+		$this->screen->enqueue( get_plugin_page_hookname( LogScreen::SLUG, 'tools.php' ) );
+		$this->assertTrue( wp_style_is( LogScreen::HANDLE ) );
+		$this->assertTrue( wp_script_is( LogScreen::HANDLE ) );
+	}
+
+	public function test_admin_bar_has_no_item_of_ours(): void {
+		require_once ABSPATH . WPINC . '/class-wp-admin-bar.php';
+		$this->screen->hook();
+		$bar = new \WP_Admin_Bar();
+		do_action_ref_array( 'admin_bar_menu', array( &$bar ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's hook, fired as the admin does.
+
+		foreach ( array_keys( (array) $bar->get_nodes() ) as $id ) {
+			$this->assertStringNotContainsString( 'perflog', (string) $id );
+		}
+		$this->assertFalse( has_action( 'admin_bar_menu', array( $this->screen, 'add_menu' ) ) );
+	}
+
+	public function test_ten_thousand_rows_render_within_budget(): void {
+		$this->seed( 10000 );
+		$_GET['paged'] = '3';
+
+		global $wpdb;
+		$ours  = 0;
+		$count = static function ( $sql ) use ( &$ours ) {
+			// "perflog", not the table name: SHOW TABLES LIKE escapes its underscores.
+			$ours += str_contains( (string) $sql, 'perflog' ) ? 1 : 0;
+			return $sql;
+		};
+		add_filter( 'query', $count );
+		$start = microtime( true );
+		$html  = $this->render();
+		$ms    = ( microtime( true ) - $start ) * 1000;
+		remove_filter( 'query', $count );
+
+		fwrite( STDERR, sprintf( "\nLog screen, 10,000 rows: %.1f ms, %d queries on the table.\n", $ms, $ours ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+		$this->assertLessThanOrEqual( 5, $ours );
+		$this->assertLessThan( 300, $ms );
+		$this->assertSame( LogScreen::PER_PAGE, substr_count( $html, 'class="perflog-event"' ) );
+		$this->assertStringContainsString( '10,000 events', $html );
+		$this->assertSame( '', $wpdb->last_error );
+	}
+
+	/**
+	 * Columns for an event with this summary and time.
+	 *
+	 * @param string $summary Summary.
+	 * @param string $ts      UTC time.
+	 * @return array<string, string>
+	 */
+	private static function timed( string $summary, string $ts ): array {
+		return array(
+			'summary' => $summary,
+			'ts'      => $ts,
+		);
+	}
+
+	/**
+	 * Columns for an event by this user.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $label   User label.
+	 * @return array<string, int|string>
+	 */
+	private static function by( int $user_id, string $label ): array {
+		return array(
+			'user_id'    => $user_id,
+			'user_label' => $label,
+		);
+	}
+
+	/**
+	 * Write events in batches of 1,000, one minute apart.
+	 *
+	 * @param int $count Events to write.
+	 */
+	private function seed( int $count ): void {
+		$base = strtotime( '2026-01-01 00:00:00 UTC' );
+		for ( $done = 0; $done < $count; $done += 1000 ) {
+			$batch = array();
+			$last  = min( $count, $done + 1000 );
+			for ( $i = $done; $i < $last; $i++ ) {
+				$batch[] = $this->event(
+					array(
+						'ts'      => gmdate( 'Y-m-d H:i:s', $base + 60 * $i ),
+						'user_id' => $i % 5,
+						'type'    => 0 === $i % 3 ? 'plugin' : 'content',
+						'summary' => 'Event ' . $i,
+					)
+				);
+			}
+			Store::insert_many( $batch );
+		}
+	}
+}

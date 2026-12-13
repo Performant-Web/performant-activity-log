@@ -26,6 +26,10 @@ Passwords, tokens, API keys, nonces and other secrets. Before an event is stored
 
 Developers can extend both lists with the `perflog_sensitive_patterns` filter (parts of a name) and the `perflog_sensitive_options` filter (exact names).
 
+= Who can see the log? =
+
+Administrators: anyone with the `manage_options` capability. The `perflog_view_capability` filter changes the capability. The log is under Tools → Activity Log; the plugin adds no admin-bar item and shows no notices on other screens.
+
 = Does logging slow my site down? =
 
 No. Events are held in memory during the request and written once, in a single query, when the request ends. A page where nothing is logged runs no extra query. At most 100 events are kept per request; if more happen, one entry says how many were not recorded.
@@ -49,4 +53,5 @@ The time, the user (or WP-CLI, Cron or System), the IP address and a short brows
 * In development.
 * The events table: created on activation (and repaired from the admin when its version changes), written in one query per request, read newest first with filters.
 * Secrets are masked before anything is logged; the list is in the FAQ.
+* Tools → Activity Log: every event, newest first, 50 a page, with a search box, User, Type and date filters, and a Details button per event. When the log table is missing, a Repair button there creates it again. The `perflog_view_capability` filter changes who can see the log (default `manage_options`).
 * Events are buffered in memory and written once at the end of the request; `perflog_record()`, `perflog_ignore` and `perflog_ip` for developers.

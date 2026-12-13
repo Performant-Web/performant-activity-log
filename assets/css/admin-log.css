@@ -1,0 +1,53 @@
+/* Activity Log screen (Tools → Activity Log). wp-admin's own styles do most of the work. */
+
+.perflog-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 8px 16px;
+	margin: 16px 0;
+}
+
+.perflog-filter {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.perflog-clear {
+	align-self: center;
+}
+
+/* Stripe events, not details rows: each event is followed by its (usually hidden) details row. */
+.perflog-log tbody tr:nth-child(4n+1),
+.perflog-log tbody tr:nth-child(4n+2) {
+	background-color: #f6f7f7;
+}
+
+.perflog-log .column-when {
+	white-space: nowrap;
+}
+
+.perflog-toggle {
+	margin-left: 4px;
+}
+
+.perflog-data {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 4px 16px;
+	margin: 0;
+}
+
+.perflog-data dt {
+	font-weight: 600;
+}
+
+.perflog-data dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.perflog-pages {
+	margin: 8px 0;
+}
