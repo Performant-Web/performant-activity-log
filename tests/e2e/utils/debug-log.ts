@@ -74,3 +74,8 @@ export function loginEvents( action: 'reset' | 'read' ): string {
 export function contentEvents( action: 'reset' | 'read', postId = 0 ): string {
 	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/content-events.php ${ action } ${ action === 'read' ? String( postId ) : '' }` );
 }
+
+/** Test-only: deactivate a plugin silently and empty the events table, or read its plugin events (tests/e2e/fixtures/plugin-events.php). */
+export function pluginEvents( action: 'reset' | 'read', file: string ): string {
+	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/plugin-events.php ${ action } ${ file }` );
+}

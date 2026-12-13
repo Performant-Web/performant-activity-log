@@ -40,6 +40,8 @@ final class Plugin {
 		( new Listeners\Users() )->hook();
 		// Every request: posts are saved from the editor, over REST, by cron and by WP-CLI.
 		( new Listeners\Content() )->hook();
+		// Every request: automatic updates run under cron, and WP-CLI installs and updates too.
+		( new Listeners\Extensions() )->hook();
 
 		// Early, so a filter at the default priority can let an ignored event through.
 		add_filter( 'perflog_ignore', array( Recorder::class, 'ignore_by_default' ), 5, 2 );
