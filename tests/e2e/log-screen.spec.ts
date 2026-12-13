@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { editorAccount, logEvents } from './utils/debug-log';
 
@@ -135,7 +136,7 @@ test.describe( 'Log screen', () => {
 test.describe( 'Log screen without the capability', () => {
 	test.use( { storageState: { cookies: [], origins: [] } } );
 	const login = 'perflog_e2e_editor';
-	const password = `E2e${ Date.now() }x${ Math.floor( Math.random() * 1e9 ) }`;
+	const password = `E2e${ randomBytes( 16 ).toString( 'hex' ) }`;
 
 	test.beforeAll( () => {
 		try {
