@@ -202,7 +202,7 @@ final class Content {
 	 * @param string $after  The value after.
 	 * @return array<string, mixed>
 	 */
-	private static function pair( string $before, string $after ): array {
+	public static function pair( string $before, string $after ): array {
 		$pair = array(
 			'old' => self::cut( $before ),
 			'new' => self::cut( $after ),
