@@ -1,0 +1,186 @@
+<?php
+/**
+ * The events table: create it, write a batch in one statement, read it with filters.
+ *
+ * @package Performant\ActivityLog
+ */
+
+namespace Performant\ActivityLog;
+
+/**
+ * One table for the whole network, `{base_prefix}perflog_events` (SPEC §7). Reads build their WHERE
+ * clause with StoreQuery.
+ */
+final class Store {
+
+	/** Bump when the schema below changes; admin requests run install() when the stored value differs. */
+	public const DB_VERSION = '1';
+
+	public const VERSION_OPTION = 'perflog_db_version';
+
+	/** Column => maximum length in characters, for the string columns of an event row. */
+	private const STRING_COLUMNS = array(
+		'ts'          => 19,
+		'user_label'  => 100,
+		'type'        => 40,
+		'action'      => 40,
+		'object_type' => 40,
+		'object_id'   => 191,
+		'summary'     => 255,
+		'ip'          => 45,
+		'ua_short'    => 100,
+	);
+
+	/**
+	 * The table name.
+	 */
+	public static function table(): string {
+		global $wpdb;
+		return $wpdb->base_prefix . 'perflog_events';
+	}
+
+	/**
+	 * Create or update the table, then record the schema version. Safe to run more than once.
+	 */
+	public static function install(): void {
+		global $wpdb;
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		$table   = self::table();
+		$charset = $wpdb->get_charset_collate();
+		// dbDelta's format: one column per line, two spaces after PRIMARY KEY, lower-case types.
+		dbDelta(
+			"CREATE TABLE {$table} (
+id bigint(20) unsigned NOT NULL auto_increment,
+ts datetime NOT NULL,
+user_id bigint(20) unsigned NOT NULL default 0,
+user_label varchar(100) NOT NULL default '',
+type varchar(40) NOT NULL default '',
+action varchar(40) NOT NULL default '',
+object_type varchar(40) NOT NULL default '',
+object_id varchar(191) NOT NULL default '',
+summary varchar(255) NOT NULL default '',
+data longtext NULL,
+ip varchar(45) NOT NULL default '',
+ua_short varchar(100) NOT NULL default '',
+site_id bigint(20) unsigned NOT NULL default 1,
+PRIMARY KEY  (id),
+KEY ts (ts),
+KEY user_ts (user_id,ts),
+KEY type_ts (type,ts),
+KEY object (object_type,object_id)
+) {$charset};"
+		);
+		update_site_option( self::VERSION_OPTION, self::DB_VERSION );
+	}
+
+	/**
+	 * Run install() when the stored schema version differs from the code's. Hooked on admin_init only,
+	 * so a front-end request never checks.
+	 */
+	public static function maybe_upgrade(): void {
+		if ( self::DB_VERSION !== get_site_option( self::VERSION_OPTION ) ) {
+			self::install();
+		}
+	}
+
+	/**
+	 * Whether the table exists, for the Repair button on the log screen.
+	 */
+	public static function exists(): bool {
+		global $wpdb;
+		$table = self::table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a live check is the point.
+		return $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+	}
+
+	/**
+	 * Write events in one multi-row INSERT. No query for an empty list. When the table is missing,
+	 * returns 0 without printing, logging or storing anything (SPEC §7: skip silently, show Repair).
+	 *
+	 * @param array<int, array<string, mixed>> $events Event rows (see row()).
+	 * @return int Rows written.
+	 */
+	public static function insert_many( array $events ): int {
+		global $wpdb;
+		if ( array() === $events ) {
+			return 0;
+		}
+
+		$placeholders = array();
+		$values       = array();
+		foreach ( $events as $event ) {
+			$placeholders[] = '(%s, %d, %s, %s, %s, %s, %s, %s, %s, %s, %s, %d)';
+			array_push( $values, ...array_values( self::row( $event ) ) );
+		}
+		$sql = 'INSERT INTO %i (ts, user_id, user_label, type, action, object_type, object_id, summary, data, ip, ua_short, site_id) VALUES '
+			. implode( ', ', $placeholders );
+
+		$suppressed = $wpdb->suppress_errors( true );
+		// row() already made every string valid UTF-8 that fits its column, so skip wpdb's charset
+		// check: it would cost a SHOW FULL COLUMNS query whenever an event holds non-ASCII text.
+		$wpdb->check_current_query = false;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- the placeholders are built above.
+		$written = $wpdb->query( $wpdb->prepare( $sql, self::table(), ...$values ) );
+		$wpdb->suppress_errors( $suppressed );
+
+		return is_int( $written ) ? $written : 0;
+	}
+
+	/**
+	 * Read events, newest first, with `data` decoded. Two queries: the rows and the count.
+	 *
+	 * @param array<string, mixed> $args Filters and paging: see StoreQuery::rows_sql().
+	 * @return array{rows: array<int, array<string, mixed>>, total: int}
+	 */
+	public static function query( array $args = array() ): array {
+		global $wpdb;
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- StoreQuery prepares them.
+		$rows  = $wpdb->get_results( StoreQuery::rows_sql( self::table(), $args ), ARRAY_A );
+		$total = $wpdb->get_var( StoreQuery::count_sql( self::table(), $args ) );
+		// phpcs:enable
+
+		return array(
+			'rows'  => array_map( array( self::class, 'decode' ), is_array( $rows ) ? $rows : array() ),
+			'total' => (int) $total,
+		);
+	}
+
+	/**
+	 * One event as the column values in INSERT order, each string cut to fit its column.
+	 *
+	 * @param array<string, mixed> $event Event row.
+	 * @return array<string, int|string>
+	 */
+	private static function row( array $event ): array {
+		$row = array();
+		foreach ( array( 'ts', 'user_id', 'user_label', 'type', 'action', 'object_type', 'object_id', 'summary', 'data', 'ip', 'ua_short', 'site_id' ) as $column ) {
+			$row[ $column ] = $event[ $column ] ?? '';
+		}
+		$row['ts']      = '' === $row['ts'] ? gmdate( 'Y-m-d H:i:s' ) : $row['ts'];
+		$row['user_id'] = max( 0, (int) $row['user_id'] );
+		$row['site_id'] = '' === $row['site_id'] ? get_current_blog_id() : max( 1, (int) $row['site_id'] );
+		$row['data']    = (string) wp_json_encode( is_array( $row['data'] ) ? $row['data'] : array() );
+
+		foreach ( self::STRING_COLUMNS as $column => $length ) {
+			$text           = wp_check_invalid_utf8( is_scalar( $row[ $column ] ) ? (string) $row[ $column ] : '', true );
+			$row[ $column ] = mb_substr( $text, 0, $length, 'UTF-8' );
+		}
+		return $row;
+	}
+
+	/**
+	 * A row as read: numbers as ints, `data` as an array.
+	 *
+	 * @param array<string, mixed> $row Row from the table.
+	 * @return array<string, mixed>
+	 */
+	private static function decode( array $row ): array {
+		foreach ( array( 'id', 'user_id', 'site_id' ) as $column ) {
+			$row[ $column ] = (int) $row[ $column ];
+		}
+		$data        = is_string( $row['data'] ) ? json_decode( $row['data'], true ) : null;
+		$row['data'] = is_array( $data ) ? $data : array();
+		return $row;
+	}
+}

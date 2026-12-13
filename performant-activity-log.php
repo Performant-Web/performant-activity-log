@@ -35,4 +35,5 @@ if ( ! Performant\ActivityLog\Requirements::are_met( PHP_VERSION, get_bloginfo( 
 require_once __DIR__ . '/src/Autoloader.php';
 Performant\ActivityLog\Autoloader::register( __DIR__ . '/src' );
 
+register_activation_hook( __FILE__, array( 'Performant\\ActivityLog\\Store', 'install' ) );
 add_action( 'plugins_loaded', array( Performant\ActivityLog\Plugin::class, 'boot' ) );
