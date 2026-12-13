@@ -42,13 +42,51 @@ final class Recorder {
 	private static int $overflow = 0;
 
 	/**
+	 * Events to fold into a recent matching row at shutdown, each with its window and summary.
+	 *
+	 * @var array<int, array{event: array<string, mixed>, seconds: int, summary: callable(int): string}>
+	 */
+	private static array $collapsed = array();
+
+	/** The columns a collapsed event must share with the row it is folded into. */
+	private const COLLAPSE_MATCH = array( 'type', 'action', 'ip', 'object_id', 'site_id' );
+
+	/**
 	 * Record an event. Invalid events are dropped; nothing here touches the database.
 	 *
 	 * @param array<string, mixed> $event type, action, summary; optionally object_type, object_id, data, user_id, user_label.
 	 */
 	public static function record( array $event ): void {
 		try {
-			self::buffer( $event );
+			$event = self::accept( $event );
+			if ( null !== $event ) {
+				self::$buffer[] = $event;
+			}
+		} catch ( \Throwable $error ) {
+			self::report( $error );
+		}
+	}
+
+	/**
+	 * Record an event that is folded into the newest row with the same type, action, IP and object
+	 * from the last $seconds, adding 1 to its data.count (SPEC §7: failed logins). Costs two queries
+	 * at shutdown instead of a share of the one INSERT.
+	 *
+	 * @param array<string, mixed> $event   As for record(); its summary is the one for a count of 1.
+	 * @param int                  $seconds The window.
+	 * @param callable(int):string $summary The summary for a count above 1.
+	 */
+	public static function collapse( array $event, int $seconds, callable $summary ): void {
+		try {
+			$event = self::accept( $event );
+			if ( null !== $event ) {
+				$event['data']['count'] = 1;
+				self::$collapsed[]      = array(
+					'event'   => $event,
+					'seconds' => $seconds,
+					'summary' => $summary,
+				);
+			}
 		} catch ( \Throwable $error ) {
 			self::report( $error );
 		}
@@ -63,10 +101,15 @@ final class Recorder {
 			if ( self::$overflow > 0 ) {
 				$events[] = self::overflow_event( self::$overflow );
 			}
-			self::$buffer   = array();
-			self::$overflow = 0;
+			$collapsed       = self::$collapsed;
+			self::$buffer    = array();
+			self::$overflow  = 0;
+			self::$collapsed = array();
 			remove_action( 'shutdown', array( self::class, 'flush' ) );
 			Store::insert_many( $events );
+			foreach ( $collapsed as $item ) {
+				Store::bump( self::COLLAPSE_MATCH, $item['seconds'], $item['event'], $item['summary'] );
+			}
 		} catch ( \Throwable $error ) {
 			self::report( $error );
 		}
@@ -107,16 +150,17 @@ final class Recorder {
 	}
 
 	/**
-	 * Validate, complete, mask, filter and hold one event.
+	 * Validate, complete, mask and filter one event, and make room for it.
 	 *
 	 * @param array<string, mixed> $event The event as given.
+	 * @return array<string, mixed>|null The completed event to hold, or null when it is dropped.
 	 */
-	private static function buffer( array $event ): void {
+	private static function accept( array $event ): ?array {
 		if ( ! self::is_valid( $event ) ) {
 			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 				_doing_it_wrong( 'perflog_record', esc_html__( 'An event needs a type, an action and a summary. The type and the action are 1 to 40 characters of a-z, 0-9, _ and -; data, when given, is an array.', 'performant-activity-log' ), '0.1.0' );
 			}
-			return;
+			return null;
 		}
 
 		$event = self::complete( $event );
@@ -128,17 +172,17 @@ final class Recorder {
 		 * @param array<string, mixed> $event  The completed event, data already masked.
 		 */
 		if ( apply_filters( 'perflog_ignore', false, $event ) ) {
-			return;
+			return null;
 		}
 
-		if ( count( self::$buffer ) >= self::MAX_EVENTS ) {
+		if ( count( self::$buffer ) + count( self::$collapsed ) >= self::MAX_EVENTS ) {
 			++self::$overflow;
-			return;
+			return null;
 		}
-		if ( array() === self::$buffer ) {
+		if ( ! has_action( 'shutdown', array( self::class, 'flush' ) ) ) {
 			add_action( 'shutdown', array( self::class, 'flush' ) );
 		}
-		self::$buffer[] = $event;
+		return $event;
 	}
 
 	/**

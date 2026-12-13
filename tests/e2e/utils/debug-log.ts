@@ -64,3 +64,8 @@ export function editorAccount( action: 'create' | 'delete', login: string, passw
 			: `wp user delete ${ login } --yes`
 	);
 }
+
+/** Test-only: reset the events table and the login_tester account, or read the auth events (tests/e2e/fixtures/login-events.php). */
+export function loginEvents( action: 'reset' | 'read' ): string {
+	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/login-events.php ${ action }` );
+}

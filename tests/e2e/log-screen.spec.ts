@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { editorAccount, logEvents } from './utils/debug-log';
+import { submitLoginForm } from './utils/login';
 
 // Tools → Activity Log (#5). The events come from tests/e2e/fixtures/log-events.php: 53 content
 // edits by admin, one plugin activation by WP-CLI (the oldest, 2026-10-01) and one settings change
@@ -152,10 +153,7 @@ test.describe( 'Log screen without the capability', () => {
 	} );
 
 	test( 'an editor has no menu item and is not allowed in', async ( { page } ) => {
-		await page.goto( '/wp-login.php' );
-		await page.locator( '#user_login' ).fill( login );
-		await page.locator( '#user_pass' ).fill( password );
-		await page.locator( '#wp-submit' ).click();
+		await submitLoginForm( page, login, password );
 		await expect( page.locator( '#wpadminbar' ) ).toBeVisible();
 
 		await page.goto( '/wp-admin/tools.php' );

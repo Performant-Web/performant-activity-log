@@ -35,6 +35,10 @@ final class Plugin {
 			( new Admin\LogScreen() )->hook();
 		}
 
+		// Every request: logins and user changes happen on the front end, in the admin and over REST.
+		( new Listeners\Auth() )->hook();
+		( new Listeners\Users() )->hook();
+
 		// Early, so a filter at the default priority can let an ignored event through.
 		add_filter( 'perflog_ignore', array( Recorder::class, 'ignore_by_default' ), 5, 2 );
 
