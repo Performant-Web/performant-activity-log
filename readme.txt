@@ -38,6 +38,10 @@ No. Events are held in memory during the request and written once, in a single q
 
 Changes to transients, the `cron` and `rewrite_rules` options, Action Scheduler's options, and this plugin's own settings: they change all the time and say nothing about who did what.
 
+= What is recorded? =
+
+Logins, logouts, failed logins, password reset requests and resets; users created, deleted, given a new role, and profile changes (which fields changed; the display name's old and new values). A changed email address or password is noted without either value. Failed logins for the same user from the same IP address within 10 minutes are one entry with a count, so a brute-force attack does not flood the log; a name that matches no user is never stored, since people sometimes type their password into that field.
+
 = Can my plugin add events to the log? =
 
 Yes. Call `perflog_record()` (check `function_exists( 'perflog_record' )` first) with an array:
@@ -54,4 +58,5 @@ The time, the user (or WP-CLI, Cron or System), the IP address and a short brows
 * The events table: created on activation (and repaired from the admin when its version changes), written in one query per request, read newest first with filters.
 * Secrets are masked before anything is logged; the list is in the FAQ.
 * Tools → Activity Log: every event, newest first, 50 a page, with a search box, User, Type and date filters, and a Details button per event. When the log table is missing, a Repair button there creates it again. The `perflog_view_capability` filter changes who can see the log (default `manage_options`).
+* Logins, logouts, failed logins (collapsed per IP address and user for 10 minutes, with a count) and password resets; users created, deleted, given a new role, or edited.
 * Events are buffered in memory and written once at the end of the request; `perflog_record()`, `perflog_ignore` and `perflog_ip` for developers.

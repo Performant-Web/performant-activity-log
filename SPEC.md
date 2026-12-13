@@ -51,7 +51,8 @@ Simple History (300k+, 4.9★) is excellent and free-first; WP Activity Log (300
 - `UserAgent` (`src/UserAgent.php`): a pure function that turns a user agent into "Browser on System"; the full user agent is never stored.
 - Diffs computed at write time for text fields with a size cap (store a hash and the first N KB).
 - `Masker` (`src/Masker.php`): pure functions that replace secret values with `[masked]` before an event is buffered (§5.1); patterns and known names extensible by `perflog_sensitive_patterns` and `perflog_sensitive_options`, listed in the readme FAQ.
-- Login brute-force noise: failed logins collapsed per IP/user per 10 minutes with a count.
+- `Listeners\Auth` (`src/Listeners/Auth.php`) and `Listeners\Users` (`src/Listeners/Users.php`): hooked on every request (no query), they turn login and user hooks into `auth` events (`login`, `logout`, `login_failed`, `password_reset_requested`, `password_reset`) and `user` events (`created`, `role_changed`, `deleted`, `profile_updated`, `password_changed`). A failed login for a name that matches no user stores no trace of the name. A profile change names the fields that changed; only the display name keeps its values; an email or password change keeps no value.
+- Login brute-force noise: failed logins collapsed per IP/user per 10 minutes with a count (`Recorder::collapse()`, written at shutdown by `Store::bump()`: a lookup of the newest matching row, then an update of its `data.count`, `ts` and summary, or an insert; the one event that costs two queries).
 
 ## 8. Performance budget
 - Front-end page load: +0 queries when nothing changed; +1 INSERT at shutdown when something did; under 2 ms added.

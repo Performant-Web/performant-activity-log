@@ -128,6 +128,50 @@ KEY object (object_type,object_id)
 	}
 
 	/**
+	 * Fold an event into the newest row from the last $seconds that has the same values in the
+	 * $columns: add 1 to its data.count, set its ts and its summary. When there is no such
+	 * row, insert the event with a count of 1. Two queries: the lookup, then the update or insert.
+	 * The update only applies to the data it read, so a concurrent bump starts a row of its own
+	 * rather than losing a count.
+	 *
+	 * @param string[]             $columns Columns to match, from those in row().
+	 * @param int                  $seconds The window.
+	 * @param array<string, mixed> $event   Event row (see row()); its summary is the one for 1.
+	 * @param callable(int):string $summary The summary for a count above 1.
+	 */
+	public static function bump( array $columns, int $seconds, array $event, callable $summary ): void {
+		global $wpdb;
+		$row   = self::row( $event );
+		$where = array( 'ts >= %s' );
+		$args  = array( self::table(), gmdate( 'Y-m-d H:i:s', time() - $seconds ) );
+		foreach ( array_intersect( array_keys( $row ), $columns ) as $column ) {
+			$where[] = '%i = %s';
+			array_push( $args, $column, (string) $row[ $column ] );
+		}
+
+		$suppressed                = $wpdb->suppress_errors( true );
+		$wpdb->check_current_query = false;
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- the placeholders are built above.
+		$newest  = $wpdb->get_row( $wpdb->prepare( 'SELECT id, data FROM %i WHERE ' . implode( ' AND ', $where ) . ' ORDER BY id DESC LIMIT 1', ...$args ), ARRAY_A );
+		$written = 0;
+		if ( is_array( $newest ) ) {
+			$data          = json_decode( (string) $newest['data'], true );
+			$data          = is_array( $data ) ? $data : array();
+			$data['count'] = max( 1, (int) ( $data['count'] ?? 1 ) ) + 1;
+			$text          = mb_substr( wp_check_invalid_utf8( $summary( $data['count'] ), true ), 0, self::STRING_COLUMNS['summary'], 'UTF-8' );
+
+			$wpdb->check_current_query = false;
+			$written                   = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET ts = %s, summary = %s, data = %s WHERE id = %d AND data = %s', self::table(), $row['ts'], $text, (string) wp_json_encode( $data ), (int) $newest['id'], (string) $newest['data'] ) );
+		}
+		// phpcs:enable
+		$wpdb->suppress_errors( $suppressed );
+
+		if ( 1 !== $written ) {
+			self::insert_many( array( $event ) );
+		}
+	}
+
+	/**
 	 * Read events, newest first, with `data` decoded. Two queries: the rows and the count.
 	 *
 	 * @param array<string, mixed> $args Filters and paging: see StoreQuery::rows_sql().

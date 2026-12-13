@@ -33,6 +33,8 @@ abstract class RecorderTestCase extends StoreTestCase {
 
 	public function set_up() {
 		parent::set_up();
+		// Events other tests' fixtures buffered (users they created) are not this test's.
+		$this->forget_buffer();
 		$this->server = $_SERVER;
 		unset( $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_USER_AGENT'] );
 		$_SERVER['REMOTE_ADDR'] = '203.0.113.7';
@@ -44,9 +46,18 @@ abstract class RecorderTestCase extends StoreTestCase {
 			ini_set( 'error_log', (string) $this->error_log ); // phpcs:ignore WordPress.PHP.IniSet.Risky
 		}
 		// Forget anything a test left in the buffer, so no test writes at the suite's shutdown.
+		$this->forget_buffer();
+		parent::tear_down();
+	}
+
+	/**
+	 * Empty the Recorder's buffer without writing it, and unhook its flush.
+	 */
+	protected function forget_buffer(): void {
 		$state = array(
-			'buffer'   => array(),
-			'overflow' => 0,
+			'buffer'    => array(),
+			'overflow'  => 0,
+			'collapsed' => array(),
 		);
 		foreach ( $state as $name => $value ) {
 			$property = new \ReflectionProperty( Recorder::class, $name );
@@ -54,7 +65,16 @@ abstract class RecorderTestCase extends StoreTestCase {
 			$property->setValue( null, $value );
 		}
 		remove_action( 'shutdown', array( Recorder::class, 'flush' ) );
-		parent::tear_down();
+	}
+
+	/**
+	 * Write the buffer and read back every row, newest first.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	protected function flushed_rows(): array {
+		Recorder::flush();
+		return Store::query()['rows'];
 	}
 
 	/**
