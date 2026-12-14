@@ -1,0 +1,30 @@
+# src/: the plugin's core
+
+The bootstrap (`performant-activity-log.php`) checks `Requirements`, registers the `Autoloader` and calls
+`Plugin::boot()` on `plugins_loaded`. `boot()` hooks the listeners (`Listeners/`), the log screen
+(`Admin/`, admin only), `SiteHealth` (admin only) and the WP-CLI command (`Cli/`, WP-CLI only).
+
+An event flows one way: a listener (or another plugin, through `perflog_record()`) calls
+`Recorder::record()`, which validates it, fills in who, when and where, masks `data` with `Masker`,
+applies `perflog_ignore` and buffers it in memory. The first buffered event hooks `Recorder::flush()`
+on `shutdown`, which writes the whole buffer with one `Store::insert_many()`. Nothing is written
+before `shutdown`. Reading goes the other way: `Store::query()` and `Store::users()`, with the SQL
+built by `StoreQuery`.
+
+Details of each class are in [SPEC §7](../SPEC.md#7-design); this file is only the map.
+
+| Class | What it does | Takes and gives | Tests |
+| --- | --- | --- | --- |
+| `Plugin` | Hooks everything up, once. | `boot()` on `plugins_loaded`; fires `perflog_loaded`. | `tests/phpunit/PluginLoadsTest.php`, `tests/e2e/smoke.spec.ts` |
+| `Recorder` | The only way into the log: validates, fills in, masks, filters and buffers events; writes them at shutdown. | `record()`, `collapse()`, `flush()` on `shutdown`; filters `perflog_ignore`, `perflog_ip`. | `tests/phpunit/RecorderTest.php`, `tests/phpunit/RecorderRulesTest.php` |
+| `Store` | The `perflog_events` table: install, write, read. | `install()`, `maybe_upgrade()` on `admin_init`, `exists()`, `insert_many()`, `bump()`, `query()`, `users()`. | `tests/phpunit/StoreTest.php` |
+| `StoreQuery` | Builds the read SQL from filter arguments; runs nothing. | `rows_sql()`, `count_sql()`, `users_sql()`: strings. | `tests/phpunit/StoreQueryTest.php` |
+| `Masker` | Replaces secret values with `[masked]` before an event is buffered. | `is_sensitive_key()`, `looks_secret()`, `mask_value()`, `mask_array()`; filters `perflog_sensitive_patterns`, `perflog_sensitive_options`. | `tests/phpunit/MaskerTest.php` |
+| `UserAgent` | Turns a user agent into "Browser on System". | `summarise()`: a string in, a string out. | `tests/phpunit/UserAgentTest.php` |
+| `Diagnostics` | The Copy diagnostics block for support. | `facts()`: sections of label/value pairs; `text()`: the same as plain text. | `tests/phpunit/DiagnosticsTest.php` |
+| `SiteHealth` | Adds our section to Tools → Site Health → Info. | `hook()`; `add_section()` on `debug_information`. | `tests/phpunit/SiteHealthTest.php`, `tests/e2e/site-health.spec.ts` |
+| `Requirements` | Checks PHP and WordPress versions before anything else loads. | `are_met()`, `unmet()`, `render_notice()` on `admin_notices`. | `tests/phpunit/RequirementsTest.php` |
+| `Autoloader` | Loads `Performant\ActivityLog\*` classes from `src/`. | `register()` with the base folder. | `tests/phpunit/PluginLoadsTest.php` |
+| `functions.php` | The public `perflog_record()` for other plugins. | An event array; passes it to `Recorder::record()`. | `tests/phpunit/RecorderTest.php` |
+
+The folders `Admin/` and `Listeners/` have their own README.

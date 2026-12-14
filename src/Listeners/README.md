@@ -1,0 +1,24 @@
+# src/Listeners/: WordPress hooks in, events out
+
+Each listener turns WordPress hooks into events. `Plugin::boot()` creates it and calls its `hook()`
+on every request (`Network` only on multisite, `WooProducts` and `WooSettings` only with
+WooCommerce). Hooking runs no query. When a hook fires, the listener compares what changed, builds
+one event (`type`, `action`, object, summary, `data`) and passes it to `Recorder::record()`, which
+buffers it until `shutdown`. A listener never writes to the database itself. Some keep a little
+state between an early hook and a late one (the post before a save, the plugin version before an
+update) and record when the later hook fires.
+
+Which hook gives which event, and what `data` holds, is in [SPEC §7](../../SPEC.md#7-design).
+
+| Class | What it does | Hooks it listens on | Tests |
+| --- | --- | --- | --- |
+| `Auth` | `auth` events: logins, logouts, failed logins, password resets. | `wp_login`, `wp_logout`, `wp_login_failed`, `retrieve_password`, `after_password_reset`. | `tests/phpunit/AuthListenerTest.php`, `tests/e2e/login-events.spec.ts` |
+| `Users` | `user` events: created, role changed, deleted, profile and password changes. | `wp_pre_insert_user_data`, `user_register`, `set_user_role`, `delete_user`, `profile_update`. | `tests/phpunit/UsersListenerTest.php` |
+| `Content` | `content` events for posts of every type with an admin UI, except media and WooCommerce's. | `transition_post_status`, `post_updated`, `wp_insert_post`, `before_delete_post`. | `tests/phpunit/ContentListenerTest.php`, `tests/e2e/content-events.spec.ts` |
+| `Media` | `media` events: uploads, title/caption/description/alt edits, deletions. | `add_attachment`, `attachment_updated`, `delete_attachment`, the post meta hooks. | `tests/phpunit/MediaListenerTest.php`, `tests/e2e/media-comment-events.spec.ts` |
+| `Comments` | `comment` events: moderation, edits, deletions. | `transition_comment_status`, `edit_comment`, `delete_comment`. | `tests/phpunit/CommentsListenerTest.php`, `tests/e2e/media-comment-events.spec.ts` |
+| `Extensions` | `plugin`, `theme` and `core` events: activation, installs, updates, deletions. | `activated_plugin`, `deactivated_plugin`, `switch_theme`, the upgrader hooks, `delete_plugin`/`delete_theme` and their `deleted_` pairs, `_core_updated_successfully`. | `tests/phpunit/ExtensionsListenerTest.php`, `tests/e2e/plugin-events.spec.ts` |
+| `Settings` | `setting` events: options added, updated, deleted (and WooCommerce settings saves, with `WooSettings`). | `added_option`, `updated_option`, `deleted_option`, the `*_site_option` hooks, `activate_plugin`, `activated_plugin`. | `tests/phpunit/SettingsListenerTest.php`, `tests/e2e/settings-events.spec.ts` |
+| `Network` | `network` events on multisite: sites and network users. | `wp_initialize_site`, `wp_delete_site`, the site status hooks, `add_user_to_blog`, `remove_user_from_blog`, the user deletion hooks, `granted_super_admin`, `revoked_super_admin`. | `tests/phpunit/NetworkListenerTest.php` |
+| `WooSettings` | Tracks a WooCommerce → Settings save, so `Settings` records it as a `woocommerce` event. | `check_admin_referer`, `woocommerce_settings_save_<tab>`, `woocommerce_update_options`; gives `tab()`. | `tests/phpunit/WooSettingsListenerTest.php`, `tests/e2e/woocommerce-settings-events.spec.ts` |
+| `WooProducts` | `woocommerce` events for product saves, one per save. | The post hooks `Content` uses, `woocommerce_before/after_product_object_save`, the stock hooks. | `tests/phpunit/WooProductsListenerTest.php`, `tests/e2e/woocommerce-product-events.spec.ts` |
