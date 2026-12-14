@@ -217,3 +217,8 @@ export function siteLanguage( locale: 'de_DE' | 'en_US' ): void {
 export function wooHpos( action: 'setup' | 'compatible' | 'cleanup', before: 'yes' | 'no' = 'no' ): string {
 	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/woocommerce-hpos.php ${ action } ${ action === 'cleanup' ? before : '' }` );
 }
+
+/** Delete the settings option, so the Settings tab reads the defaults again. */
+export function resetSettings(): void {
+	testsCli( 'wp option delete perflog_settings || true' );
+}

@@ -1,0 +1,57 @@
+import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { resetSettings } from './utils/debug-log';
+
+// Tools → Activity Log → Settings (#30): the retention fields, saved with WordPress's notice, on a
+// tab of the log screen, not a new menu item.
+const SETTINGS = 'tools.php?page=perflog&tab=settings';
+const PLUGIN = 'performant-activity-log/performant-activity-log';
+
+test.describe( 'Settings screen', () => {
+	test.beforeEach( async ( { requestUtils } ) => {
+		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'active' } } );
+		resetSettings();
+	} );
+
+	test.afterEach( () => {
+		resetSettings();
+	} );
+
+	test( 'change the days to 30 and save: the notice shows and the value is kept', async ( { admin, page } ) => {
+		await admin.visitAdminPage( 'tools.php?page=perflog' );
+		await page.locator( '.nav-tab-wrapper' ).getByRole( 'link', { name: 'Settings', exact: true } ).click();
+		await expect( page ).toHaveURL( /tab=settings/ );
+
+		const days = page.getByLabel( 'Keep events for', { exact: true } );
+		await expect( days ).toHaveValue( '60' );
+		await expect( page.getByLabel( 'Keep at most', { exact: true } ) ).toHaveValue( '10000' );
+
+		await days.fill( '30' );
+		await page.getByRole( 'button', { name: 'Save Changes' } ).click();
+		await expect( page.locator( '.notice-success' ) ).toContainText( 'Settings saved.' );
+		await expect( days ).toHaveValue( '30' );
+
+		await page.reload();
+		await expect( page.getByLabel( 'Keep events for', { exact: true } ) ).toHaveValue( '30' );
+		await expect( page.locator( '.notice-success' ) ).toHaveCount( 0 );
+	} );
+
+	test( 'Tab reaches each field and the button, in order', async ( { admin, page } ) => {
+		await admin.visitAdminPage( SETTINGS );
+		await page.locator( '.nav-tab-active' ).focus();
+
+		await page.keyboard.press( 'Tab' );
+		await expect( page.getByLabel( 'Keep events for', { exact: true } ) ).toBeFocused();
+		await page.keyboard.press( 'Tab' );
+		await expect( page.getByLabel( 'Keep at most', { exact: true } ) ).toBeFocused();
+		await page.keyboard.press( 'Tab' );
+		await expect( page.getByRole( 'button', { name: 'Save Changes' } ) ).toBeFocused();
+	} );
+
+	test( 'no new admin menu item: the tab lives under Tools → Activity Log', async ( { admin, page } ) => {
+		await admin.visitAdminPage( SETTINGS );
+		const ours = page.locator( '#adminmenu a[href*="page=perflog"]' );
+		await expect( ours ).toHaveCount( 1 );
+		await expect( ours ).toHaveAttribute( 'href', 'tools.php?page=perflog' );
+		await expect( page.locator( '#adminmenu a[href*="perflog"]' ) ).toHaveCount( 1 );
+	} );
+} );
