@@ -62,6 +62,7 @@ Yes: `wp performant-log list` prints this site's events, newest first, 100 by de
 = 0.1.0 =
 * In development.
 * The events table: created on activation (and repaired from the admin when its version changes), written in one query per request, read newest first with filters.
+* A request that records events adds exactly one query, the write at its end, also when an event holds non-ASCII text (an edited post's title, say): WordPress no longer looks up the table's character set first. Failed logins keep their two.
 * Admin screens other than Tools → Activity Log make no extra database query: on a single site the table's version is autoloaded.
 * Secrets are masked before anything is logged; the list is in the FAQ.
 * Tools → Activity Log: every event, newest first, 50 a page, with a search box, User, Type and date filters, and a Details button per event. When the log table is missing, a Repair button there creates it again. The `perflog_view_capability` filter changes who can see the log (default `manage_options`).

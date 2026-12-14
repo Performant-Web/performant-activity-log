@@ -56,6 +56,7 @@ class StoreTest extends StoreTestCase {
 			$this->event( array( 'summary' => 'Two' ) ),
 			$this->event( array( 'summary' => 'Three 🎉' ) ),
 		);
+		$this->forget_table_charsets();
 
 		$queries = $wpdb->num_queries;
 		$this->assertSame( 3, Store::insert_many( $events ) );
@@ -64,6 +65,27 @@ class StoreTest extends StoreTestCase {
 		$result = Store::query();
 		$this->assertSame( 3, $result['total'] );
 		$this->assertSame( array( 'Three 🎉', 'Two', 'Café ☕' ), array_column( $result['rows'], 'summary' ) );
+	}
+
+	public function test_bump_with_non_ascii_text_runs_two_queries() {
+		global $wpdb;
+		$event   = $this->event(
+			array(
+				'ts'        => gmdate( 'Y-m-d H:i:s' ),
+				'object_id' => 'zoë',
+			)
+		);
+		$summary = static fn ( int $count ): string => "Échecs : {$count}";
+
+		foreach ( array( 'the lookup, then the insert', 'the lookup, then the update' ) as $case ) {
+			$this->forget_table_charsets();
+			$queries = $wpdb->num_queries;
+			Store::bump( array( 'type', 'action', 'object_id' ), 900, $event, $summary );
+			$this->assertSame( 2, $wpdb->num_queries - $queries, $case );
+		}
+		$result = Store::query();
+		$this->assertSame( 1, $result['total'] );
+		$this->assertSame( 'Échecs : 2', $result['rows'][0]['summary'] );
 	}
 
 	public function test_insert_many_with_no_events_runs_no_query() {
