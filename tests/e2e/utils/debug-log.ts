@@ -174,3 +174,8 @@ export function siteLanguage( locale: 'de_DE' | 'en_US' ): void {
 			: "wp option update WPLANG '' && rm -f wp-content/languages/plugins/performant-activity-log-de_DE.l10n.php wp-content/languages/de_DE.l10n.php"
 	);
 }
+
+/** Test-only: HPOS turned on (prints the setting before), HPOS's compatible plugins, or the setting put back (tests/e2e/fixtures/woocommerce-hpos.php). */
+export function wooHpos( action: 'setup' | 'compatible' | 'cleanup', before: 'yes' | 'no' = 'no' ): string {
+	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/woocommerce-hpos.php ${ action } ${ action === 'cleanup' ? before : '' }` );
+}

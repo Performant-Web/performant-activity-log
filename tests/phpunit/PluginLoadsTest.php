@@ -7,6 +7,7 @@
 
 namespace Performant\ActivityLog\Tests;
 
+use Automattic\WooCommerce\Utilities\FeaturesUtil;
 use Performant\ActivityLog\Listeners\WooProducts;
 use Performant\ActivityLog\Plugin;
 use WP_UnitTestCase;
@@ -47,5 +48,39 @@ class PluginLoadsTest extends WP_UnitTestCase {
 			}
 		}
 		$this->assertSame( class_exists( 'WooCommerce' ), $hooked );
+	}
+
+	public function test_boot_hooks_the_woocommerce_compatibility_declaration() {
+		Plugin::boot();
+		$this->assertSame( 10, has_action( 'before_woocommerce_init', array( Plugin::class, 'declare_woocommerce_compatibility' ) ) );
+	}
+
+	public function test_the_declaration_does_nothing_without_woocommerce() {
+		if ( class_exists( FeaturesUtil::class ) ) {
+			$this->markTestSkipped( 'WooCommerce is loaded: the HPOS spec covers the declaration.' );
+		}
+		$errors = array();
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- the test listens for any notice or warning.
+		set_error_handler(
+			static function ( int $level, string $message ) use ( &$errors ): bool {
+				$errors[] = $message;
+				return true;
+			}
+		);
+		try {
+			Plugin::declare_woocommerce_compatibility();
+		} finally {
+			restore_error_handler();
+		}
+		$this->assertSame( array(), $errors );
+		$this->assertSame( 0, did_action( 'doing_it_wrong_run' ) );
+	}
+
+	public function test_woocommerce_lists_the_plugin_as_compatible_with_hpos() {
+		if ( ! class_exists( FeaturesUtil::class ) ) {
+			$this->markTestSkipped( 'WooCommerce is not active on this site.' );
+		}
+		$plugins = FeaturesUtil::get_compatible_plugins_for_feature( 'custom_order_tables' );
+		$this->assertContains( plugin_basename( PERFLOG_FILE ), $plugins['compatible'] );
 	}
 }

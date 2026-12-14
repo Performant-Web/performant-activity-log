@@ -53,6 +53,8 @@ final class Plugin {
 		if ( is_multisite() ) {
 			( new Listeners\Network() )->hook();
 		}
+		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
+		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
 		// Only with WooCommerce, which has loaded by now (boot() runs on plugins_loaded).
 		if ( class_exists( 'WooCommerce' ) ) {
 			( new Listeners\WooProducts() )->hook();
@@ -71,5 +73,15 @@ final class Plugin {
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perflog_loaded' );
+	}
+
+	/**
+	 * Tell WooCommerce the plugin works with its order tables (HPOS, STANDARDS §7.3): no listener reads
+	 * or writes orders in the posts table; the orders listener uses WooCommerce's order hooks only.
+	 */
+	public static function declare_woocommerce_compatibility(): void {
+		if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', PERFLOG_FILE, true );
+		}
 	}
 }
