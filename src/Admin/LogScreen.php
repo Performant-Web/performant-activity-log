@@ -97,8 +97,8 @@ final class LogScreen {
 	 * Print the screen.
 	 */
 	public function render(): void {
-		// One query for the failed write and, on multisite, the super-admin list the capability check reads (SPEC §8).
-		wp_prime_network_option_caches( null, array( Recorder::WRITE_ERROR_OPTION, 'site_admins' ) );
+		// One query for the failed write (not autoloaded) and siteurl, when the request has not loaded it yet (SPEC §8).
+		wp_prime_option_caches( array( Recorder::WRITE_ERROR_OPTION, 'siteurl' ) );
 		if ( ! current_user_can( self::capability() ) ) {
 			return;
 		}
@@ -151,7 +151,7 @@ final class LogScreen {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-activity-log' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( self::DISMISS_ACTION );
-		delete_site_option( Recorder::WRITE_ERROR_OPTION );
+		delete_option( Recorder::WRITE_ERROR_OPTION );
 		wp_safe_redirect( LogFilters::url() );
 		exit;
 	}
@@ -160,7 +160,7 @@ final class LogScreen {
 	 * Print the failed-write notice with its Dismiss button, when a write failed (SPEC §3 P4).
 	 */
 	private function render_write_error(): void {
-		$error = get_site_option( Recorder::WRITE_ERROR_OPTION );
+		$error = get_option( Recorder::WRITE_ERROR_OPTION );
 		if ( ! is_array( $error ) ) {
 			return;
 		}

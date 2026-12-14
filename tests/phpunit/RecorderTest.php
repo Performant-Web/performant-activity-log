@@ -171,7 +171,7 @@ class RecorderTest extends RecorderTestCase {
 		Recorder::flush();
 
 		$this->assertSame( 1, $wpdb->num_queries - $queries );
-		$this->assertFalse( get_site_option( Recorder::WRITE_ERROR_OPTION ) );
+		$this->assertFalse( get_option( Recorder::WRITE_ERROR_OPTION ) );
 	}
 
 	public function test_a_failed_insert_is_noted_with_the_count_and_the_reason() {
@@ -179,7 +179,7 @@ class RecorderTest extends RecorderTestCase {
 		perflog_record( $this->recordable( 'Two' ) );
 		$this->with_insert_failing( 'no_such_column', array( Recorder::class, 'flush' ) );
 
-		$error = get_site_option( Recorder::WRITE_ERROR_OPTION );
+		$error = get_option( Recorder::WRITE_ERROR_OPTION );
 		$this->assertIsArray( $error );
 		$this->assertSame( 2, $error['dropped'] );
 		$this->assertStringContainsString( 'no_such_column', $error['message'] );
@@ -195,21 +195,21 @@ class RecorderTest extends RecorderTestCase {
 		perflog_record( $this->recordable( 'Three' ) );
 		$this->with_insert_failing( 'no_such_column', array( Recorder::class, 'flush' ) );
 
-		$this->assertSame( 3, get_site_option( Recorder::WRITE_ERROR_OPTION )['dropped'] );
+		$this->assertSame( 3, get_option( Recorder::WRITE_ERROR_OPTION )['dropped'] );
 	}
 
 	public function test_a_failed_collapsed_event_is_counted() {
 		Recorder::collapse( $this->recordable( 'Failed login' ), 600, static fn ( int $count ) => "$count failed logins" );
 		$this->with_insert_failing( 'no_such_column', array( Recorder::class, 'flush' ) );
 
-		$this->assertSame( 1, get_site_option( Recorder::WRITE_ERROR_OPTION )['dropped'] );
+		$this->assertSame( 1, get_option( Recorder::WRITE_ERROR_OPTION )['dropped'] );
 	}
 
 	public function test_a_secret_in_the_reason_is_stored_masked() {
 		perflog_record( $this->recordable( 'Saved' ) );
 		$this->with_insert_failing( 'sk_live_abcdefgh12345678', array( Recorder::class, 'flush' ) );
 
-		$message = get_site_option( Recorder::WRITE_ERROR_OPTION )['message'];
+		$message = get_option( Recorder::WRITE_ERROR_OPTION )['message'];
 		$this->assertStringNotContainsString( 'sk_live_', $message );
 		$this->assertStringContainsString( '[masked]', $message );
 	}
@@ -227,7 +227,7 @@ class RecorderTest extends RecorderTestCase {
 		Recorder::flush();
 		remove_filter( 'query', $throw );
 
-		$error = get_site_option( Recorder::WRITE_ERROR_OPTION );
+		$error = get_option( Recorder::WRITE_ERROR_OPTION );
 		$this->assertSame( 1, $error['dropped'] );
 		$this->assertSame( 'database gone', $error['message'] );
 	}
@@ -237,7 +237,7 @@ class RecorderTest extends RecorderTestCase {
 		perflog_record( $this->recordable( 'Saved' ) );
 		$this->without_temporary_tables( array( Recorder::class, 'flush' ) );
 
-		$this->assertFalse( get_site_option( Recorder::WRITE_ERROR_OPTION ) );
+		$this->assertFalse( get_option( Recorder::WRITE_ERROR_OPTION ) );
 	}
 
 	/**

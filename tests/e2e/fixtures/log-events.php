@@ -48,7 +48,7 @@ if ( 'seed' !== $perflog_action ) {
 	WP_CLI::error( 'Usage: wp eval-file log-events.php seed|drop|fail' );
 }
 
-delete_site_option( Recorder::WRITE_ERROR_OPTION );
+delete_option( Recorder::WRITE_ERROR_OPTION );
 Store::install();
 $wpdb->query( 'TRUNCATE TABLE ' . Store::table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
 

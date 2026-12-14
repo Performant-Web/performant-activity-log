@@ -254,7 +254,7 @@ class LogScreenTest extends StoreTestCase {
 		update_option( 'timezone_string', 'Europe/Paris' );
 		update_option( 'date_format', 'Y-m-d' );
 		update_option( 'time_format', 'H:i' );
-		update_site_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
+		update_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
 
 		$html = $this->render();
 
@@ -268,7 +268,7 @@ class LogScreenTest extends StoreTestCase {
 	}
 
 	public function test_dismiss_deletes_the_write_error_and_redirects_to_the_screen(): void {
-		update_site_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
+		update_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
 		$_REQUEST['_wpnonce'] = wp_create_nonce( 'perflog_dismiss_write_error' );
 		$redirect             = array();
 		$stop                 = static function ( $location, $status ) use ( &$redirect ) {
@@ -287,13 +287,13 @@ class LogScreenTest extends StoreTestCase {
 			unset( $_REQUEST['_wpnonce'] );
 		}
 
-		$this->assertFalse( get_site_option( Recorder::WRITE_ERROR_OPTION ) );
+		$this->assertFalse( get_option( Recorder::WRITE_ERROR_OPTION ) );
 		$this->assertStringContainsString( 'page=perflog', $redirect[0] );
 		$this->assertSame( 302, $redirect[1] );
 	}
 
 	public function test_dismiss_without_the_capability_is_forbidden(): void {
-		update_site_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
+		update_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		$_REQUEST['_wpnonce'] = wp_create_nonce( 'perflog_dismiss_write_error' );
 
@@ -301,7 +301,7 @@ class LogScreenTest extends StoreTestCase {
 	}
 
 	public function test_dismiss_with_a_bad_nonce_is_refused(): void {
-		update_site_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
+		update_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
 		$_REQUEST['_wpnonce'] = 'not-a-nonce';
 
 		$this->assert_dismiss_refused();
@@ -319,7 +319,7 @@ class LogScreenTest extends StoreTestCase {
 		} finally {
 			unset( $_REQUEST['_wpnonce'] );
 		}
-		$this->assertIsArray( get_site_option( Recorder::WRITE_ERROR_OPTION ) );
+		$this->assertIsArray( get_option( Recorder::WRITE_ERROR_OPTION ) );
 	}
 
 	/**
@@ -338,7 +338,7 @@ class LogScreenTest extends StoreTestCase {
 	public function test_no_notice_on_other_screens(): void {
 		// After the drop: DROP TABLE commits the test's transaction, so a write before it would stay for later tests.
 		$this->drop_table();
-		update_site_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
+		update_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
 		// Only our notices: other plugins' (WooCommerce's) expect a real admin screen.
 		remove_all_actions( 'admin_notices' );
 		remove_all_actions( 'all_admin_notices' );

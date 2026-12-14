@@ -28,7 +28,7 @@ final class Recorder {
 	private const IGNORED_SETTING_PREFIX = '/^(?:_transient_|_site_transient_|perflog_|action_scheduler_|woocommerce_admin_|wc_admin_|wc_remote_inbox_|woocommerce_tracker_)/';
 	private const IGNORED_SETTING_SUFFIX = '/(?:_lock|_last_run|_version)$/';
 
-	/** The last failed write, shown on the log screen until dismissed: ts (UTC), dropped, message. */
+	/** The last failed write on this site, shown on its log screen until dismissed: ts (UTC), dropped, message. Not autoloaded. */
 	public const WRITE_ERROR_OPTION = 'perflog_write_error';
 
 	/** What type and action must look like (also what `wp performant-log list --type` accepts). */
@@ -305,16 +305,17 @@ final class Recorder {
 			if ( ! Store::exists() ) {
 				return;
 			}
-			$previous = get_site_option( self::WRITE_ERROR_OPTION );
+			$previous = get_option( self::WRITE_ERROR_OPTION );
 			$before   = is_array( $previous ) ? max( 0, (int) ( $previous['dropped'] ?? 0 ) ) : 0;
 			$message  = Masker::mask_value( 'message', wp_check_invalid_utf8( $reason, true ) );
-			update_site_option(
+			update_option(
 				self::WRITE_ERROR_OPTION,
 				array(
 					'ts'      => gmdate( 'Y-m-d H:i:s' ),
 					'dropped' => $before + $dropped,
 					'message' => mb_substr( is_string( $message ) ? $message : Masker::MASK, 0, 255, 'UTF-8' ),
-				)
+				),
+				false
 			);
 		} catch ( \Throwable $error ) {
 			self::report( $error );
