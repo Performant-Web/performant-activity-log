@@ -13,8 +13,8 @@ namespace Performant\ActivityLog;
  */
 final class Store {
 
-	/** Bump when the schema below changes; admin requests run install() when the stored value differs. */
-	public const DB_VERSION = '1';
+	/** Bump when the schema below or the version's storage changes (2: autoloaded on a single site); admin requests run install() when the stored value differs. */
+	public const DB_VERSION = '2';
 
 	public const VERSION_OPTION = 'perflog_db_version';
 
@@ -71,7 +71,12 @@ KEY type_ts (type,ts),
 KEY object (object_type,object_id)
 ) {$charset};"
 		);
-		update_site_option( self::VERSION_OPTION, self::DB_VERSION );
+		if ( is_multisite() ) {
+			update_site_option( self::VERSION_OPTION, self::DB_VERSION );
+			return;
+		}
+		// Autoloaded, so admin_init's check reads it from memory: +0 queries on admin screens (SPEC §8).
+		update_option( self::VERSION_OPTION, self::DB_VERSION, true );
 	}
 
 	/**

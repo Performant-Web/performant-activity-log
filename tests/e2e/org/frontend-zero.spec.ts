@@ -1,0 +1,133 @@
+import { request as playwrightRequest, type APIRequestContext } from '@playwright/test';
+import { test, expect, type RequestUtils } from '@wordpress/e2e-test-utils-playwright';
+import { perfHarness, perfSamples } from '../utils/debug-log';
+
+// Org pain suite, frontend-zero (QUALITY §3 and §5, SPEC §8, #40): five front-end URLs, each
+// requested 50 times with the plugin inactive and 50 times active (in alternating rounds),
+// measured server-side by the test-only mu-plugin (tests/e2e/fixtures/perf-mu-plugin.php). The
+// medians may differ by no query at all and by under 2 ms. Admin screens other than ours, logged
+// in, add no query either.
+const PLUGIN = 'performant-activity-log/performant-activity-log';
+const RUNS = 50;
+const ADMIN_RUNS = 10;
+const ROUNDS = 5;
+const MAX_ADDED_MS = 2;
+const ADMIN_SCREENS = [ '/wp-admin/edit.php', '/wp-admin/users.php' ];
+
+type Medians = Record< string, { queries: number; total_ms: number } >;
+type Samples = Record< string, { queries: number; total_ms: number }[] >;
+
+function median( values: number[] ): number {
+	const sorted = [ ...values ].sort( ( a, b ) => a - b );
+	const middle = Math.floor( sorted.length / 2 );
+	return sorted.length % 2 ? sorted[ middle ] : ( sorted[ middle - 1 ] + sorted[ middle ] ) / 2;
+}
+
+function pathOf( link: string ): string {
+	const url = new URL( link );
+	return url.pathname + url.search;
+}
+
+/** Request each path `runs` times (after one unmeasured warm-up load) and add the samples to `into`. */
+async function sample( client: APIRequestContext, paths: string[], runs: number, into: Samples ): Promise< void > {
+	for ( const path of paths ) {
+		await client.get( path, { maxRedirects: 0 } );
+	}
+	perfSamples();
+	for ( const path of paths ) {
+		for ( let i = 0; i < runs; i++ ) {
+			await client.get( path, { maxRedirects: 0, headers: { 'X-Perflog-Perf': '1' } } );
+		}
+	}
+	for ( const [ path, rows ] of Object.entries( perfSamples() ) ) {
+		( into[ path ] ??= [] ).push( ...rows );
+	}
+}
+
+function medians( paths: string[], samples: Samples, runs: number ): Medians {
+	const result: Medians = {};
+	for ( const path of paths ) {
+		const rows = samples[ path ] ?? [];
+		expect( rows.length, `samples for ${ path }` ).toBeGreaterThanOrEqual( runs - ROUNDS );
+		result[ path ] = {
+			queries: median( rows.map( ( row ) => row.queries ) ),
+			total_ms: median( rows.map( ( row ) => row.total_ms ) ),
+		};
+	}
+	return result;
+}
+
+/**
+ * Inactive and active, `runs` requests per path each, alternating in ROUNDS rounds so that the
+ * machine's drift over the run falls on both sides alike. Prints the medians as a table.
+ */
+async function compare( requestUtils: RequestUtils, client: APIRequestContext, paths: string[], runs: number ) {
+	const off: Samples = {};
+	const on: Samples = {};
+	for ( let round = 0; round < ROUNDS; round++ ) {
+		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'inactive' } } );
+		await sample( client, paths, runs / ROUNDS, off );
+		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'active' } } );
+		await sample( client, paths, runs / ROUNDS, on );
+	}
+	const result = { off: medians( paths, off, runs ), on: medians( paths, on, runs ) };
+	console.table(
+		paths.map( ( path ) => ( {
+			path,
+			queries: `${ result.off[ path ].queries } → ${ result.on[ path ].queries }`,
+			ms: `${ result.off[ path ].total_ms.toFixed( 2 ) } → ${ result.on[ path ].total_ms.toFixed( 2 ) }`,
+		} ) )
+	);
+	return result;
+}
+
+test.describe( 'Org pain suite: nothing added to the front end', () => {
+	test.describe.configure( { timeout: 600_000 } );
+
+	let frontEnd: string[] = [];
+	let postId = 0;
+	let pageId = 0;
+
+	test.beforeAll( async ( { requestUtils } ) => {
+		const post = await requestUtils.createPost( { title: 'Frontend zero post', content: 'Measured.', status: 'publish' } );
+		const page = await requestUtils.createPage( { title: 'Frontend zero page', content: 'Measured.', status: 'publish' } );
+		postId = post.id;
+		pageId = page.id;
+		const category = ( await requestUtils.rest( { path: '/wp/v2/categories/1' } ) ) as { link: string };
+		frontEnd = [ '/', pathOf( post.link ), pathOf( page.link ), pathOf( category.link ), '/?p=999999999' ];
+		perfHarness( 'on' );
+	} );
+
+	test.afterAll( async ( { requestUtils } ) => {
+		perfHarness( 'off' );
+		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'active' } } );
+		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/posts/${ postId }`, params: { force: true } } );
+		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/pages/${ pageId }`, params: { force: true } } );
+	} );
+
+	test( 'front-end pages: +0 queries and under 2 ms, medians of 50', async ( { requestUtils, baseURL } ) => {
+		// Anonymous visitor: no cookies.
+		const visitor = await playwrightRequest.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		const missing = await visitor.get( '/?p=999999999', { maxRedirects: 0 } );
+		expect( missing.status(), 'the fifth URL is a 404' ).toBe( 404 );
+
+		const { off, on } = await compare( requestUtils, visitor, frontEnd, RUNS );
+		await visitor.dispose();
+		for ( const path of frontEnd ) {
+			expect( on[ path ].queries - off[ path ].queries, `added queries on ${ path } (SPEC §8)` ).toBe( 0 );
+			expect( on[ path ].total_ms - off[ path ].total_ms, `added milliseconds on ${ path } (SPEC §8)` ).toBeLessThan( MAX_ADDED_MS );
+		}
+	} );
+
+	test( 'admin screens other than ours, logged in: +0 queries', async ( { requestUtils, baseURL } ) => {
+		const admin = await playwrightRequest.newContext( { baseURL, storageState: process.env.STORAGE_STATE_PATH } );
+		for ( const path of ADMIN_SCREENS ) {
+			expect( ( await admin.get( path, { maxRedirects: 0 } ) ).status(), `${ path } loads, logged in` ).toBe( 200 );
+		}
+		const { off, on } = await compare( requestUtils, admin, ADMIN_SCREENS, ADMIN_RUNS );
+		await admin.dispose();
+		for ( const path of ADMIN_SCREENS ) {
+			expect( on[ path ].queries - off[ path ].queries, `added queries on ${ path } (SPEC §8)` ).toBe( 0 );
+		}
+	} );
+} );

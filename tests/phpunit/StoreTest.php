@@ -136,6 +136,27 @@ class StoreTest extends StoreTestCase {
 		$this->assertSame( Store::DB_VERSION, get_site_option( Store::VERSION_OPTION ) );
 	}
 
+	/**
+	 * SPEC §8, +0 queries on admin screens other than ours (#40): on a single site the version is
+	 * autoloaded, so admin_init's check reads it from memory. 0.1.0 stored it without autoload;
+	 * the version bump makes maybe_upgrade() write it again, autoloaded.
+	 */
+	public function test_the_version_is_autoloaded_on_a_single_site_after_an_upgrade() {
+		global $wpdb;
+		if ( is_multisite() ) {
+			$this->assertSame( Store::DB_VERSION, get_site_option( Store::VERSION_OPTION ) );
+			return;
+		}
+		delete_option( Store::VERSION_OPTION );
+		add_option( Store::VERSION_OPTION, '1', '', false );
+
+		$this->without_temporary_tables( array( Store::class, 'maybe_upgrade' ) );
+
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", Store::VERSION_OPTION ) ); // phpcs:ignore WordPress.DB
+		$this->assertContains( $autoload, wp_autoload_values_to_autoload() );
+		$this->assertSame( Store::DB_VERSION, get_option( Store::VERSION_OPTION ) );
+	}
+
 	public function test_maybe_upgrade_does_nothing_when_the_version_matches() {
 		global $wpdb;
 		get_site_option( Store::VERSION_OPTION ); // Warm the cache, as a real admin request would have.

@@ -105,3 +105,21 @@ export function performantLogList( options: string[] ): string {
 	const safe = options.map( ( option ) => option.replace( /[^A-Za-z0-9=_-]/g, '' ) );
 	return testsCli( `wp performant-log list ${ safe.join( ' ' ) }` );
 }
+
+/**
+ * Test-only performance harness (tests/e2e/fixtures/perf-mu-plugin.php, QUALITY §5): `on` copies it into
+ * the tests site's mu-plugins with an empty log, `off` removes it and its log.
+ */
+export function perfHarness( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-activity-log/tests/e2e/fixtures/perf-mu-plugin.php wp-content/mu-plugins/perflog-perf.php && rm -f wp-content/perflog-perf.json'
+			: 'rm -f wp-content/mu-plugins/perflog-perf.php wp-content/perflog-perf.json'
+	);
+}
+
+/** The harness's samples so far, keyed by request URI, then emptied. */
+export function perfSamples(): Record< string, { queries: number; query_ms: number; memory: number; total_ms: number }[] > {
+	const json = testsCli( 'cat wp-content/perflog-perf.json 2>/dev/null || true; rm -f wp-content/perflog-perf.json' );
+	return json.trim() ? JSON.parse( json ) : {};
+}
