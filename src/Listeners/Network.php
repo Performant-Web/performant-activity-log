@@ -32,7 +32,8 @@ final class Network {
 	private bool $initializing = false;
 
 	/**
-	 * Users being deleted, by ID: their removal from each site is part of `user` `deleted`.
+	 * Users being deleted from the network, by ID: their removal from each site is part of `user`
+	 * `deleted`. A "delete" in a site's own admin (`delete_user`) is a removal from that site.
 	 *
 	 * @var array<int, true>
 	 */
@@ -50,7 +51,6 @@ final class Network {
 		}
 		add_action( 'add_user_to_blog', array( $this, 'user_added' ), 10, 3 );
 		add_action( 'remove_user_from_blog', array( $this, 'user_removed' ), 10, 2 );
-		add_action( 'delete_user', array( $this, 'user_deleting' ) );
 		add_action( 'wpmu_delete_user', array( $this, 'user_deleting' ) );
 		add_action( 'deleted_user', array( $this, 'user_deleted' ) );
 		add_action( 'granted_super_admin', array( $this, 'super_admin_granted' ) );
@@ -143,7 +143,7 @@ final class Network {
 	}
 
 	/**
-	 * A user is about to be deleted, from a site or from the network.
+	 * A user is about to be deleted from the network.
 	 *
 	 * @param mixed $user_id The user.
 	 */
