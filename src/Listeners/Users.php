@@ -32,6 +32,14 @@ final class Users {
 	private bool $creating = false;
 
 	/**
+	 * Whether add_user_to_blog() is adding a user to a site, so its set_role() is part of `network`
+	 * `added_to_site`, which holds the role.
+	 *
+	 * @var bool
+	 */
+	private bool $adding = false;
+
+	/**
 	 * The profile fields and password hash of users being updated, by user ID, read before the save.
 	 *
 	 * @var array<int, array<string, string>>
@@ -46,6 +54,9 @@ final class Users {
 		add_action( 'user_register', array( $this, 'created' ) );
 		add_action( 'set_user_role', array( $this, 'role_changed' ), 10, 3 );
 		add_action( 'delete_user', array( $this, 'deleted' ), 10, 2 );
+		add_action( 'wpmu_delete_user', array( $this, 'deleted_from_network' ) );
+		add_filter( 'can_add_user_to_blog', array( $this, 'before_add' ), PHP_INT_MAX );
+		add_action( 'add_user_to_blog', array( $this, 'after_add' ) );
 		add_action( 'profile_update', array( $this, 'updated' ) );
 	}
 
@@ -82,18 +93,37 @@ final class Users {
 	}
 
 	/**
-	 * A user's role changed. Skipped while the user is being created: `created` holds the role.
+	 * A user is about to be added to a site, if nothing has refused it. A filter that changes nothing.
+	 *
+	 * @param mixed $allowed True, or why the user may not be added.
+	 * @return mixed
+	 */
+	public function before_add( $allowed ) {
+		$this->adding = true === $allowed;
+		return $allowed;
+	}
+
+	/**
+	 * A user was added to a site.
+	 */
+	public function after_add(): void {
+		$this->adding = false;
+	}
+
+	/**
+	 * A user's role changed. Skipped while the user is being created, or added to a site with no role
+	 * there: `created` and `network` `added_to_site` hold the role.
 	 *
 	 * @param mixed $user_id   The user.
 	 * @param mixed $role      The new role.
 	 * @param mixed $old_roles The roles before.
 	 */
 	public function role_changed( $user_id, $role = '', $old_roles = array() ): void {
-		$user = $this->creating ? false : get_userdata( (int) $user_id );
+		$old  = array_values( array_map( 'strval', (array) $old_roles ) );
+		$user = $this->creating || ( $this->adding && array() === $old ) ? false : get_userdata( (int) $user_id );
 		if ( ! $user ) {
 			return;
 		}
-		$old     = array_values( array_map( 'strval', (array) $old_roles ) );
 		$new     = (string) $role;
 		$summary = sprintf(
 			/* translators: 1: user login, 2: old role(s), 3: new role. */
@@ -106,19 +136,34 @@ final class Users {
 	}
 
 	/**
-	 * A user is about to be deleted.
+	 * A user is about to be deleted. On multisite this only removes them from the site, which
+	 * `Listeners\Network` records as `removed_from_site`.
 	 *
 	 * @param mixed $user_id  The user.
 	 * @param mixed $reassign The user who gets their content, or null when it is deleted.
 	 */
 	public function deleted( $user_id, $reassign = null ): void {
-		$user = get_userdata( (int) $user_id );
+		$user = is_multisite() ? false : get_userdata( (int) $user_id );
 		if ( ! $user ) {
 			return;
 		}
 		$heir = null === $reassign ? false : get_userdata( (int) $reassign );
 		/* translators: %s: user login. */
 		self::record( 'deleted', sprintf( __( 'Deleted user %s', 'performant-activity-log' ), $user->user_login ), $user, array( 'reassigned_to' => $heir ? $heir->user_login : '' ) );
+	}
+
+	/**
+	 * A user is about to be deleted from the network (Network Admin → Users). WordPress has not
+	 * switched site yet, so the event stays on the caller's site.
+	 *
+	 * @param mixed $user_id The user.
+	 */
+	public function deleted_from_network( $user_id ): void {
+		$user = get_userdata( (int) $user_id );
+		if ( $user ) {
+			/* translators: %s: user login. */
+			self::record( 'deleted', sprintf( __( 'Deleted user %s', 'performant-activity-log' ), $user->user_login ), $user, array( 'network' => true ) );
+		}
 	}
 
 	/**

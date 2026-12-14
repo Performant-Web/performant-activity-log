@@ -162,14 +162,42 @@ class NetworkListenerTest extends RecorderTestCase {
 	 *
 	 * @group ms-required
 	 */
-	public function test_deleting_a_user_records_no_removal() {
+	public function test_deleting_a_user_from_the_network_records_no_removal() {
 		$this->multisite_only();
-		require_once ABSPATH . 'wp-admin/includes/user.php';
+		require_once ABSPATH . 'wp-admin/includes/ms.php';
 		$user = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$site = $this->site();
+		add_user_to_blog( $site->blog_id, $user, 'author' );
 		$this->forget_buffer();
-		wp_delete_user( $user );
+		wpmu_delete_user( $user );
 
 		$this->assertSame( array(), $this->network_rows() );
+		switch_to_blog( $site->blog_id );
+		$there = $this->network_rows();
+		restore_current_blog();
+		$this->assertSame( array(), $there );
+	}
+
+	/**
+	 * Multisite only (issue #58): "Delete" in a site's Users screen only removes the user from it.
+	 *
+	 * @group ms-required
+	 */
+	public function test_deleting_a_user_in_a_sites_admin_is_one_removal() {
+		$this->multisite_only();
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		$site = $this->site();
+		$user = self::factory()->user->create_and_get( array( 'user_login' => 'carol' ) );
+		add_user_to_blog( $site->blog_id, $user->ID, 'editor' );
+		$this->forget_buffer();
+		switch_to_blog( $site->blog_id );
+		wp_delete_user( $user->ID );
+		$rows = $this->flushed_rows();
+		restore_current_blog();
+
+		$this->assertCount( 1, $rows, 'No user deleted: the user still exists on the network.' );
+		$this->assertSame( array( 'removed_from_site', 'Removed carol from site ' . $site->domain . $site->path, 'user', (string) $user->ID, $this->admin, (int) $site->blog_id ), $this->shape( $rows[0] ) );
+		$this->assertSame( array( 'site_id' => (int) $site->blog_id ), $rows[0]['data'] );
 	}
 
 	/**
