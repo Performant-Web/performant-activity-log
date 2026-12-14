@@ -7,6 +7,7 @@
 
 namespace Performant\ActivityLog\Tests;
 
+use Performant\ActivityLog\Listeners\WooProducts;
 use Performant\ActivityLog\Plugin;
 use WP_UnitTestCase;
 
@@ -34,5 +35,17 @@ class PluginLoadsTest extends WP_UnitTestCase {
 	public function test_boot_runs_once() {
 		Plugin::boot();
 		$this->assertSame( 1, did_action( 'perflog_loaded' ) );
+	}
+
+	public function test_the_product_listener_is_hooked_only_when_woocommerce_is_active() {
+		$hooked = false;
+		foreach ( array( 'woocommerce_before_product_object_save', 'transition_post_status' ) as $hook ) {
+			foreach ( $GLOBALS['wp_filter'][ $hook ]->callbacks ?? array() as $callbacks ) {
+				foreach ( $callbacks as $callback ) {
+					$hooked = $hooked || ( is_array( $callback['function'] ) && $callback['function'][0] instanceof WooProducts );
+				}
+			}
+		}
+		$this->assertSame( class_exists( 'WooCommerce' ), $hooked );
 	}
 }

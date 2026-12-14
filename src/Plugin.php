@@ -47,6 +47,10 @@ final class Plugin {
 		( new Listeners\Extensions() )->hook();
 		// Every request: settings change in the admin, over REST, in WP-CLI and during plugin activation.
 		( new Listeners\Settings() )->hook();
+		// Only with WooCommerce, which has loaded by now (boot() runs on plugins_loaded).
+		if ( class_exists( 'WooCommerce' ) ) {
+			( new Listeners\WooProducts() )->hook();
+		}
 
 		// Early, so a filter at the default priority can let an ignored event through.
 		add_filter( 'perflog_ignore', array( Recorder::class, 'ignore_by_default' ), 5, 2 );

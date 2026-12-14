@@ -89,3 +89,8 @@ export function mediaCommentEvents( action: 'setup' | 'read' | 'cleanup' ): stri
 export function settingsEvents( action: 'reset' | 'read', title = '' ): string {
 	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/settings-events.php ${ action } ${ action === 'reset' ? `'${ title.replace( /'/g, '' ) }'` : '' }` );
 }
+
+/** Test-only: a priced product and an empty events table, the product's woocommerce events, or cleanup (tests/e2e/fixtures/woocommerce-product-events.php). */
+export function wooProductEvents( action: 'setup' | 'read' | 'cleanup', productId = 0 ): string {
+	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/woocommerce-product-events.php ${ action } ${ action === 'setup' ? '' : String( productId ) }` );
+}
