@@ -33,6 +33,8 @@ final class Plugin {
 
 		if ( is_admin() ) {
 			( new Admin\LogScreen() )->hook();
+			// Site Health → Info only: core applies the filter there and nowhere else.
+			( new SiteHealth() )->hook();
 		}
 
 		// Every request: logins and user changes happen on the front end, in the admin and over REST.
