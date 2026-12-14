@@ -9,12 +9,13 @@
 namespace Performant\ActivityLog\Tests;
 
 use Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer;
+use Performant\ActivityLog\Listeners\WooOrderEdits;
 use Performant\ActivityLog\Listeners\WooOrders;
 
 require_once __DIR__ . '/RecorderTestCase.php';
 
 /**
- * Covers Listeners\WooOrders.
+ * Covers Listeners\WooOrders, WooOrderEdits and WooOrderEvent.
  */
 class WooOrdersListenerTest extends RecorderTestCase {
 
@@ -334,7 +335,7 @@ class WooOrdersListenerTest extends RecorderTestCase {
 	 * @return array<int, array<string, mixed>>
 	 */
 	private function rows(): array {
-		self::listener()->record_edits();
+		self::edits()->record_edits();
 		$rows = array_values(
 			array_filter(
 				$this->flushed_rows(),
@@ -351,31 +352,44 @@ class WooOrdersListenerTest extends RecorderTestCase {
 	 */
 	private static function new_request(): void {
 		$state = array(
-			'fresh'   => array(),
-			'created' => array(),
-			'last'    => array(),
+			array( WooOrders::class, 'created', self::hooked( 'woocommerce_order_status_changed', WooOrders::class ) ),
+			array( WooOrders::class, 'last', self::hooked( 'woocommerce_order_status_changed', WooOrders::class ) ),
+			array( WooOrderEdits::class, 'fresh', self::edits() ),
 		);
-		foreach ( $state as $name => $value ) {
-			$property = new \ReflectionProperty( WooOrders::class, $name );
+		foreach ( $state as list( $class, $name, $instance ) ) {
+			$property = new \ReflectionProperty( $class, $name );
 			$property->setAccessible( true );
-			$property->setValue( self::listener(), $value );
+			$property->setValue( $instance, array() );
 		}
 	}
 
 	/**
-	 * The listener Plugin::boot() hooked up.
+	 * The order edits Plugin::boot() hooked up.
 	 *
-	 * @return WooOrders
+	 * @return WooOrderEdits
+	 */
+	private static function edits(): WooOrderEdits {
+		$edits = self::hooked( 'woocommerce_before_order_object_save', WooOrderEdits::class );
+		assert( $edits instanceof WooOrderEdits );
+		return $edits;
+	}
+
+	/**
+	 * The object of a class Plugin::boot() hooked on a hook.
+	 *
+	 * @param string $hook The hook.
+	 * @param string $type The class.
+	 * @return object
 	 * @throws \RuntimeException When it is not hooked.
 	 */
-	private static function listener(): WooOrders {
-		foreach ( $GLOBALS['wp_filter']['woocommerce_order_status_changed']->callbacks as $callbacks ) {
+	private static function hooked( string $hook, string $type ): object {
+		foreach ( $GLOBALS['wp_filter'][ $hook ]->callbacks as $callbacks ) {
 			foreach ( $callbacks as $callback ) {
-				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof WooOrders ) {
+				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof $type ) {
 					return $callback['function'][0];
 				}
 			}
 		}
-		throw new \RuntimeException( 'Listeners\WooOrders is not hooked.' );
+		throw new \RuntimeException( 'A listener is not hooked.' );
 	}
 }
