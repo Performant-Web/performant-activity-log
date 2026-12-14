@@ -57,6 +57,11 @@ final class Plugin {
 			( new Listeners\WooSettings() )->hook();
 		}
 
+		// WP-CLI only: a web request never loads the command's class.
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			Cli\ListCommand::register();
+		}
+
 		// Early, so a filter at the default priority can let an ignored event through.
 		add_filter( 'perflog_ignore', array( Recorder::class, 'ignore_by_default' ), 5, 2 );
 

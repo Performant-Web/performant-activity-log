@@ -13,3 +13,5 @@ parameters:
 	# WooCommerce is optional and not a dependency: just what Listeners\WooProducts calls.
 	scanFiles:
 		- tests/phpstan-woocommerce-stubs.php
+		# WP-CLI is not a dependency either: what Cli\ListCommand calls (also used by its PHPUnit test).
+		- tests/wp-cli-stubs.php
