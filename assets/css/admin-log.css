@@ -51,3 +51,69 @@
 .perflog-pages {
 	margin: 8px 0;
 }
+
+/* Before/after diffs (Admin\LogDiff): core's wp_text_diff() markup. Removed words are struck
+   through and added ones underlined, so the colours are never the only sign. */
+.perflog-diff-field {
+	margin: 12px 0;
+}
+
+.perflog-diff-title,
+.perflog-diff table.diff caption {
+	margin: 0 0 4px;
+	font-weight: 600;
+	text-align: start;
+}
+
+.perflog-diff table.diff {
+	width: 100%;
+	border-collapse: collapse;
+	background-color: #fff;
+}
+
+.perflog-diff table.diff th,
+.perflog-diff table.diff td {
+	padding: 4px 8px;
+	vertical-align: top;
+	font-family: Consolas, Monaco, monospace;
+	font-size: 13px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.perflog-diff table.diff th {
+	font-family: inherit;
+	font-weight: 600;
+	text-align: start;
+}
+
+.perflog-diff .diff-deletedline {
+	background-color: #fcf0f1;
+}
+
+.perflog-diff .diff-addedline {
+	background-color: #edfaef;
+}
+
+.perflog-diff .diff-deletedline del {
+	background-color: #ffabaf;
+	text-decoration: line-through;
+}
+
+.perflog-diff .diff-addedline ins {
+	background-color: #68de7c;
+	text-decoration: underline;
+}
+
+.perflog-diff-note {
+	margin: 4px 0;
+	font-style: italic;
+}
+
+.perflog-diff pre {
+	margin: 0;
+	max-height: 20em;
+	overflow: auto;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

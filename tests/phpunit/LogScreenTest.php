@@ -10,6 +10,7 @@ namespace Performant\ActivityLog\Tests;
 
 use Performant\ActivityLog\Admin\LogFilters;
 use Performant\ActivityLog\Admin\LogScreen;
+use Performant\ActivityLog\Listeners\Content;
 use Performant\ActivityLog\Store;
 
 require_once __DIR__ . '/StoreTestCase.php';
@@ -257,6 +258,7 @@ class LogScreenTest extends StoreTestCase {
 		$this->assertLessThanOrEqual( 5, $ours );
 		$this->assertLessThan( 300, $ms );
 		$this->assertSame( LogScreen::PER_PAGE, substr_count( $html, 'class="perflog-event"' ) );
+		$this->assertSame( LogScreen::PER_PAGE, 2 * substr_count( $html, '<caption class=\'diff-title\'>Title</caption>' ), 'Half the events show their diff.' );
 		$this->assertStringContainsString( '10,000 events', $html );
 		$this->assertSame( '', $wpdb->last_error );
 	}
@@ -290,7 +292,25 @@ class LogScreenTest extends StoreTestCase {
 	}
 
 	/**
-	 * Write events in batches of 1,000, one minute apart.
+	 * A content edit's data: title and text changed, as Listeners\Content stores it.
+	 *
+	 * @param int $i Event number.
+	 * @return array<string, mixed>
+	 */
+	private static function content_diff( int $i ): array {
+		$text = "<!-- wp:paragraph -->\n<p>Paragraph %s of event $i, with a few words to compare.</p>\n<!-- /wp:paragraph -->\n";
+		return array(
+			'post_type' => 'page',
+			'changed'   => array( 'post_title', 'post_content' ),
+			'diff'      => array(
+				'post_title'   => Content::pair( "Old title $i", "New title $i" ),
+				'post_content' => Content::pair( str_repeat( sprintf( $text, 'before' ), 10 ), str_repeat( sprintf( $text, 'after' ), 10 ) ),
+			),
+		);
+	}
+
+	/**
+	 * Write events in batches of 1,000, one minute apart; every other one is a content edit with a diff.
 	 *
 	 * @param int $count Events to write.
 	 */
@@ -306,6 +326,7 @@ class LogScreenTest extends StoreTestCase {
 						'user_id' => $i % 5,
 						'type'    => 0 === $i % 3 ? 'plugin' : 'content',
 						'summary' => 'Event ' . $i,
+						'data'    => 0 === $i % 2 ? self::content_diff( $i ) : array( 'option' => 'blogname' ),
 					)
 				);
 			}
