@@ -79,14 +79,16 @@ final class LogTable {
 	}
 
 	/**
-	 * Print an event's details: its data, the browser, and the object with a link to its events.
+	 * Print an event's details: its data, the browser, the before/after diffs (LogDiff), and the
+	 * object with a link to its events.
 	 *
 	 * @param array<string, mixed> $row Event.
 	 */
 	private static function details( array $row ): void {
+		list( $diff, $data ) = LogDiff::split( $row );
 		// Pairs, not a map: a data field may share a name with one of ours.
 		$items = array();
-		foreach ( is_array( $row['data'] ) ? $row['data'] : array() as $name => $value ) {
+		foreach ( $data as $name => $value ) {
 			$items[] = array( (string) $name, self::value( $value ) );
 		}
 		$items[] = array( __( 'Browser', 'performant-activity-log' ), (string) $row['ua_short'] );
@@ -100,6 +102,7 @@ final class LogTable {
 			}
 		}
 		echo '</dl>';
+		echo $diff; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- LogDiff escapes every value; core's wp_text_diff() escapes the text.
 
 		if ( '' !== (string) $row['object_type'] ) {
 			$url = LogFilters::url(

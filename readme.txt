@@ -60,6 +60,7 @@ The time, the user (or WP-CLI, Cron or System), the IP address and a short brows
 * The events table: created on activation (and repaired from the admin when its version changes), written in one query per request, read newest first with filters.
 * Secrets are masked before anything is logged; the list is in the FAQ.
 * Tools → Activity Log: every event, newest first, 50 a page, with a search box, User, Type and date filters, and a Details button per event. When the log table is missing, a Repair button there creates it again. The `perflog_view_capability` filter changes who can see the log (default `manage_options`).
+* Details show a before/after diff, like the revisions screen's, for content, media and settings changes: changed words are struck through or underlined, a value too long to store in full says so with its SHA-256, and unchanged fields are left out.
 * Logins, logouts, failed logins (collapsed per IP address and user for 10 minutes, with a count) and password resets; users created, deleted, given a new role, or edited.
 * Posts, pages and custom post types created, edited, published (also by cron), moved to the trash and deleted, with the old and new title, content, status and slug of each edit (64 KB per value at most).
 * Media uploaded, edited (title, caption, description and alt text, with old and new values) and deleted permanently.
