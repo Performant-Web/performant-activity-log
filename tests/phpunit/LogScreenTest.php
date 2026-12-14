@@ -184,6 +184,71 @@ class LogScreenTest extends StoreTestCase {
 		$this->assertStringNotContainsString( '<table', $html );
 	}
 
+	public function test_repair_recreates_the_table_and_redirects_to_the_screen(): void {
+		$this->drop_table();
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'perflog_repair' );
+		$redirect             = array();
+		$stop                 = static function ( $location, $status ) use ( &$redirect ) {
+			$redirect = array( $location, $status );
+			throw new \RuntimeException( 'redirected' );
+		};
+		add_filter( 'wp_redirect', $stop, 10, 2 );
+
+		try {
+			$this->without_temporary_tables( array( $this->screen, 'repair' ) );
+			$this->fail( 'repair() should redirect.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'redirected', $e->getMessage() );
+		} finally {
+			remove_filter( 'wp_redirect', $stop, 10 );
+			unset( $_REQUEST['_wpnonce'] );
+		}
+
+		$this->assertTrue( Store::exists() );
+		$this->assertStringContainsString( 'page=perflog', $redirect[0] );
+		$this->assertStringContainsString( 'perflog_repaired=1', $redirect[0] );
+		$this->assertSame( 302, $redirect[1] );
+	}
+
+	public function test_a_failed_repair_says_what_the_database_said(): void {
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'perflog_repair' );
+		$died                 = null;
+		$stop                 = static function () {
+			throw new \RuntimeException( 'redirected instead of saying why' );
+		};
+		add_filter( 'wp_redirect', $stop );
+
+		try {
+			$this->with_create_table_failing( array( $this->screen, 'repair' ) );
+		} catch ( \WPDieException $e ) {
+			$died = $e;
+		} finally {
+			remove_filter( 'wp_redirect', $stop );
+			unset( $_REQUEST['_wpnonce'] );
+		}
+
+		$this->assertInstanceOf( \WPDieException::class, $died );
+		$this->assertSame( 500, $died->getCode() );
+		$this->assertStringContainsString( 'The log table could not be created. The database said: ', $died->getMessage() );
+		$this->assertStringContainsString( 'SQL syntax', $died->getMessage() );
+		$this->assertStringContainsString( 'can create tables, then go back and press Repair.', $died->getMessage() );
+		$this->assertFalse( Store::exists() );
+	}
+
+	public function test_repair_without_the_capability_is_forbidden(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'perflog_repair' );
+
+		try {
+			$this->screen->repair();
+			$this->fail( 'repair() should die.' );
+		} catch ( \WPDieException $e ) {
+			$this->assertSame( 403, $e->getCode() );
+		} finally {
+			unset( $_REQUEST['_wpnonce'] );
+		}
+	}
+
 	public function test_no_notice_on_other_screens(): void {
 		$this->drop_table();
 		// Only our notices: other plugins' (WooCommerce's) expect a real admin screen.
