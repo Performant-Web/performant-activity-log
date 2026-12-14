@@ -185,6 +185,9 @@ class LogScreenTest extends StoreTestCase {
 
 	public function test_no_notice_on_other_screens(): void {
 		$this->drop_table();
+		// Only our notices: other plugins' (WooCommerce's) expect a real admin screen.
+		remove_all_actions( 'admin_notices' );
+		remove_all_actions( 'all_admin_notices' );
 		$this->screen->hook();
 
 		ob_start();

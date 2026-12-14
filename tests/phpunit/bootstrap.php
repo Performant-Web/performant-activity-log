@@ -20,10 +20,28 @@ define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 2 ) . '/vendor/yoas
 
 require_once $perflog_tests_dir . '/includes/functions.php';
 
+// WooCommerce, when the site has it (bin/dev up with WOOCOMMERCE=on); its tests skip without it.
+$perflog_woocommerce = dirname( __DIR__, 3 ) . '/woocommerce/woocommerce.php';
+
 tests_add_filter(
 	'muplugins_loaded',
-	static function () {
+	static function () use ( $perflog_woocommerce ) {
+		if ( file_exists( $perflog_woocommerce ) ) {
+			require $perflog_woocommerce;
+		}
 		require dirname( __DIR__, 2 ) . '/performant-activity-log.php';
+	}
+);
+
+// WooCommerce's tables in the test database, as its own test suite creates them.
+tests_add_filter(
+	'setup_theme',
+	static function () {
+		if ( class_exists( 'WC_Install' ) ) {
+			WC_Install::install();
+			// Headers are already sent in a test run: no session cookie at logout.
+			add_filter( 'woocommerce_set_cookie_enabled', '__return_false' );
+		}
 	}
 );
 
