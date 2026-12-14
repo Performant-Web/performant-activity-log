@@ -150,14 +150,29 @@ KEY object (object_type,object_id)
 			. implode( ', ', $placeholders );
 
 		$suppressed = $wpdb->suppress_errors( true );
-		// row() already made every string valid UTF-8 that fits its column, so skip wpdb's charset
-		// check: it would cost a SHOW FULL COLUMNS query whenever an event holds non-ASCII text.
-		$wpdb->check_current_query = false;
+		add_filter( 'pre_get_table_charset', array( self::class, 'table_charset' ), 10, 2 );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- the placeholders are built above.
 		$written = $wpdb->query( $wpdb->prepare( $sql, self::table(), ...$values ) );
+		remove_filter( 'pre_get_table_charset', array( self::class, 'table_charset' ), 10 );
 		$wpdb->suppress_errors( $suppressed );
 
 		return is_int( $written ) ? $written : 0;
+	}
+
+	/**
+	 * Our table's charset, for wpdb while we write to it (hooked on pre_get_table_charset around the
+	 * write only). A write holding non-ASCII text makes wpdb check it against the table's charset,
+	 * which it looks up with a SHOW FULL COLUMNS query once per request: a second query for every
+	 * write (SPEC §5.2). The table was created with the connection's charset (install()), and row()
+	 * already made every string valid UTF-8 that fits its column, so that charset is the answer.
+	 *
+	 * @param mixed  $charset The charset so far, or null.
+	 * @param string $table   The table being checked.
+	 * @return mixed
+	 */
+	public static function table_charset( $charset, $table ) {
+		global $wpdb;
+		return null === $charset && self::table() === $table && '' !== $wpdb->charset ? $wpdb->charset : $charset;
 	}
 
 	/**
@@ -182,8 +197,8 @@ KEY object (object_type,object_id)
 			array_push( $args, $column, (string) $row[ $column ] );
 		}
 
-		$suppressed                = $wpdb->suppress_errors( true );
-		$wpdb->check_current_query = false;
+		$suppressed = $wpdb->suppress_errors( true );
+		add_filter( 'pre_get_table_charset', array( self::class, 'table_charset' ), 10, 2 );
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- the placeholders are built above.
 		$newest  = $wpdb->get_row( $wpdb->prepare( 'SELECT id, data FROM %i WHERE ' . implode( ' AND ', $where ) . ' ORDER BY id DESC LIMIT 1', ...$args ), ARRAY_A );
 		$written = 0;
@@ -193,10 +208,10 @@ KEY object (object_type,object_id)
 			$data['count'] = max( 1, (int) ( $data['count'] ?? 1 ) ) + 1;
 			$text          = mb_substr( wp_check_invalid_utf8( $summary( $data['count'] ), true ), 0, self::STRING_COLUMNS['summary'], 'UTF-8' );
 
-			$wpdb->check_current_query = false;
-			$written                   = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET ts = %s, summary = %s, data = %s WHERE id = %d AND data = %s', self::table(), $row['ts'], $text, (string) wp_json_encode( $data ), (int) $newest['id'], (string) $newest['data'] ) );
+			$written = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET ts = %s, summary = %s, data = %s WHERE id = %d AND data = %s', self::table(), $row['ts'], $text, (string) wp_json_encode( $data ), (int) $newest['id'], (string) $newest['data'] ) );
 		}
 		// phpcs:enable
+		remove_filter( 'pre_get_table_charset', array( self::class, 'table_charset' ), 10 );
 		$wpdb->suppress_errors( $suppressed );
 
 		if ( 1 !== $written ) {

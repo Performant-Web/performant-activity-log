@@ -31,6 +31,18 @@ abstract class StoreTestCase extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Empty wpdb's per-request cache of table charsets, as at the start of a real request: earlier
+	 * queries in the test run may have looked up our table already, which would hide a lookup.
+	 */
+	protected function forget_table_charsets(): void {
+		global $wpdb;
+		( function () {
+			$this->table_charset = array();
+			$this->col_meta      = array();
+		} )->call( $wpdb );
+	}
+
+	/**
 	 * Drop the events table for real.
 	 */
 	protected function drop_table(): void {

@@ -13,10 +13,11 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `textdomain.spec.ts` | no early text-domain loading notices in a non-English locale; our screen's heading translated (untranslatable strings: PHPCS's i18n sniffs) | present |
 | `autoload.spec.ts` | autoloaded options grow by at most 2 KB from before a first activation to after the main flow | present |
 | `frontend-zero.spec.ts` | no added front-end queries or time beyond SPEC §8 | present |
+| `write-once.spec.ts` | a request that records an event adds exactly one query, the INSERT at shutdown: a front-end, a REST and a WP-Cron request (SPEC §5 Must never 2, §8 "+1 INSERT at shutdown when something did") | present |
 | `a11y.spec.ts` | axe-core: no serious or critical violations on our screens | not yet |
 | `upgrade.spec.ts` | upgrading from every released version keeps data and settings | not yet |
 
-`frontend-zero.spec.ts` measures with the test-only mu-plugin `tests/e2e/fixtures/perf-mu-plugin.php` (QUALITY §5): the spec copies it into the tests site's `mu-plugins` and removes it afterwards. It records only requests that carry an `X-Perflog-Perf` header.
+`frontend-zero.spec.ts` measures with the test-only mu-plugin `tests/e2e/fixtures/perf-mu-plugin.php` (QUALITY §5): the spec copies it into the tests site's `mu-plugins` and removes it afterwards. It records only requests that carry an `X-Perflog-Perf` header. `write-once.spec.ts` measures with it too, and also copies `tests/e2e/fixtures/write-once.php` into `mu-plugins`: with the plugin active, it records one `test` event on a front-end request with `?perflog_write_once=1` and from the single cron event `perflog_write_once_cron` (the REST request records its own `content`/`edited` event). The spec compares medians over 10 rounds, plugin inactive then active, and checks the events are in the table.
 
 The other test-only fixtures are copied in the same way, by the spec that needs them, and removed after it:
 

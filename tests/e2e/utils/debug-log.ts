@@ -124,6 +124,39 @@ export function perfSamples(): Record< string, { queries: number; query_ms: numb
 	return json.trim() ? JSON.parse( json ) : {};
 }
 
+/** The harness's samples so far, keyed by request URI, left in place; {} while the file is being written. */
+export function perfPeek(): Record< string, { queries: number; query_ms: number; memory: number; total_ms: number }[] > {
+	try {
+		const json = testsCli( 'cat wp-content/perflog-perf.json 2>/dev/null || true' );
+		return json.trim() ? JSON.parse( json ) : {};
+	} catch {
+		return {};
+	}
+}
+
+/**
+ * Test-only write-once fixture (tests/e2e/fixtures/write-once.php, #82): `on` copies it into the tests
+ * site's mu-plugins, `off` removes it and any of its cron events.
+ */
+export function writeOnceFixture( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-activity-log/tests/e2e/fixtures/write-once.php wp-content/mu-plugins/perflog-write-once.php'
+			: 'rm -f wp-content/mu-plugins/perflog-write-once.php; wp cron event delete perflog_write_once_cron >/dev/null 2>&1 || true'
+	);
+}
+
+/**
+ * Get one wp-cron.php request ready for `/wp-cron.php?doing_wp_cron=<lock>`: run any other event that
+ * is due (so it is the only one), schedule perflog_write_once_cron as due, and set the cron lock.
+ */
+export function armWriteOnceCron( lock: string ): void {
+	const safe = lock.replace( /[^0-9.]/g, '' );
+	testsCli(
+		`wp cron event run --due-now >/dev/null 2>&1; wp eval 'wp_schedule_single_event( time() - 60, "perflog_write_once_cron" ); set_transient( "doing_cron", "${ safe }" );'`
+	);
+}
+
 /**
  * Test-only outbound request logger (tests/e2e/fixtures/outbound-logger.php, QUALITY §3): `on` copies it
  * into the tests site's mu-plugins with an empty log, `off` removes it and its log.
