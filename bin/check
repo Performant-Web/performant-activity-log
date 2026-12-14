@@ -3,12 +3,12 @@
 # Starts the stack (bin/dev up) if it isn't running.
 #
 #   bin/check [--fast]   files changed against origin/main (committed or not):
-#                        PHPCS and PHPStan on them, PHPUnit for the changed
-#                        classes (the whole suite when the mapping is unclear),
-#                        one Playwright spec if admin UI files changed
-#   bin/check --full     everything: PHPUnit single site and multisite, the
-#                        query budget (wp profile), Plugin Check on the
-#                        distributable, every Playwright spec
+#                        PHPCS and PHPStan on them, ESLint on changed JS,
+#                        PHPUnit for the changed classes (the whole suite when
+#                        unclear), one Playwright spec if admin UI files changed
+#   bin/check --full     everything: ESLint on assets/js/, PHPUnit single site
+#                        and multisite, the query budget (wp profile), Plugin
+#                        Check on the distributable, every Playwright spec
 #   bin/check --base REF compare against REF instead of origin/main
 #
 # Both end with the debug.log check: no notice, warning or deprecation from our
@@ -27,8 +27,9 @@ cd "$ROOT"
 LOGS="${DEV_LOGS:-$ROOT/.check-logs}"
 PLUGIN=/var/www/html/wp-content/plugins/performant-activity-log
 DEBUG_LOG=/var/www/html/wp-content/debug.log
-# The spec bin/check --fast runs when admin UI files change.
-UI_SPEC=tests/e2e/events.spec.ts
+# The spec bin/check --fast runs when admin UI files change: the one that
+# covers the log screen (SPEC §7, Admin\LogScreen).
+UI_SPEC=tests/e2e/log-screen.spec.ts
 
 MODE=fast
 BASE=origin/main
@@ -162,6 +163,29 @@ check_phpstan() { # check_phpstan [FILE...]
 	else
 		first="$(grep -m1 -E '^[^ ]+:[0-9]+:' "$LOGS/phpstan.log" || tail -n1 "$LOGS/phpstan.log")"
 		report FAIL PHPStan "$what, $n error(s); first: ${first:0:110}" "$SECS"
+	fi
+}
+
+# check_eslint PATH...: @wordpress/scripts' lint-js with its default config, in
+# the stack as check_e2e runs Playwright. Errors fail, warnings only count.
+# The output is ESLint's default (stylish) format: a file's path on its own
+# line, then "  line:col  error|warning  message  rule" for each problem.
+check_eslint() {
+	local what="$*" errors warnings first
+	[ $# -eq 1 ] || what="$# files"
+	if ! in_stack 'test -x node_modules/.bin/wp-scripts' >/dev/null 2>&1; then
+		skip ESLint "wp-scripts isn't in this image yet"
+		return 0
+	fi
+	step eslint eslint.log "node_modules/.bin/wp-scripts lint-js $*"
+	errors=$(grep -cE '^ +[0-9]+:[0-9]+ +error ' "$LOGS/eslint.log" || true)
+	warnings=$(grep -cE '^ +[0-9]+:[0-9]+ +warning ' "$LOGS/eslint.log" || true)
+	if [ "$STATUS" = 0 ]; then
+		report PASS ESLint "$what, $warnings warning(s)" "$SECS"
+	else
+		first="$(awk '/^[^ ]/ { file = $0 } /^ +[0-9]+:[0-9]+ +error / { sub(/^ +/, ""); gsub(/  +/, " "); print file ":" $0; exit }' "$LOGS/eslint.log")"
+		first="${first:0:110}"
+		report FAIL ESLint "$what, $errors error(s), $warnings warning(s); first: ${first:-$(tail -n1 "$LOGS/eslint.log")}" "$SECS"
 	fi
 }
 
@@ -320,13 +344,14 @@ main() {
 	if [ "$MODE" = full ]; then
 		check_phpcs
 		check_phpstan
+		check_eslint assets/js/
 		check_phpunit "PHPUnit" phpunit.log ""
 		check_phpunit "PHPUnit multisite" phpunit-multisite.log "WP_MULTISITE=1"
 		check_budget
 		check_plugin_check
 		check_e2e
 	else
-		local -a changed php lintable analysable classes specs
+		local -a changed php lintable analysable js classes specs
 		mapfile -t changed < <(changed_files)
 		printf '%s\n' "${changed[@]}" >"$LOGS/changed-files.txt"
 		mapfile -t php < <(printf '%s\n' "${changed[@]}" | grep -E '\.php$' || true)
@@ -336,6 +361,8 @@ main() {
 
 		if [ ${#lintable[@]} -gt 0 ]; then check_phpcs "${lintable[@]}"; else skip PHPCS "no changed PHP files"; fi
 		if [ ${#analysable[@]} -gt 0 ]; then check_phpstan "${analysable[@]}"; else skip PHPStan "no changed files in its paths"; fi
+		mapfile -t js < <(printf '%s\n' "${changed[@]}" | grep -E '^assets/js/.*\.js$' || true)
+		if [ ${#js[@]} -gt 0 ]; then check_eslint "${js[@]}"; else skip ESLint "no changed JS files"; fi
 
 		if [ ${#php[@]} -eq 0 ]; then
 			skip PHPUnit "no changed PHP files"
@@ -354,7 +381,7 @@ main() {
 		mapfile -t specs < <(printf '%s\n' "${changed[@]}" | grep -E '^tests/e2e/.*\.spec\.ts$' || true)
 		if [ ${#specs[@]} -gt 0 ]; then
 			check_e2e "${specs[0]}"
-		elif grep -qE '^(assets/|src/AdminScreens\.php$|tests/e2e/)' <<<"$(printf '%s\n' "${changed[@]}")"; then
+		elif grep -qE '^(assets/|src/Admin/|tests/e2e/)' <<<"$(printf '%s\n' "${changed[@]}")"; then
 			check_e2e "$UI_SPEC"
 		else
 			skip Playwright "no admin UI files changed"
