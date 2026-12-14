@@ -123,3 +123,54 @@ export function perfSamples(): Record< string, { queries: number; query_ms: numb
 	const json = testsCli( 'cat wp-content/perflog-perf.json 2>/dev/null || true; rm -f wp-content/perflog-perf.json' );
 	return json.trim() ? JSON.parse( json ) : {};
 }
+
+/**
+ * Test-only outbound request logger (tests/e2e/fixtures/outbound-logger.php, QUALITY §3): `on` copies it
+ * into the tests site's mu-plugins with an empty log, `off` removes it and its log.
+ */
+export function outboundLogger( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-activity-log/tests/e2e/fixtures/outbound-logger.php wp-content/mu-plugins/perflog-outbound.php && rm -f wp-content/perflog-outbound.jsonl'
+			: 'rm -f wp-content/mu-plugins/perflog-outbound.php wp-content/perflog-outbound.jsonl'
+	);
+}
+
+export type OutboundRequest = { url: string; loopback: boolean; callers: string[] };
+
+/** The requests the logger has seen so far, then emptied. */
+export function outboundRequests(): OutboundRequest[] {
+	const lines = testsCli( 'cat wp-content/perflog-outbound.jsonl 2>/dev/null || true; rm -f wp-content/perflog-outbound.jsonl' );
+	return lines.split( '\n' ).filter( ( line ) => line.trim() ).map( ( line ) => JSON.parse( line ) as OutboundRequest );
+}
+
+/** Run every cron event that is due, as WP-Cron would. */
+export function runDueCron(): void {
+	testsCli( 'wp cron event run --due-now' );
+}
+
+/** Each autoloaded option's size in bytes (name and value), keyed by name. */
+export function autoloadedOptions(): Record< string, number > {
+	return JSON.parse(
+		testsCli( `wp eval '$sizes = array(); foreach ( wp_load_alloptions() as $name => $value ) { $sizes[ $name ] = strlen( $name ) + strlen( (string) $value ); } echo wp_json_encode( $sizes );'` )
+	);
+}
+
+/** Delete our options (perflog_*), so the next activation starts as a first one. */
+export function forgetOurOptions(): void {
+	testsCli( `wp option list --search='perflog_*' --field=option_name | xargs -r -n1 wp option delete` );
+}
+
+/**
+ * The site language: `de_DE` with a test-only German translation of our domain
+ * (tests/e2e/fixtures/performant-activity-log-de_DE.l10n.php), or back to English with the file removed.
+ */
+export function siteLanguage( locale: 'de_DE' | 'en_US' ): void {
+	// WordPress accepts a site language only if core has a translation file for it: the same file stands in.
+	const fixture = 'wp-content/plugins/performant-activity-log/tests/e2e/fixtures/performant-activity-log-de_DE.l10n.php';
+	testsCli(
+		locale === 'de_DE'
+			? `mkdir -p wp-content/languages/plugins && cp ${ fixture } wp-content/languages/plugins/ && cp ${ fixture } wp-content/languages/de_DE.l10n.php && wp option update WPLANG de_DE`
+			: "wp option update WPLANG '' && rm -f wp-content/languages/plugins/performant-activity-log-de_DE.l10n.php wp-content/languages/de_DE.l10n.php"
+	);
+}
