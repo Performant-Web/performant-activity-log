@@ -28,8 +28,8 @@ final class Recorder {
 	private const IGNORED_SETTING_PREFIX = '/^(?:_transient_|_site_transient_|perflog_|action_scheduler_|woocommerce_admin_|wc_admin_|wc_remote_inbox_|woocommerce_tracker_)/';
 	private const IGNORED_SETTING_SUFFIX = '/(?:_lock|_last_run|_version)$/';
 
-	/** What type and action must look like. */
-	private const SLUG = '/^[a-z0-9_-]{1,40}$/';
+	/** What type and action must look like (also what `wp performant-log list --type` accepts). */
+	public const SLUG = '/^[a-z0-9_-]{1,40}$/';
 
 	/**
 	 * Completed, masked events waiting for shutdown.

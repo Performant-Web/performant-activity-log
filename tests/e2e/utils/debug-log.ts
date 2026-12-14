@@ -99,3 +99,9 @@ export function wooProductEvents( action: 'setup' | 'read' | 'cleanup', productI
 export function wooSettingsEvents( action: 'setup' | 'read' | 'cleanup', currency = '' ): string {
 	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/woocommerce-settings-events.php ${ action } ${ currency.replace( /[^A-Z]/g, '' ) }` );
 }
+
+/** `wp performant-log list` with these options (letters, digits, `-`, `=` and `_` only), and what it prints. */
+export function performantLogList( options: string[] ): string {
+	const safe = options.map( ( option ) => option.replace( /[^A-Za-z0-9=_-]/g, '' ) );
+	return testsCli( `wp performant-log list ${ safe.join( ' ' ) }` );
+}

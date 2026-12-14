@@ -53,6 +53,10 @@ Yes. Call `perflog_record()` (check `function_exists( 'perflog_record' )` first)
 
 The time, the user (or WP-CLI, Cron or System), the IP address and a short browser summary are filled in for you, and secrets in `data` are masked. The `perflog_ignore` filter (`false`, the event) can drop any event, or return `false` to keep one the default list would ignore. The `perflog_ip` filter changes the stored IP address, for example behind a trusted proxy: by default only the connecting address is used, never a forwarded header.
 
+= Can I read the log with WP-CLI? =
+
+Yes: `wp performant-log list` prints this site's events, newest first, 100 by default (`--limit=0` for all). Filter with `--user=<id, login or email>`, `--type=<type>` (such as `auth`, `content` or `setting`) and `--since=<date>` (such as `2026-12-01` or `"-7 days"`, in the site's timezone), and choose `--format=table`, `json` or `csv`. Times are shown in UTC. On multisite, `--url` picks the site. For example: `wp performant-log list --type=auth --since="-7 days" --format=csv`.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -70,4 +74,5 @@ The time, the user (or WP-CLI, Cron or System), the IP address and a short brows
 * WooCommerce products created, edited, published, moved to and restored from the trash, and deleted, with the old and new name, descriptions, status, slug, SKU, prices, stock and catalog visibility of each edit; a variation's changes are shown on its product. Stock changed by orders is not recorded.
 * WooCommerce settings saved on WooCommerce → Settings, including payment gateways, with the tab and masked old and new values; WooCommerce's own background option writes are ignored by default.
 * Multisite: sites created, deleted, archived, marked as spam or deactivated and the reverse; users added to or removed from a site; super admin granted and revoked. Network Admin actions are shown in the main site's log.
+* WP-CLI: `wp performant-log list`, with `--user`, `--type`, `--since` and `--limit` filters and table, JSON or CSV output.
 * Events are buffered in memory and written once at the end of the request; `perflog_record()`, `perflog_ignore` and `perflog_ip` for developers.
