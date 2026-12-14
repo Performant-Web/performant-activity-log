@@ -50,6 +50,7 @@ final class Plugin {
 		// Only with WooCommerce, which has loaded by now (boot() runs on plugins_loaded).
 		if ( class_exists( 'WooCommerce' ) ) {
 			( new Listeners\WooProducts() )->hook();
+			( new Listeners\WooSettings() )->hook();
 		}
 
 		// Early, so a filter at the default priority can let an ignored event through.
