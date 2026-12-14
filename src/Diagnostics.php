@@ -8,40 +8,51 @@
 namespace Performant\ActivityLog;
 
 /**
- * Builds the block only when called: no hooks, at most four queries (the table check, the
- * count with the oldest and newest `ts`, our last 20 system events). Nothing personal: no user,
+ * Builds the facts only when called (the block, and `SiteHealth`'s section from the same facts):
+ * no hooks, at most four queries (the table check, the count with the oldest and newest `ts`,
+ * our last 20 system events). Nothing personal: no user,
  * email, IP, user agent, other event's summary or object, and no URL but the home URL's scheme
  * and host. English on purpose: it is read by support.
  */
 final class Diagnostics {
 
 	/**
-	 * The block.
+	 * The block: each section's facts as `Label: value` lines under `### Section`.
 	 */
 	public static function text(): string {
-		$exists   = Store::exists();
-		$problems = self::problems( $exists );
-		$problems = array() === $problems ? array( 'Problems: none found' ) : $problems;
-
-		$sections = array(
-			'WordPress'               => self::wordpress(),
-			'Performant Activity Log' => self::plugin( $exists ),
-			'Plugins'                 => self::plugins(),
-			'Problems'                => $problems,
-		);
-		$lines    = array();
-		foreach ( $sections as $heading => $section ) {
+		$lines = array();
+		foreach ( self::facts() as $heading => $facts ) {
 			$lines[] = '### ' . $heading;
-			array_push( $lines, ...$section );
+			foreach ( $facts as $fact ) {
+				$lines[] = $fact[0] . ': ' . $fact[1];
+			}
 			$lines[] = '';
 		}
 		return implode( "\n", $lines );
 	}
 
 	/**
+	 * The same facts, structured: section heading => list of [label, value]. A label repeats
+	 * where the fact does (`Plugin`, `System event`, `Problem`).
+	 *
+	 * @return array<string, array<int, array{0: string, 1: string}>>
+	 */
+	public static function facts(): array {
+		$exists   = Store::exists();
+		$problems = self::problems( $exists );
+
+		return array(
+			'WordPress'               => self::wordpress(),
+			'Performant Activity Log' => self::plugin( $exists ),
+			'Plugins'                 => self::plugins(),
+			'Problems'                => array() === $problems ? array( array( 'Problems', 'none found' ) ) : $problems,
+		);
+	}
+
+	/**
 	 * WordPress, PHP, database and web server.
 	 *
-	 * @return string[]
+	 * @return array<int, array{0: string, 1: string}>
 	 */
 	private static function wordpress(): array {
 		global $wpdb;
@@ -49,13 +60,13 @@ final class Diagnostics {
 		$home     = (string) wp_parse_url( home_url(), PHP_URL_SCHEME ) . '://' . (string) wp_parse_url( home_url(), PHP_URL_HOST );
 
 		return array(
-			'WordPress: ' . get_bloginfo( 'version' ),
-			'PHP: ' . PHP_VERSION,
-			'Database: ' . self::clean( (string) $wpdb->db_server_info() ) . ' (' . $wpdb->db_version() . ')',
-			'Web server: ' . ( '' === $software ? 'unknown' : self::clean( $software ) ),
-			'Multisite: ' . self::yes_no( is_multisite() ),
-			'Object cache drop-in: ' . self::yes_no( file_exists( WP_CONTENT_DIR . '/object-cache.php' ) ),
-			'Site: ' . $home,
+			array( 'WordPress', get_bloginfo( 'version' ) ),
+			array( 'PHP', PHP_VERSION ),
+			array( 'Database', self::clean( (string) $wpdb->db_server_info() ) . ' (' . $wpdb->db_version() . ')' ),
+			array( 'Web server', '' === $software ? 'unknown' : self::clean( $software ) ),
+			array( 'Multisite', self::yes_no( is_multisite() ) ),
+			array( 'Object cache drop-in', self::yes_no( file_exists( WP_CONTENT_DIR . '/object-cache.php' ) ) ),
+			array( 'Site', $home ),
 		);
 	}
 
@@ -63,19 +74,19 @@ final class Diagnostics {
 	 * This plugin: versions, the table, settings and our recent system events.
 	 *
 	 * @param bool $exists Whether the table exists.
-	 * @return string[]
+	 * @return array<int, array{0: string, 1: string}>
 	 */
 	private static function plugin( bool $exists ): array {
 		$lines = array(
-			'Version: ' . PERFLOG_VERSION,
-			'DB version: ' . self::stored_db_version() . ' (code ' . Store::DB_VERSION . ')',
-			'Table: ' . ( $exists ? 'exists' : 'missing' ),
+			array( 'Version', PERFLOG_VERSION ),
+			array( 'DB version', self::stored_db_version() . ' (code ' . Store::DB_VERSION . ')' ),
+			array( 'Table', $exists ? 'exists' : 'missing' ),
 		);
 		if ( $exists ) {
 			array_push( $lines, ...self::table_lines() );
 		}
 		// No settings exist yet; each one is listed here by name and value once it does.
-		$lines[] = 'Settings: defaults';
+		$lines[] = array( 'Settings', 'defaults' );
 		if ( $exists ) {
 			array_push( $lines, ...self::system_events() );
 		}
@@ -85,7 +96,7 @@ final class Diagnostics {
 	/**
 	 * Row count, oldest and newest event, in one query.
 	 *
-	 * @return string[]
+	 * @return array<int, array{0: string, 1: string}>
 	 */
 	private static function table_lines(): array {
 		global $wpdb;
@@ -94,9 +105,9 @@ final class Diagnostics {
 		$row = is_array( $row ) ? $row : array();
 
 		return array(
-			'Rows: ' . (int) ( $row['total'] ?? 0 ),
-			'Oldest: ' . self::time( $row['oldest'] ?? null ),
-			'Newest: ' . self::time( $row['newest'] ?? null ),
+			array( 'Rows', (string) (int) ( $row['total'] ?? 0 ) ),
+			array( 'Oldest', self::time( $row['oldest'] ?? null ) ),
+			array( 'Newest', self::time( $row['newest'] ?? null ) ),
 		);
 	}
 
@@ -104,7 +115,7 @@ final class Diagnostics {
 	 * Our last 20 system events (overflow, prune), time and summary only: another plugin's
 	 * `system` event may hold anything, so it is left out.
 	 *
-	 * @return string[]
+	 * @return array<int, array{0: string, 1: string}>
 	 */
 	private static function system_events(): array {
 		global $wpdb;
@@ -112,22 +123,22 @@ final class Diagnostics {
 		$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT ts, summary FROM %i WHERE type = %s AND action IN (%s, %s) ORDER BY ts DESC, id DESC LIMIT 20', Store::table(), 'system', 'overflow', 'prune' ), ARRAY_A );
 		$lines = array();
 		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
-			$lines[] = 'System event: ' . self::time( $row['ts'] ) . ', ' . self::clean( (string) $row['summary'] );
+			$lines[] = array( 'System event', self::time( $row['ts'] ) . ', ' . self::clean( (string) $row['summary'] ) );
 		}
-		return array() === $lines ? array( 'System events: none' ) : $lines;
+		return array() === $lines ? array( array( 'System events', 'none' ) ) : $lines;
 	}
 
 	/**
 	 * WooCommerce, the theme and the active plugins: names and versions only.
 	 *
-	 * @return string[]
+	 * @return array<int, array{0: string, 1: string}>
 	 */
 	private static function plugins(): array {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		$theme = wp_get_theme();
 		$lines = array(
-			'WooCommerce: ' . ( defined( 'WC_VERSION' ) ? self::clean( (string) constant( 'WC_VERSION' ) ) : 'not active' ),
-			'Theme: ' . self::clean( (string) $theme->get( 'Name' ) ) . ' ' . self::clean( (string) $theme->get( 'Version' ) ),
+			array( 'WooCommerce', defined( 'WC_VERSION' ) ? self::clean( (string) constant( 'WC_VERSION' ) ) : 'not active' ),
+			array( 'Theme', self::clean( (string) $theme->get( 'Name' ) ) . ' ' . self::clean( (string) $theme->get( 'Version' ) ) ),
 		);
 
 		$active = (array) get_option( 'active_plugins', array() );
@@ -137,7 +148,7 @@ final class Diagnostics {
 		$installed = get_plugins();
 		foreach ( array_unique( $active ) as $file ) {
 			if ( isset( $installed[ $file ] ) ) {
-				$lines[] = 'Plugin: ' . self::clean( $installed[ $file ]['Name'] ) . ' ' . self::clean( $installed[ $file ]['Version'] );
+				$lines[] = array( 'Plugin', self::clean( $installed[ $file ]['Name'] ) . ' ' . self::clean( $installed[ $file ]['Version'] ) );
 			}
 		}
 		return $lines;
@@ -147,16 +158,16 @@ final class Diagnostics {
 	 * Detected problems, each with its cause.
 	 *
 	 * @param bool $exists Whether the table exists.
-	 * @return string[]
+	 * @return array<int, array{0: string, 1: string}>
 	 */
 	private static function problems( bool $exists ): array {
 		$problems = array();
 		if ( ! $exists ) {
-			$problems[] = 'Problem: the log table is missing, so no events are recorded. Repair on Tools > Activity Log creates it.';
+			$problems[] = array( 'Problem', 'the log table is missing, so no events are recorded. Repair on Tools > Activity Log creates it.' );
 		}
 		$stored = self::stored_db_version();
 		if ( version_compare( $stored, Store::DB_VERSION, '<' ) ) {
-			$problems[] = 'Problem: the database version ' . $stored . ' is behind ' . Store::DB_VERSION . ', so the table upgrade has not run or failed. Repair on Tools > Activity Log runs it.';
+			$problems[] = array( 'Problem', 'the database version ' . $stored . ' is behind ' . Store::DB_VERSION . ', so the table upgrade has not run or failed. Repair on Tools > Activity Log runs it.' );
 		}
 		return $problems;
 	}
