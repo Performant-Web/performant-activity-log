@@ -123,6 +123,13 @@ jobs:
       # A draft PR tests only most-common; the other legs report their required names and
       # skip their steps (factory#212). Ready PRs, and marking a draft ready, run every leg.
       drafts-most-common-only: true
+      # WooCommerce on every leg (SPEC §9, #50), so the WooCommerce listener tests run here
+      # and don't skip. The dev image has it too (.dev.env, WOOCOMMERCE=on). The same versions
+      # as performant-3d-viewer: 10.7.1 is the newest that runs on WordPress 6.8. One release
+      # back (11.2.x) needs Performant-Web/ci to give one entry two WooCommerce versions.
+      companions: >-
+        {"oldest-supported": ["https://downloads.wordpress.org/plugin/woocommerce.10.7.1.zip"],
+         "*": ["https://downloads.wordpress.org/plugin/woocommerce.11.3.2.zip"]}
       # Every step runs even if an earlier one fails, so one run shows everything.
       # PHPUnit reinstalls the tests site, which deletes its accounts: make them again.
       test-command: |
