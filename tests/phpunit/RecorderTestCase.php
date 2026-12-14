@@ -68,6 +68,16 @@ abstract class RecorderTestCase extends StoreTestCase {
 	}
 
 	/**
+	 * Unhook the settings listener, for tests of other listeners whose fixtures write options
+	 * (switching a theme, creating a user). WP_UnitTestCase restores the hooks after each test.
+	 */
+	protected function without_setting_events(): void {
+		foreach ( array( 'added_option', 'updated_option', 'deleted_option', 'add_site_option', 'update_site_option', 'delete_site_option' ) as $hook ) {
+			remove_all_actions( $hook );
+		}
+	}
+
+	/**
 	 * Write the buffer and read back every row, newest first.
 	 *
 	 * @return array<int, array<string, mixed>>

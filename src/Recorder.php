@@ -20,9 +20,10 @@ final class Recorder {
 	/** Events kept per request; later ones are counted in one overflow event. */
 	public const MAX_EVENTS = 100;
 
-	/** Setting names that are churn or our own writes (Must never 5): exact, then prefixes. */
+	/** Setting names that are churn or our own writes (Must never 5): exact, prefixes, then suffixes (locks, timestamps, schema versions). */
 	private const IGNORED_SETTINGS       = array( 'cron', 'rewrite_rules' );
 	private const IGNORED_SETTING_PREFIX = '/^(?:_transient_|_site_transient_|perflog_|action_scheduler_)/';
+	private const IGNORED_SETTING_SUFFIX = '/(?:_lock|_last_run|_version)$/';
 
 	/** What type and action must look like. */
 	private const SLUG = '/^[a-z0-9_-]{1,40}$/';
@@ -127,7 +128,8 @@ final class Recorder {
 			return (bool) $ignore;
 		}
 		$name = (string) ( $event['object_id'] ?? '' );
-		return in_array( $name, self::IGNORED_SETTINGS, true ) || 1 === preg_match( self::IGNORED_SETTING_PREFIX, $name );
+		return in_array( $name, self::IGNORED_SETTINGS, true ) || 1 === preg_match( self::IGNORED_SETTING_PREFIX, $name )
+			|| 1 === preg_match( self::IGNORED_SETTING_SUFFIX, $name );
 	}
 
 	/**

@@ -45,6 +45,8 @@ final class Plugin {
 		( new Listeners\Comments() )->hook();
 		// Every request: automatic updates run under cron, and WP-CLI installs and updates too.
 		( new Listeners\Extensions() )->hook();
+		// Every request: settings change in the admin, over REST, in WP-CLI and during plugin activation.
+		( new Listeners\Settings() )->hook();
 
 		// Early, so a filter at the default priority can let an ignored event through.
 		add_filter( 'perflog_ignore', array( Recorder::class, 'ignore_by_default' ), 5, 2 );
