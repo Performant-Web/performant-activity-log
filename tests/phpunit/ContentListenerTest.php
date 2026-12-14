@@ -26,6 +26,7 @@ class ContentListenerTest extends RecorderTestCase {
 
 	public function set_up() {
 		parent::set_up();
+		$this->without_setting_events();
 		$this->admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $this->admin );
 		$this->forget_buffer();

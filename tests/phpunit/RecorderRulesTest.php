@@ -30,6 +30,10 @@ class RecorderRulesTest extends RecorderTestCase {
 			'rewrite rules'    => array( 'rewrite_rules' ),
 			'our own'          => array( 'perflog_db_version' ),
 			'action scheduler' => array( 'action_scheduler_lock_async-request-runner' ),
+			'lock'             => array( 'foo_lock' ),
+			'last run'         => array( 'foo_last_run' ),
+			'version'          => array( 'foo_version' ),
+			'db version'       => array( 'foo_db_version' ),
 		);
 	}
 

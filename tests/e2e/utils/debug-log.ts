@@ -84,3 +84,8 @@ export function pluginEvents( action: 'reset' | 'read', file: string ): string {
 export function mediaCommentEvents( action: 'setup' | 'read' | 'cleanup' ): string {
 	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/media-comment-events.php ${ action }` );
 }
+
+/** Test-only: set the site title and empty the events table (prints the title before), or read the blogname setting events (tests/e2e/fixtures/settings-events.php). */
+export function settingsEvents( action: 'reset' | 'read', title = '' ): string {
+	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/settings-events.php ${ action } ${ action === 'reset' ? `'${ title.replace( /'/g, '' ) }'` : '' }` );
+}

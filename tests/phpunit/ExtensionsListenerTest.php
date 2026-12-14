@@ -53,6 +53,7 @@ class ExtensionsListenerTest extends RecorderTestCase {
 
 	public function set_up() {
 		parent::set_up();
+		$this->without_setting_events();
 		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 		require_once ABSPATH . 'wp-admin/includes/theme.php';
 		$this->admin      = self::factory()->user->create( array( 'role' => 'administrator' ) );
