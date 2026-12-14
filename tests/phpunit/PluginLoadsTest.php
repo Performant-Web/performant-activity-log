@@ -8,6 +8,7 @@
 namespace Performant\ActivityLog\Tests;
 
 use Automattic\WooCommerce\Utilities\FeaturesUtil;
+use Performant\ActivityLog\Listeners\WooOrders;
 use Performant\ActivityLog\Listeners\WooProducts;
 use Performant\ActivityLog\Plugin;
 use WP_UnitTestCase;
@@ -44,6 +45,18 @@ class PluginLoadsTest extends WP_UnitTestCase {
 			foreach ( $GLOBALS['wp_filter'][ $hook ]->callbacks ?? array() as $callbacks ) {
 				foreach ( $callbacks as $callback ) {
 					$hooked = $hooked || ( is_array( $callback['function'] ) && $callback['function'][0] instanceof WooProducts );
+				}
+			}
+		}
+		$this->assertSame( class_exists( 'WooCommerce' ), $hooked );
+	}
+
+	public function test_the_order_listener_is_hooked_only_when_woocommerce_is_active() {
+		$hooked = false;
+		foreach ( array( 'woocommerce_order_status_changed', 'wp_trash_post', 'shutdown' ) as $hook ) {
+			foreach ( $GLOBALS['wp_filter'][ $hook ]->callbacks ?? array() as $callbacks ) {
+				foreach ( $callbacks as $callback ) {
+					$hooked = $hooked || ( is_array( $callback['function'] ) && $callback['function'][0] instanceof WooOrders );
 				}
 			}
 		}

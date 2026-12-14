@@ -59,6 +59,8 @@ final class Plugin {
 		if ( class_exists( 'WooCommerce' ) ) {
 			( new Listeners\WooProducts() )->hook();
 			( new Listeners\WooSettings() )->hook();
+			// Orders change at checkout, in the admin, over REST, by payment webhooks and by cron.
+			( new Listeners\WooOrders() )->hook();
 		}
 
 		// WP-CLI only: a web request never loads the command's class.

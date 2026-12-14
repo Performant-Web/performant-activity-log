@@ -10,8 +10,9 @@ parameters:
 		- src
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php
-	# WooCommerce is optional and not a dependency: just what Listeners\WooProducts calls.
+	# WooCommerce is optional and not a dependency: just what its listeners call.
 	scanFiles:
 		- tests/phpstan-woocommerce-stubs.php
+		- tests/phpstan-woocommerce-namespaced-stubs.php
 		# WP-CLI is not a dependency either: what Cli\ListCommand calls (also used by its PHPUnit test).
 		- tests/wp-cli-stubs.php
