@@ -18,6 +18,13 @@ final class Store {
 
 	public const VERSION_OPTION = 'perflog_db_version';
 
+	/**
+	 * The database's error from the last install() that could not create the table, for Repair.
+	 *
+	 * @var string
+	 */
+	private static string $install_error = '';
+
 	/** Column => maximum length in characters, for the string columns of an event row. */
 	private const STRING_COLUMNS = array(
 		'ts'          => 19,
@@ -40,14 +47,19 @@ final class Store {
 	}
 
 	/**
-	 * Create or update the table, then record the schema version. Safe to run more than once.
+	 * Create or update the table and check that it exists; only then record the schema version, so
+	 * maybe_upgrade() tries again after a failure. Safe to run more than once. Never prints: the
+	 * database's reason is kept for install_error().
+	 *
+	 * @return bool Whether the table exists.
 	 */
-	public static function install(): void {
+	public static function install(): bool {
 		global $wpdb;
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
-		$table   = self::table();
-		$charset = $wpdb->get_charset_collate();
+		$table      = self::table();
+		$charset    = $wpdb->get_charset_collate();
+		$suppressed = $wpdb->suppress_errors( true );
 		// dbDelta's format: one column per line, two spaces after PRIMARY KEY, lower-case types.
 		dbDelta(
 			"CREATE TABLE {$table} (
@@ -71,12 +83,28 @@ KEY type_ts (type,ts),
 KEY object (object_type,object_id)
 ) {$charset};"
 		);
+		// Read before exists(): its SHOW TABLES clears it.
+		self::$install_error = (string) $wpdb->last_error;
+		$wpdb->suppress_errors( $suppressed );
+		if ( ! self::exists() ) {
+			return false;
+		}
+		self::$install_error = '';
 		if ( is_multisite() ) {
 			update_site_option( self::VERSION_OPTION, self::DB_VERSION );
-			return;
+			return true;
 		}
 		// Autoloaded, so admin_init's check reads it from memory: +0 queries on admin screens (SPEC §8).
 		update_option( self::VERSION_OPTION, self::DB_VERSION, true );
+		return true;
+	}
+
+	/**
+	 * The database's error from the last install() that could not create the table; '' when it
+	 * gave none or the table exists.
+	 */
+	public static function install_error(): string {
+		return self::$install_error;
 	}
 
 	/**

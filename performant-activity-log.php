@@ -36,5 +36,11 @@ require_once __DIR__ . '/src/Autoloader.php';
 Performant\ActivityLog\Autoloader::register( __DIR__ . '/src' );
 require_once __DIR__ . '/src/functions.php';
 
-register_activation_hook( __FILE__, array( 'Performant\\ActivityLog\\Store', 'install' ) );
+// install() returns whether the table exists; activation ignores it: a failure shows on the log screen, never as a fatal.
+register_activation_hook(
+	__FILE__,
+	static function (): void {
+		Performant\ActivityLog\Store::install();
+	}
+);
 add_action( 'plugins_loaded', array( Performant\ActivityLog\Plugin::class, 'boot' ) );

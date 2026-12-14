@@ -165,6 +165,51 @@ class StoreTest extends StoreTestCase {
 		$this->assertSame( $queries, $wpdb->num_queries );
 	}
 
+	public function test_install_returns_true_and_records_the_version_when_the_table_exists() {
+		delete_site_option( Store::VERSION_OPTION );
+		delete_option( Store::VERSION_OPTION );
+		$installed = false;
+
+		$this->without_temporary_tables(
+			static function () use ( &$installed ) {
+				$installed = Store::install();
+			}
+		);
+
+		$this->assertTrue( $installed );
+		$this->assertSame( Store::DB_VERSION, get_site_option( Store::VERSION_OPTION ) );
+		$this->assertSame( '', Store::install_error() );
+	}
+
+	public function test_a_failed_install_returns_false_keeps_the_version_and_the_reason() {
+		update_site_option( Store::VERSION_OPTION, '0' );
+		$installed = true;
+
+		ob_start();
+		$this->with_create_table_failing(
+			static function () use ( &$installed ) {
+				$installed = Store::install();
+			}
+		);
+		$this->assertSame( '', ob_get_clean(), 'install() never prints.' );
+
+		$this->assertFalse( $installed );
+		$this->assertFalse( Store::exists() );
+		$this->assertSame( '0', get_site_option( Store::VERSION_OPTION ) );
+		$this->assertStringContainsString( 'SQL syntax', Store::install_error() );
+	}
+
+	public function test_maybe_upgrade_tries_again_after_a_failed_install() {
+		update_site_option( Store::VERSION_OPTION, '0' );
+		$this->with_create_table_failing( array( Store::class, 'maybe_upgrade' ) );
+		$this->assertFalse( Store::exists() );
+
+		$this->without_temporary_tables( array( Store::class, 'maybe_upgrade' ) );
+
+		$this->assertTrue( Store::exists() );
+		$this->assertSame( Store::DB_VERSION, get_site_option( Store::VERSION_OPTION ) );
+	}
+
 	public function test_the_version_check_runs_on_admin_requests_only() {
 		$this->assertSame( 10, has_action( 'admin_init', array( Store::class, 'maybe_upgrade' ) ) );
 		foreach ( array( 'init', 'wp_loaded', 'wp', 'template_redirect', 'shutdown' ) as $hook ) {

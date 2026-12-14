@@ -50,9 +50,32 @@ abstract class StoreTestCase extends WP_UnitTestCase {
 	protected function without_temporary_tables( callable $callback ): void {
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
-		$callback();
-		add_filter( 'query', array( $this, '_create_temporary_tables' ) );
-		add_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		try {
+			$callback();
+		} finally {
+			add_filter( 'query', array( $this, '_create_temporary_tables' ) );
+			add_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		}
+	}
+
+	/**
+	 * Drop the table, then run a callback with our CREATE TABLE turned into invalid SQL, as when the
+	 * database refuses it (no CREATE privilege, a full disk).
+	 *
+	 * @param callable $callback Callback.
+	 */
+	protected function with_create_table_failing( callable $callback ): void {
+		$this->drop_table();
+		$break = static function ( $sql ) {
+			$create = 'CREATE TABLE ' . Store::table() . ' (';
+			return str_starts_with( (string) $sql, $create ) ? $create . 'broken' : $sql;
+		};
+		add_filter( 'query', $break );
+		try {
+			$this->without_temporary_tables( $callback );
+		} finally {
+			remove_filter( 'query', $break );
+		}
 	}
 
 	/**

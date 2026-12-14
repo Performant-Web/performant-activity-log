@@ -107,14 +107,31 @@ final class LogScreen {
 	}
 
 	/**
-	 * Admin-post handler for Repair: create the table again, then back to the screen.
+	 * Admin-post handler for Repair: create the table again, then back to the screen. When the
+	 * database refuses, say why and what to do (design-guidance #14).
 	 */
 	public function repair(): void {
 		if ( ! current_user_can( self::capability() ) ) {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-activity-log' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( self::REPAIR_ACTION );
-		Store::install();
+		if ( ! Store::install() ) {
+			$reason = Store::install_error();
+			wp_die(
+				esc_html(
+					sprintf(
+						/* translators: %s: the database's error message. */
+						__( 'The log table could not be created. The database said: %s. Ask your host to check that the site\'s database user can create tables, then go back and press Repair.', 'performant-activity-log' ),
+						'' === $reason ? __( 'no reason given', 'performant-activity-log' ) : $reason
+					)
+				),
+				esc_html__( 'Activity Log', 'performant-activity-log' ),
+				array(
+					'response'  => 500,
+					'back_link' => true,
+				)
+			);
+		}
 		wp_safe_redirect( add_query_arg( self::REPAIRED_ARG, '1', LogFilters::url() ) );
 		exit;
 	}

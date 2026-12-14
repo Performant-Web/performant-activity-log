@@ -75,6 +75,7 @@ Yes: `wp performant-log list` prints this site's events, newest first, 100 by de
 * WooCommerce products created, edited, published, moved to and restored from the trash, and deleted, with the old and new name, descriptions, status, slug, SKU, prices, stock and catalog visibility of each edit; a variation's changes are shown on its product. Stock changed by orders is not recorded.
 * Copy diagnostics, part 1: a plain-text summary of WordPress, the server, the log table, active plugins and detected problems, for pasting into a support request. It holds nothing personal and is never sent anywhere.
 * Copy diagnostics, part 3: the same summary appears as a "Performant Activity Log" section in Tools → Site Health → Info, so WordPress's own "Copy site info to clipboard" includes it.
+* When the log table can't be created, the plugin tries again on the next admin page instead of giving up, and Repair shows the database's reason and what to ask your host.
 * WooCommerce settings saved on WooCommerce → Settings, including payment gateways, with the tab and masked old and new values; WooCommerce's own background option writes are ignored by default.
 * Multisite: sites created, deleted, archived, marked as spam or deactivated and the reverse; users added to or removed from a site; super admin granted and revoked. Network Admin actions are shown in the main site's log.
 * WP-CLI: `wp performant-log list`, with `--user`, `--type`, `--since` and `--limit` filters and table, JSON or CSV output.
