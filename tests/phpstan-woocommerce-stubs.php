@@ -1,6 +1,6 @@
 <?php
 /**
- * The few WooCommerce classes and methods Listeners\WooProducts uses, for PHPStan only (scanFiles:
+ * The few WooCommerce classes and methods Listeners\WooProducts and WooOrders use, for PHPStan only (scanFiles:
  * never loaded). Signatures as in WooCommerce 10.
  *
  * @package Performant\ActivityLog
@@ -37,3 +37,36 @@ class WC_Product_Factory {
 	/** @return string|false */
 	public static function get_product_type( int $product_id ) {}
 }
+
+abstract class WC_Abstract_Order extends WC_Data {
+	/** @return string */
+	public function get_type() {}
+	/** @return string */
+	public function get_currency( string $context = 'view' ) {}
+	/** @return string */
+	public function get_status( string $context = 'view' ) {}
+}
+
+class WC_Order extends WC_Abstract_Order {
+	/** @return string */
+	public function get_order_number() {}
+}
+
+class WC_Order_Refund extends WC_Abstract_Order {
+	/** @return string */
+	public function get_amount( string $context = 'view' ) {}
+}
+
+class WC_Order_Item extends WC_Data {
+	/** @return int */
+	public function get_order_id( string $context = 'view' ) {}
+}
+
+/** @return WC_Order|WC_Order_Refund|false */
+function wc_get_order( $the_order = false ) {}
+
+/** @return string */
+function wc_get_order_status_name( string $status ) {}
+
+/** @return int */
+function wc_get_order_id_by_order_item_id( int $item_id ) {}
