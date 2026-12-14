@@ -94,3 +94,8 @@ export function settingsEvents( action: 'reset' | 'read', title = '' ): string {
 export function wooProductEvents( action: 'setup' | 'read' | 'cleanup', productId = 0 ): string {
 	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/woocommerce-product-events.php ${ action } ${ action === 'setup' ? '' : String( productId ) }` );
 }
+
+/** Test-only: the store's currency set and an empty events table, or the currency's woocommerce events, or the currency put back (tests/e2e/fixtures/woocommerce-settings-events.php). */
+export function wooSettingsEvents( action: 'setup' | 'read' | 'cleanup', currency = '' ): string {
+	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/woocommerce-settings-events.php ${ action } ${ currency.replace( /[^A-Z]/g, '' ) }` );
+}

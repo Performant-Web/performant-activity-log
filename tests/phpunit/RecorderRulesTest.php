@@ -34,6 +34,14 @@ class RecorderRulesTest extends RecorderTestCase {
 			'last run'         => array( 'foo_last_run' ),
 			'version'          => array( 'foo_version' ),
 			'db version'       => array( 'foo_db_version' ),
+			// WooCommerce's own background writes (#27).
+			'wc admin'         => array( 'woocommerce_admin_notices' ),
+			'wc admin, short'  => array( 'wc_admin_note_last_seen' ),
+			'wc remote inbox'  => array( 'wc_remote_inbox_notifications_specs' ),
+			'wc tracker'       => array( 'woocommerce_tracker_ua' ),
+			'wc suggestions'   => array( 'woocommerce_marketplace_suggestions' ),
+			'wc version'       => array( 'woocommerce_version' ),
+			'wc db version'    => array( 'woocommerce_db_version' ),
 		);
 	}
 
@@ -83,6 +91,22 @@ class RecorderRulesTest extends RecorderTestCase {
 		Recorder::flush();
 
 		$this->assertSame( 1, Store::query()['total'] );
+	}
+
+	public function test_perflog_ignore_can_let_woocommerce_churn_through() {
+		add_filter( 'perflog_ignore', '__return_false' );
+		perflog_record( $this->setting( 'woocommerce_marketplace_suggestions' ) );
+		Recorder::flush();
+
+		$this->assertSame( 1, Store::query()['total'] );
+	}
+
+	public function test_woocommerce_settings_are_not_churn() {
+		perflog_record( $this->setting( 'woocommerce_store_city' ) );
+		perflog_record( $this->setting( 'woocommerce_currency' ) );
+		Recorder::flush();
+
+		$this->assertSame( 2, Store::query()['total'] );
 	}
 
 	public function test_events_past_the_cap_are_counted_in_one_overflow_event() {

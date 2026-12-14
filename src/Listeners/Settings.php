@@ -14,7 +14,8 @@ use Performant\ActivityLog\Recorder;
  * Turns WordPress's option hooks, and on multisite the network option hooks, into events (F1). Only
  * requests with a logged-in user, WP-CLI and plugin activations record: a front-end or cron request
  * without a user is a plugin's own bookkeeping, not someone changing a setting (DECISIONS row 89).
- * The values come from the hooks' arguments: no query of ours until the recorder's INSERT.
+ * The values come from the hooks' arguments: no query of ours until the recorder's INSERT. While
+ * WooCommerce saves a settings tab (Listeners\WooSettings), a change is a `woocommerce` event instead.
  */
 final class Settings {
 
@@ -158,6 +159,22 @@ final class Settings {
 		}
 		$data = array_map( array( self::class, 'capped' ), $data ) + ( $network ? array( 'network' => true ) : array() );
 
+		$tab = WooSettings::tab();
+		if ( null !== $tab ) {
+			self::record_woocommerce( $option, $data, $tab );
+		} else {
+			self::record_setting( $action, $option, $data );
+		}
+	}
+
+	/**
+	 * An ordinary change: one `setting` event.
+	 *
+	 * @param string               $action added, updated or deleted.
+	 * @param string               $option The option name.
+	 * @param array<string, mixed> $data   The masked, capped change.
+	 */
+	private static function record_setting( string $action, string $option, array $data ): void {
 		$summaries = array(
 			/* translators: %s: option name. */
 			'added'   => __( 'Added setting %s', 'performant-activity-log' ),
@@ -174,6 +191,27 @@ final class Settings {
 				'object_type' => 'option',
 				'object_id'   => $option,
 				'data'        => $data,
+			)
+		);
+	}
+
+	/**
+	 * A change made by saving a WooCommerce settings tab: one `woocommerce` event instead of a `setting` one.
+	 *
+	 * @param string               $option The option name.
+	 * @param array<string, mixed> $data   The masked, capped change.
+	 * @param string               $tab    The tab's ID.
+	 */
+	private static function record_woocommerce( string $option, array $data, string $tab ): void {
+		perflog_record(
+			array(
+				'type'        => 'woocommerce',
+				'action'      => 'settings_changed',
+				/* translators: %s: option name. */
+				'summary'     => sprintf( __( 'Changed WooCommerce setting %s', 'performant-activity-log' ), $option ),
+				'object_type' => 'option',
+				'object_id'   => $option,
+				'data'        => $data + array( 'tab' => $tab ),
 			)
 		);
 	}

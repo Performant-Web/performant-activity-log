@@ -20,9 +20,12 @@ final class Recorder {
 	/** Events kept per request; later ones are counted in one overflow event. */
 	public const MAX_EVENTS = 100;
 
-	/** Setting names that are churn or our own writes (Must never 5): exact, prefixes, then suffixes (locks, timestamps, schema versions). */
-	private const IGNORED_SETTINGS       = array( 'cron', 'rewrite_rules' );
-	private const IGNORED_SETTING_PREFIX = '/^(?:_transient_|_site_transient_|perflog_|action_scheduler_)/';
+	/**
+	 * Setting names that are churn or our own writes (Must never 5): exact, prefixes, then suffixes
+	 * (locks, timestamps, schema versions). WooCommerce's own background writes are churn too (#27).
+	 */
+	private const IGNORED_SETTINGS       = array( 'cron', 'rewrite_rules', 'woocommerce_marketplace_suggestions' );
+	private const IGNORED_SETTING_PREFIX = '/^(?:_transient_|_site_transient_|perflog_|action_scheduler_|woocommerce_admin_|wc_admin_|wc_remote_inbox_|woocommerce_tracker_)/';
 	private const IGNORED_SETTING_SUFFIX = '/(?:_lock|_last_run|_version)$/';
 
 	/** What type and action must look like. */
