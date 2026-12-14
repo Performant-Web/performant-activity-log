@@ -47,6 +47,10 @@ final class Plugin {
 		( new Listeners\Extensions() )->hook();
 		// Every request: settings change in the admin, over REST, in WP-CLI and during plugin activation.
 		( new Listeners\Settings() )->hook();
+		// Multisite only: sites and network users change in the Network Admin, over WP-CLI and in a site's admin.
+		if ( is_multisite() ) {
+			( new Listeners\Network() )->hook();
+		}
 		// Only with WooCommerce, which has loaded by now (boot() runs on plugins_loaded).
 		if ( class_exists( 'WooCommerce' ) ) {
 			( new Listeners\WooProducts() )->hook();

@@ -1,0 +1,231 @@
+<?php
+/**
+ * Listeners\Network: multisite network actions (F1; issue #28).
+ *
+ * @package Performant\ActivityLog
+ */
+
+namespace Performant\ActivityLog\Tests;
+
+use Performant\ActivityLog\Listeners\Network;
+
+require_once __DIR__ . '/RecorderTestCase.php';
+
+/**
+ * Covers Listeners\Network.
+ */
+class NetworkListenerTest extends RecorderTestCase {
+
+	/**
+	 * The super admin who makes the changes.
+	 *
+	 * @var int
+	 */
+	private int $admin;
+
+	public function set_up() {
+		parent::set_up();
+		if ( ! is_multisite() ) {
+			return;
+		}
+		$this->without_setting_events();
+		$this->admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		grant_super_admin( $this->admin );
+		wp_set_current_user( $this->admin );
+		$this->forget_buffer();
+	}
+
+	public function test_the_listener_is_hooked_on_multisite_only() {
+		$hooked = false;
+		foreach ( $GLOBALS['wp_filter']['granted_super_admin']->callbacks ?? array() as $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				$hooked = $hooked || ( is_array( $callback['function'] ) && $callback['function'][0] instanceof Network );
+			}
+		}
+		$this->assertSame( is_multisite(), $hooked );
+	}
+
+	/**
+	 * Multisite only.
+	 *
+	 * @group ms-required
+	 */
+	public function test_creating_a_site_is_one_event_with_its_address() {
+		$this->multisite_only();
+		$site = self::factory()->blog->create_and_get( array( 'path' => '/three/' ) );
+		$rows = $this->network_rows();
+
+		$this->assertCount( 1, $rows, 'Adding the first administrator is part of created.' );
+		$this->assertSame( array( 'created', 'Created site ' . $site->domain . '/three/', 'site', (string) $site->blog_id, $this->admin, 1 ), $this->shape( $rows[0] ) );
+		$this->assertSame( array( 'url' => $site->domain . '/three/' ), $rows[0]['data'] );
+	}
+
+	/**
+	 * Multisite only.
+	 *
+	 * @group ms-required
+	 */
+	public function test_status_changes_are_one_event_each() {
+		$this->multisite_only();
+		$site = $this->site();
+		$url  = $site->domain . $site->path;
+		foreach ( array( 'archived', 'spam', 'deleted' ) as $status ) {
+			update_blog_status( $site->blog_id, $status, '1' );
+			update_blog_status( $site->blog_id, $status, '0' );
+		}
+		$rows = array_reverse( $this->network_rows() );
+
+		$this->assertSame(
+			array(
+				array( 'archived', "Archived site {$url}" ),
+				array( 'unarchived', "Unarchived site {$url}" ),
+				array( 'spammed', "Marked site {$url} as spam" ),
+				array( 'unspammed', "Marked site {$url} as not spam" ),
+				array( 'deactivated', "Deactivated site {$url}" ),
+				array( 'activated', "Activated site {$url}" ),
+			),
+			array_map(
+				static fn( $row ) => array( $row['action'], $row['summary'] ),
+				$rows
+			)
+		);
+		foreach ( $rows as $row ) {
+			$this->assertSame( array( 'site', (string) $site->blog_id, 1 ), array( $row['object_type'], $row['object_id'], $row['site_id'] ) );
+		}
+	}
+
+	/**
+	 * Multisite only.
+	 *
+	 * @group ms-required
+	 */
+	public function test_deleting_a_site_from_the_network_admin_is_logged_on_the_main_site() {
+		$this->multisite_only();
+		require_once ABSPATH . 'wp-admin/includes/ms.php';
+		$site = $this->site();
+		wpmu_delete_blog( $site->blog_id, true );
+		$rows = $this->network_rows();
+
+		$this->assertCount( 1, $rows );
+		$this->assertSame( array( 'deleted', 'Deleted site ' . $site->domain . $site->path, 'site', (string) $site->blog_id, $this->admin, 1 ), $this->shape( $rows[0] ) );
+	}
+
+	/**
+	 * Multisite only.
+	 *
+	 * @group ms-required
+	 */
+	public function test_adding_and_removing_a_user_from_the_network_admin_is_logged_on_the_main_site() {
+		$this->multisite_only();
+		$site = $this->site();
+		$user = self::factory()->user->create_and_get( array( 'user_login' => 'carol' ) );
+		$url  = $site->domain . $site->path;
+		$this->forget_buffer();
+		add_user_to_blog( $site->blog_id, $user->ID, 'editor' );
+		remove_user_from_blog( $user->ID, $site->blog_id );
+		$rows = $this->network_rows();
+
+		$this->assertCount( 2, $rows );
+		$this->assertSame( array( 'added_to_site', "Added carol to site {$url} as Editor", 'user', (string) $user->ID, $this->admin, 1 ), $this->shape( $rows[1] ) );
+		$this->assertSame(
+			array(
+				'site_id' => (int) $site->blog_id,
+				'role'    => 'editor',
+			),
+			$rows[1]['data']
+		);
+		$this->assertSame( array( 'removed_from_site', "Removed carol from site {$url}", 'user', (string) $user->ID, $this->admin, 1 ), $this->shape( $rows[0] ) );
+		$this->assertSame( array( 'site_id' => (int) $site->blog_id ), $rows[0]['data'] );
+	}
+
+	/**
+	 * Multisite only.
+	 *
+	 * @group ms-required
+	 */
+	public function test_a_user_added_from_a_sites_own_admin_is_logged_on_that_site() {
+		$this->multisite_only();
+		$site = $this->site();
+		$user = self::factory()->user->create();
+		$this->forget_buffer();
+		switch_to_blog( $site->blog_id );
+		add_user_to_blog( $site->blog_id, $user, 'author' );
+		$rows = $this->network_rows();
+		restore_current_blog();
+
+		$this->assertCount( 1, $rows );
+		$this->assertSame( (int) $site->blog_id, $rows[0]['site_id'] );
+	}
+
+	/**
+	 * Multisite only.
+	 *
+	 * @group ms-required
+	 */
+	public function test_deleting_a_user_records_no_removal() {
+		$this->multisite_only();
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		$user = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$this->forget_buffer();
+		wp_delete_user( $user );
+
+		$this->assertSame( array(), $this->network_rows() );
+	}
+
+	/**
+	 * Multisite only.
+	 *
+	 * @group ms-required
+	 */
+	public function test_granting_and_revoking_super_admin() {
+		$this->multisite_only();
+		$user = self::factory()->user->create_and_get( array( 'user_login' => 'carol' ) );
+		$this->forget_buffer();
+		grant_super_admin( $user->ID );
+		revoke_super_admin( $user->ID );
+		$rows = $this->network_rows();
+
+		$this->assertSame( array( 'super_admin_revoked', 'Revoked super admin from carol', 'user', (string) $user->ID, $this->admin, 1 ), $this->shape( $rows[0] ) );
+		$this->assertSame( array( 'super_admin_granted', 'Granted super admin to carol', 'user', (string) $user->ID, $this->admin, 1 ), $this->shape( $rows[1] ) );
+		$this->assertCount( 2, $rows );
+	}
+
+	/**
+	 * Skip on a single site.
+	 */
+	private function multisite_only(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+	}
+
+	/**
+	 * A new site, with the buffer emptied after.
+	 *
+	 * @return \WP_Site
+	 */
+	private function site(): \WP_Site {
+		$site = self::factory()->blog->create_and_get();
+		$this->forget_buffer();
+		return $site;
+	}
+
+	/**
+	 * Write the buffer and read back the current site's `network` rows, newest first.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function network_rows(): array {
+		return array_values( array_filter( $this->flushed_rows(), static fn( $row ) => 'network' === $row['type'] ) );
+	}
+
+	/**
+	 * The fields the issue lists, plus who and where.
+	 *
+	 * @param array<string, mixed> $row A row.
+	 * @return array<int, mixed>
+	 */
+	private function shape( array $row ): array {
+		return array( $row['action'], $row['summary'], $row['object_type'], $row['object_id'], $row['user_id'], $row['site_id'] );
+	}
+}
