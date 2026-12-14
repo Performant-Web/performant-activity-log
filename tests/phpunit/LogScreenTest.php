@@ -11,6 +11,7 @@ namespace Performant\ActivityLog\Tests;
 use Performant\ActivityLog\Admin\LogFilters;
 use Performant\ActivityLog\Admin\LogScreen;
 use Performant\ActivityLog\Listeners\Content;
+use Performant\ActivityLog\Recorder;
 use Performant\ActivityLog\Store;
 
 require_once __DIR__ . '/StoreTestCase.php';
@@ -249,8 +250,95 @@ class LogScreenTest extends StoreTestCase {
 		}
 	}
 
+	public function test_a_failed_write_shows_its_count_time_and_reason_with_dismiss(): void {
+		update_option( 'timezone_string', 'Europe/Paris' );
+		update_option( 'date_format', 'Y-m-d' );
+		update_option( 'time_format', 'H:i' );
+		update_site_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
+
+		$html = $this->render();
+
+		$this->assertStringContainsString( '3 events could not be saved, most recently on 2026-12-01 11:00. The database said: Data too long for column &#039;summary&#039; at row 1.', $html );
+		$this->assertStringContainsString( 'name="action" value="perflog_dismiss_write_error"', $html );
+		$this->assertStringContainsString( 'Dismiss', $html );
+	}
+
+	public function test_no_write_error_notice_without_a_failed_write(): void {
+		$this->assertStringNotContainsString( 'could not be saved', $this->render() );
+	}
+
+	public function test_dismiss_deletes_the_write_error_and_redirects_to_the_screen(): void {
+		update_site_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'perflog_dismiss_write_error' );
+		$redirect             = array();
+		$stop                 = static function ( $location, $status ) use ( &$redirect ) {
+			$redirect = array( $location, $status );
+			throw new \RuntimeException( 'redirected' );
+		};
+		add_filter( 'wp_redirect', $stop, 10, 2 );
+
+		try {
+			$this->screen->dismiss_write_error();
+			$this->fail( 'dismiss_write_error() should redirect.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'redirected', $e->getMessage() );
+		} finally {
+			remove_filter( 'wp_redirect', $stop, 10 );
+			unset( $_REQUEST['_wpnonce'] );
+		}
+
+		$this->assertFalse( get_site_option( Recorder::WRITE_ERROR_OPTION ) );
+		$this->assertStringContainsString( 'page=perflog', $redirect[0] );
+		$this->assertSame( 302, $redirect[1] );
+	}
+
+	public function test_dismiss_without_the_capability_is_forbidden(): void {
+		update_site_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'perflog_dismiss_write_error' );
+
+		$this->assert_dismiss_refused();
+	}
+
+	public function test_dismiss_with_a_bad_nonce_is_refused(): void {
+		update_site_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
+		$_REQUEST['_wpnonce'] = 'not-a-nonce';
+
+		$this->assert_dismiss_refused();
+	}
+
+	/**
+	 * Dismiss dies with 403 and keeps the write error.
+	 */
+	private function assert_dismiss_refused(): void {
+		try {
+			$this->screen->dismiss_write_error();
+			$this->fail( 'dismiss_write_error() should die.' );
+		} catch ( \WPDieException $e ) {
+			$this->assertSame( 403, $e->getCode() );
+		} finally {
+			unset( $_REQUEST['_wpnonce'] );
+		}
+		$this->assertIsArray( get_site_option( Recorder::WRITE_ERROR_OPTION ) );
+	}
+
+	/**
+	 * A stored write error: three events lost, the last at 10:00 UTC on 2026-12-01.
+	 *
+	 * @return array<string, int|string>
+	 */
+	private static function write_error(): array {
+		return array(
+			'ts'      => '2026-12-01 10:00:00',
+			'dropped' => 3,
+			'message' => "Data too long for column 'summary' at row 1",
+		);
+	}
+
 	public function test_no_notice_on_other_screens(): void {
+		// After the drop: DROP TABLE commits the test's transaction, so a write before it would stay for later tests.
 		$this->drop_table();
+		update_site_option( Recorder::WRITE_ERROR_OPTION, self::write_error() );
 		// Only our notices: other plugins' (WooCommerce's) expect a real admin screen.
 		remove_all_actions( 'admin_notices' );
 		remove_all_actions( 'all_admin_notices' );

@@ -3,12 +3,16 @@
  * Test-only: the events table for tests/e2e/log-screen.spec.ts. Run with
  * `wp eval-file <this file> seed|drop`.
  *
- * - seed: empty the table (creating it if needed), then write 55 known events through Store::insert_many().
+ * - seed: forget any failed write, empty the table (creating it if needed), then write 55 known events
+ *   through Store::insert_many().
  * - drop: drop the table, as a broken install would.
+ * - fail: record two events and flush them with the database refusing our INSERT (an unknown column),
+ *   so the log screen shows the failed-write notice.
  *
  * @package Performant\ActivityLog
  */
 
+use Performant\ActivityLog\Recorder;
 use Performant\ActivityLog\Store;
 
 global $wpdb;
@@ -19,10 +23,32 @@ if ( 'drop' === $perflog_action ) {
 	return;
 }
 
-if ( 'seed' !== $perflog_action ) {
-	WP_CLI::error( 'Usage: wp eval-file log-events.php seed|drop' );
+if ( 'fail' === $perflog_action ) {
+	foreach ( array( 'Lost one', 'Lost two' ) as $perflog_summary ) {
+		perflog_record(
+			array(
+				'type'    => 'content',
+				'action'  => 'updated',
+				'summary' => $perflog_summary,
+			)
+		);
+	}
+	add_filter(
+		'query',
+		static function ( $sql ) {
+			$insert = 'INSERT INTO `' . Store::table() . '` (ts,';
+			return str_starts_with( (string) $sql, $insert ) ? str_replace( '(ts,', '(no_such_column,', (string) $sql ) : $sql;
+		}
+	);
+	Recorder::flush();
+	return;
 }
 
+if ( 'seed' !== $perflog_action ) {
+	WP_CLI::error( 'Usage: wp eval-file log-events.php seed|drop|fail' );
+}
+
+delete_site_option( Recorder::WRITE_ERROR_OPTION );
 Store::install();
 $wpdb->query( 'TRUNCATE TABLE ' . Store::table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
 

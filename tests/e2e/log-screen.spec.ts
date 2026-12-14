@@ -9,6 +9,7 @@ import { submitLoginForm } from './utils/login';
 const SCREEN = 'tools.php?page=perflog';
 const PLUGIN = 'performant-activity-log/performant-activity-log';
 const MISSING = 'The log table is missing. Repair creates it again; your settings are kept.';
+const LOST = /2 events could not be saved, most recently on .+\. The database said: Unknown column 'no_such_column'/;
 
 test.describe( 'Log screen', () => {
 	test.beforeEach( async ( { requestUtils } ) => {
@@ -131,6 +132,23 @@ test.describe( 'Log screen', () => {
 		await expect( page.getByText( 'The log table is back.' ) ).toBeVisible();
 		await expect( page.getByText( MISSING ) ).toHaveCount( 0 );
 		await expect( page.getByText( 'Nothing logged yet. Events appear here as people change things on your site.' ) ).toBeVisible();
+	} );
+
+	test( 'a failed write: notice on this screen only, until dismissed', async ( { admin, page } ) => {
+		logEvents( 'fail' );
+		for ( const screen of [ 'index.php', 'plugins.php' ] ) {
+			await admin.visitAdminPage( screen );
+			await expect( page.getByText( LOST ) ).toHaveCount( 0 );
+		}
+
+		await admin.visitAdminPage( SCREEN );
+		const notice = page.locator( '.perflog-write-error' );
+		await expect( notice ).toContainText( LOST );
+		await notice.getByRole( 'button', { name: 'Dismiss' } ).click();
+
+		await expect( page.getByRole( 'heading', { level: 1, name: 'Activity Log' } ) ).toBeVisible();
+		await expect( page.getByText( LOST ) ).toHaveCount( 0 );
+		await expect( page.locator( '.displaying-num' ) ).toHaveText( '55 events' );
 	} );
 } );
 

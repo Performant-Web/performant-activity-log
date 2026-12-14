@@ -7,13 +7,15 @@
 
 namespace Performant\ActivityLog\Admin;
 
+use Performant\ActivityLog\Recorder;
 use Performant\ActivityLog\Store;
 
 /**
- * The log screen, server-rendered: LogFilters above, LogTable, then WordPress's paging links. Four
- * queries a view (the table check, the rows, the count, the user list; SPEC §8). When the table is
- * missing, this screen alone shows a notice with Repair (Must never 6). Hooked in the admin only;
- * its assets load on this screen only.
+ * The log screen, server-rendered: LogFilters above, LogTable, then WordPress's paging links. Five
+ * queries a view (the write-error option, the table check, the rows, the count, the user list;
+ * SPEC §8). When the table is missing, this screen alone shows a notice with Repair (Must never 6);
+ * a failed write shows here alone too, until dismissed. Hooked in the admin only; its assets load
+ * on this screen only.
  */
 final class LogScreen {
 
@@ -21,8 +23,9 @@ final class LogScreen {
 	public const HANDLE   = 'perflog-admin-log';
 	public const PER_PAGE = 50;
 
-	private const REPAIR_ACTION = 'perflog_repair';
-	private const REPAIRED_ARG  = 'perflog_repaired';
+	private const REPAIR_ACTION  = 'perflog_repair';
+	private const REPAIRED_ARG   = 'perflog_repaired';
+	private const DISMISS_ACTION = 'perflog_dismiss_write_error';
 
 	/**
 	 * The screen's hook suffix, set when the menu is added.
@@ -38,6 +41,7 @@ final class LogScreen {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'admin_post_' . self::REPAIR_ACTION, array( $this, 'repair' ) );
+		add_action( 'admin_post_' . self::DISMISS_ACTION, array( $this, 'dismiss_write_error' ) );
 	}
 
 	/**
@@ -93,11 +97,14 @@ final class LogScreen {
 	 * Print the screen.
 	 */
 	public function render(): void {
+		// One query for the failed write and, on multisite, the super-admin list the capability check reads (SPEC §8).
+		wp_prime_network_option_caches( null, array( Recorder::WRITE_ERROR_OPTION, 'site_admins' ) );
 		if ( ! current_user_can( self::capability() ) ) {
 			return;
 		}
 		echo '<div class="wrap perflog">';
 		printf( '<h1>%s</h1>', esc_html__( 'Activity Log', 'performant-activity-log' ) );
+		$this->render_write_error();
 		if ( Store::exists() ) {
 			$this->render_log();
 		} else {
@@ -134,6 +141,49 @@ final class LogScreen {
 		}
 		wp_safe_redirect( add_query_arg( self::REPAIRED_ARG, '1', LogFilters::url() ) );
 		exit;
+	}
+
+	/**
+	 * Admin-post handler for Dismiss on the failed-write notice: forget it, then back to the screen.
+	 */
+	public function dismiss_write_error(): void {
+		if ( ! current_user_can( self::capability() ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-activity-log' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( self::DISMISS_ACTION );
+		delete_site_option( Recorder::WRITE_ERROR_OPTION );
+		wp_safe_redirect( LogFilters::url() );
+		exit;
+	}
+
+	/**
+	 * Print the failed-write notice with its Dismiss button, when a write failed (SPEC §3 P4).
+	 */
+	private function render_write_error(): void {
+		$error = get_site_option( Recorder::WRITE_ERROR_OPTION );
+		if ( ! is_array( $error ) ) {
+			return;
+		}
+		$dropped = max( 1, (int) ( $error['dropped'] ?? 1 ) );
+		$when    = strtotime( (string) ( $error['ts'] ?? '' ) . ' UTC' );
+		$reason  = (string) ( $error['message'] ?? '' );
+		$text    = sprintf(
+			/* translators: 1: number of events, already formatted; 2: local date and time; 3: the database's error message. */
+			_n( '%1$s event could not be saved, most recently on %2$s. The database said: %3$s.', '%1$s events could not be saved, most recently on %2$s. The database said: %3$s.', $dropped, 'performant-activity-log' ),
+			number_format_i18n( $dropped ),
+			(string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), false === $when ? time() : $when ),
+			'' === $reason ? __( 'no reason given', 'performant-activity-log' ) : $reason
+		);
+		?>
+		<div class="notice notice-error inline perflog-write-error">
+			<p><?php echo esc_html( $text ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="<?php echo esc_attr( self::DISMISS_ACTION ); ?>" />
+				<?php wp_nonce_field( self::DISMISS_ACTION ); ?>
+				<p><button type="submit" class="button"><?php esc_html_e( 'Dismiss', 'performant-activity-log' ); ?></button></p>
+			</form>
+		</div>
+		<?php
 	}
 
 	/**

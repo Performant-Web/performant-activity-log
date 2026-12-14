@@ -164,6 +164,102 @@ class RecorderTest extends RecorderTestCase {
 		$this->assertStringContainsString( 'bad filter', (string) file_get_contents( $log ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 	}
 
+	public function test_a_working_flush_runs_one_query_and_notes_no_failure() {
+		global $wpdb;
+		perflog_record( $this->recordable( 'Saved' ) );
+		$queries = $wpdb->num_queries;
+		Recorder::flush();
+
+		$this->assertSame( 1, $wpdb->num_queries - $queries );
+		$this->assertFalse( get_site_option( Recorder::WRITE_ERROR_OPTION ) );
+	}
+
+	public function test_a_failed_insert_is_noted_with_the_count_and_the_reason() {
+		perflog_record( $this->recordable( 'One' ) );
+		perflog_record( $this->recordable( 'Two' ) );
+		$this->with_insert_failing( 'no_such_column', array( Recorder::class, 'flush' ) );
+
+		$error = get_site_option( Recorder::WRITE_ERROR_OPTION );
+		$this->assertIsArray( $error );
+		$this->assertSame( 2, $error['dropped'] );
+		$this->assertStringContainsString( 'no_such_column', $error['message'] );
+		$this->assertLessThanOrEqual( 5, abs( time() - strtotime( $error['ts'] . ' UTC' ) ) );
+		$this->assertFalse( has_action( 'shutdown', array( Recorder::class, 'flush' ) ) );
+		$this->assertSame( 0, Store::query()['total'] );
+	}
+
+	public function test_two_failed_flushes_sum_the_count() {
+		perflog_record( $this->recordable( 'One' ) );
+		$this->with_insert_failing( 'no_such_column', array( Recorder::class, 'flush' ) );
+		perflog_record( $this->recordable( 'Two' ) );
+		perflog_record( $this->recordable( 'Three' ) );
+		$this->with_insert_failing( 'no_such_column', array( Recorder::class, 'flush' ) );
+
+		$this->assertSame( 3, get_site_option( Recorder::WRITE_ERROR_OPTION )['dropped'] );
+	}
+
+	public function test_a_failed_collapsed_event_is_counted() {
+		Recorder::collapse( $this->recordable( 'Failed login' ), 600, static fn ( int $count ) => "$count failed logins" );
+		$this->with_insert_failing( 'no_such_column', array( Recorder::class, 'flush' ) );
+
+		$this->assertSame( 1, get_site_option( Recorder::WRITE_ERROR_OPTION )['dropped'] );
+	}
+
+	public function test_a_secret_in_the_reason_is_stored_masked() {
+		perflog_record( $this->recordable( 'Saved' ) );
+		$this->with_insert_failing( 'sk_live_abcdefgh12345678', array( Recorder::class, 'flush' ) );
+
+		$message = get_site_option( Recorder::WRITE_ERROR_OPTION )['message'];
+		$this->assertStringNotContainsString( 'sk_live_', $message );
+		$this->assertStringContainsString( '[masked]', $message );
+	}
+
+	public function test_a_store_that_throws_is_noted() {
+		$this->capture_error_log();
+		perflog_record( $this->recordable( 'Saved' ) );
+		$throw = static function ( $sql ) {
+			if ( str_starts_with( (string) $sql, 'INSERT INTO `' . Store::table() . '`' ) ) {
+				throw new \RuntimeException( 'database gone' );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $throw );
+		Recorder::flush();
+		remove_filter( 'query', $throw );
+
+		$error = get_site_option( Recorder::WRITE_ERROR_OPTION );
+		$this->assertSame( 1, $error['dropped'] );
+		$this->assertSame( 'database gone', $error['message'] );
+	}
+
+	public function test_with_the_table_missing_no_failure_is_noted() {
+		$this->drop_table();
+		perflog_record( $this->recordable( 'Saved' ) );
+		$this->without_temporary_tables( array( Recorder::class, 'flush' ) );
+
+		$this->assertFalse( get_site_option( Recorder::WRITE_ERROR_OPTION ) );
+	}
+
+	/**
+	 * Run a callback with our INSERT naming a column the table does not have, as when the database
+	 * refuses a write while the table exists.
+	 *
+	 * @param string   $column   The column to name instead of `ts`.
+	 * @param callable $callback Callback.
+	 */
+	private function with_insert_failing( string $column, callable $callback ): void {
+		$break = static function ( $sql ) use ( $column ) {
+			return str_starts_with( (string) $sql, 'INSERT INTO `' . Store::table() . '` (ts,' )
+				? str_replace( '(ts,', "({$column},", (string) $sql ) : $sql;
+		};
+		add_filter( 'query', $break );
+		try {
+			$callback();
+		} finally {
+			remove_filter( 'query', $break );
+		}
+	}
+
 	public function test_the_stable_types_are_published() {
 		$this->assertSame( array( 'auth', 'content', 'media', 'comment', 'user', 'plugin', 'theme', 'core', 'setting', 'woocommerce', 'network', 'system' ), Recorder::TYPES );
 	}

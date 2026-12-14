@@ -66,6 +66,7 @@ Yes: `wp performant-log list` prints this site's events, newest first, 100 by de
 * Admin screens other than Tools → Activity Log make no extra database query: on a single site the table's version is autoloaded.
 * Secrets are masked before anything is logged; the list is in the FAQ.
 * Tools → Activity Log: every event, newest first, 50 a page, with a search box, User, Type and date filters, and a Details button per event. When the log table is missing, a Repair button there creates it again. The `perflog_view_capability` filter changes who can see the log (default `manage_options`).
+* When the database refuses to save events (a full disk, a column changed by hand), Tools → Activity Log says how many were lost, when, and what the database said, until you dismiss it. Nothing is shown elsewhere and nothing is sent anywhere.
 * The Activity Log screen's styles are right-to-left safe (logical CSS properties), so the Details button sits correctly on Arabic, Hebrew and Persian sites.
 * Details show a before/after diff, like the revisions screen's, for content, media and settings changes: changed words are struck through or underlined, a value too long to store in full says so with its SHA-256, and unchanged fields are left out.
 * Logins, logouts, failed logins (collapsed per IP address and user for 10 minutes, with a count) and password resets; users created, deleted, given a new role, or edited.
