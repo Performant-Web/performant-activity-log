@@ -57,6 +57,10 @@ The time, the user (or WP-CLI, Cron or System), the IP address and a short brows
 
 Yes: `wp performant-log list` prints this site's events, newest first, 100 by default (`--limit=0` for all). Filter with `--user=<id, login or email>`, `--type=<type>` (such as `auth`, `content` or `setting`) and `--since=<date>` (such as `2026-12-01` or `"-7 days"`, in the site's timezone), and choose `--format=table`, `json` or `csv`. Times are shown in UTC. On multisite, `--url` picks the site. For example: `wp performant-log list --type=auth --since="-7 days" --format=csv`.
 
+= Can a user get a copy of their activity? =
+
+Yes. Tools → Export Personal Data includes an "Activity log" group: each event the user did, on every site of a network, with its time (UTC), site (on multisite), type, action, summary, IP address and browser. An event's details are left out, because they can hold other people's content. The log stores no email addresses, so an email that belongs to no user exports nothing.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -72,6 +76,7 @@ Yes: `wp performant-log list` prints this site's events, newest first, 100 by de
 * Details show a before/after diff, like the revisions screen's, for content, media and settings changes: changed words are struck through or underlined, a value too long to store in full says so with its SHA-256, and unchanged fields are left out.
 * Logins, logouts, failed logins (collapsed per IP address and user for 10 minutes, with a count) and password resets; users created, deleted, given a new role, or edited.
 * Posts, pages and custom post types created, edited, published (also by cron), moved to the trash and deleted, with the old and new title, content, status and slug of each edit (64 KB per value at most).
+* Tools → Export Personal Data includes the user's activity log entries (time, site, type, action, summary, IP address and browser; never an event's details).
 * Media uploaded, edited (title, caption, description and alt text, with old and new values) and deleted permanently.
 * Comments approved, unapproved, marked as spam or not spam, moved to and restored from the trash, edited and deleted permanently. The comment's text and its author's details are not stored.
 * Plugins and themes installed, activated, deactivated, updated (with the old and new version) and deleted, and WordPress core updates; automatic updates are shown as Cron.
