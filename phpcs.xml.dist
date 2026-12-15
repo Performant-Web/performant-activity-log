@@ -6,6 +6,7 @@
 	<file>uninstall.php</file>
 	<file>src</file>
 	<file>tests/phpunit</file>
+	<file>tests/fixtures</file>
 
 	<arg name="extensions" value="php"/>
 	<arg name="colors"/>
