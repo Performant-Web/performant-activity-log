@@ -24,6 +24,8 @@ test.describe( 'Settings screen', () => {
 		const days = page.getByLabel( 'Keep events for', { exact: true } );
 		await expect( days ).toHaveValue( '60' );
 		await expect( page.getByLabel( 'Keep at most', { exact: true } ) ).toHaveValue( '10000' );
+		// No prune exists until #32: the screen must not claim events are removed.
+		await expect( page.getByText( 'Until then, no events are removed.' ) ).toBeVisible();
 
 		await days.fill( '30' );
 		await page.getByRole( 'button', { name: 'Save Changes' } ).click();

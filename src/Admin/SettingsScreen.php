@@ -98,7 +98,7 @@ final class SettingsScreen {
 				$this->field( 'max_rows', __( 'Keep at most', 'performant-activity-log' ), __( 'events', 'performant-activity-log' ), $values['max_rows'], $editable );
 				?>
 			</table>
-			<p class="description"><?php esc_html_e( 'Whichever limit is reached first applies: the oldest events go first.', 'performant-activity-log' ); ?></p>
+			<p class="description"><?php esc_html_e( 'These limits apply once the daily clean-up is added. Until then, no events are removed.', 'performant-activity-log' ); ?></p>
 			<?php
 			if ( $editable ) {
 				submit_button();
