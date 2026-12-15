@@ -222,3 +222,36 @@ export function wooHpos( action: 'setup' | 'compatible' | 'cleanup', before: 'ye
 export function resetSettings(): void {
 	testsCli( 'wp option delete perflog_settings || true' );
 }
+
+/** Test-only account with this role (subscriber, editor, …). The password is letters and digits only. */
+export function roleAccount( action: 'create' | 'delete', login: string, role = 'subscriber', password = '' ): void {
+	testsCli(
+		action === 'create'
+			? `wp user create ${ login } ${ login }@example.com --role=${ role.replace( /[^a-z_]/g, '' ) } --user_pass=${ password }`
+			: `wp user delete ${ login } --yes`
+	);
+}
+
+/**
+ * Test-only security probe (tests/e2e/fixtures/security-probe.php, #42): `on` copies it into the tests
+ * site's mu-plugins, `off` removes it.
+ */
+export function securityProbe( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-activity-log/tests/e2e/fixtures/security-probe.php wp-content/mu-plugins/perflog-security-probe.php'
+			: 'rm -f wp-content/mu-plugins/perflog-security-probe.php'
+	);
+}
+
+/** Whether the events table exists: `yes` or `no`. */
+export function eventsTable(): string {
+	return testsCli( `wp eval 'echo \\Performant\\ActivityLog\\Store::exists() ? "yes" : "no";'` ).trim();
+}
+
+/** The stored settings option as JSON (`null` when there is none), network-wide on multisite. */
+export function storedSettings(): string {
+	return testsCli(
+		`wp eval 'echo wp_json_encode( is_multisite() ? get_site_option( "perflog_settings", null ) : get_option( "perflog_settings", null ) );'`
+	).trim();
+}
