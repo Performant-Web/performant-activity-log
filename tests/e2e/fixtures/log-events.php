@@ -1,10 +1,12 @@
 <?php
 /**
  * Test-only: the events table for tests/e2e/log-screen.spec.ts. Run with
- * `wp eval-file <this file> seed|drop`.
+ * `wp eval-file <this file> seed|drop|dump`.
  *
  * - seed: empty the table (creating it if needed), then write 55 known events through Store::insert_many().
  * - drop: drop the table, as a broken install would.
+ * - dump: print the row count, then the rows one per line, newest id first: the
+ *   report shows only the first lines, and a row written after the seed has the highest id.
  *
  * @package Performant\ActivityLog
  */
@@ -19,8 +21,18 @@ if ( 'drop' === $perflog_action ) {
 	return;
 }
 
+if ( 'dump' === $perflog_action ) {
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
+	$perflog_rows = $wpdb->get_results( 'SELECT id, ts, user_label, type, action, object_id, summary FROM ' . Store::table() . ' ORDER BY id DESC', ARRAY_A );
+	WP_CLI::line( count( (array) $perflog_rows ) . ' rows' );
+	foreach ( (array) $perflog_rows as $perflog_row ) {
+		WP_CLI::line( implode( "\t", $perflog_row ) );
+	}
+	return;
+}
+
 if ( 'seed' !== $perflog_action ) {
-	WP_CLI::error( 'Usage: wp eval-file log-events.php seed|drop' );
+	WP_CLI::error( 'Usage: wp eval-file log-events.php seed|drop|dump' );
 }
 
 Store::install();
