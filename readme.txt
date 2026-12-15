@@ -76,6 +76,7 @@ Yes. Tools → Export Personal Data includes an "Activity log" group: each event
 * Details show a before/after diff, like the revisions screen's, for content, media and settings changes: changed words are struck through or underlined, a value too long to store in full says so with its SHA-256, and unchanged fields are left out.
 * Logins, logouts, failed logins (collapsed per IP address and user for 10 minutes, with a count) and password resets; users created, deleted, given a new role, or edited.
 * Posts, pages and custom post types created, edited, published (also by cron), moved to the trash and deleted, with the old and new title, content, status and slug of each edit (64 KB per value at most).
+* Users → Profile has a "My activity" section listing the 20 newest events of your own account on this site (when, what, IP address and browser), for every user whatever their role. Failed logins on your account are listed without the address and browser of whoever tried. Users who can see the log get a link to it filtered to themselves. No other user's activity is shown there.
 * Tools → Export Personal Data includes the user's activity log entries (time, site, type, action, summary, IP address and browser; never an event's details).
 * Media uploaded, edited (title, caption, description and alt text, with old and new values) and deleted permanently.
 * Comments approved, unapproved, marked as spam or not spam, moved to and restored from the trash, edited and deleted permanently. The comment's text and its author's details are not stored.

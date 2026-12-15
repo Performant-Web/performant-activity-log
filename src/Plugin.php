@@ -36,6 +36,8 @@ final class Plugin {
 			( new Admin\SettingsScreen() )->hook();
 			// Registers on the Dashboard only when switched on (F2): off, it adds no query (SPEC §8).
 			( new Admin\DashboardWidget() )->hook();
+			// Users → Profile only: show_user_profile fires on no other screen (SPEC §8).
+			( new Admin\ProfileActivity() )->hook();
 			// Site Health → Info only: core applies the filter there and nowhere else.
 			( new SiteHealth() )->hook();
 		}
