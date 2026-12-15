@@ -36,7 +36,7 @@ No. Events are held in memory during the request and written once, in a single q
 
 = What is ignored? =
 
-Changes to transients, the `cron` and `rewrite_rules` options, Action Scheduler's options, WooCommerce's own background bookkeeping (settings starting `woocommerce_admin_`, `wc_admin_`, `wc_remote_inbox_` or `woocommerce_tracker_`, and `woocommerce_marketplace_suggestions`), settings whose names end in `_lock`, `_last_run`, `_version` or `_db_version`, and this plugin's own settings: they change all the time and say nothing about who did what.
+Changes to transients, the `cron`, `rewrite_rules` and `recently_activated` options, Action Scheduler's options (including `as_has_wp_comment_logs`), WooCommerce's own background bookkeeping (settings starting `woocommerce_admin_`, `wc_admin_`, `wc_remote_inbox_` or `woocommerce_tracker_`, and `woocommerce_marketplace_suggestions`), settings whose names end in `_lock`, `_last_run`, `_version` or `_db_version`, and this plugin's own settings: they change all the time and say nothing about who did what.
 
 Settings changes are recorded when someone is logged in (the admin screens, the block editor), in WP-CLI, and while a plugin is being activated. Settings that change during a visit by someone who is not logged in, or during a scheduled (cron) task with no user, are a plugin's own bookkeeping and are not recorded. To skip other settings, add their names to Ignored settings on Tools → Activity Log → Settings, one per line; `*` matches any characters, as in `my_plugin_cache_*`. The built-in list above always applies and is shown under the field. Developers can use the `perflog_ignore` filter to drop any other event, or to keep one either list would skip.
 
@@ -77,6 +77,7 @@ Yes, with Tools → Erase Personal Data. The user's activity log entries are kep
 
 = 0.1.0 =
 * In development.
+* Looking around the admin no longer adds a row: WordPress's `recently_activated` (written each time Plugins opens) and Action Scheduler's `as_has_wp_comment_logs` are ignored by default.
 * Tools → Activity Log: when Repair fails, or when events could not be saved, the error now ends with "Need help? Copy diagnostics and paste them into a support request.", linking to the Support tab.
 * Privacy: Tools → Activity Log → Settings → "IP addresses" stores addresses in full (the default), anonymised to the network (/24 or /64) or not at all, for new events; the plugin suggests a paragraph for your privacy policy (Settings → Privacy → Policy Guide).
 * Tools → Activity Log: an event's Details now has an "Open this item" link to the item's own WordPress screen (the post or page editor, the user's profile, the comment, Plugins, the theme, Updates, or the network's site). Deleted items and settings have no link. It adds no database query.

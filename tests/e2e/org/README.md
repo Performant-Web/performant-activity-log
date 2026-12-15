@@ -15,6 +15,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `autoload.spec.ts` | autoloaded options grow by at most 2 KB from before a first activation to after the main flow | present |
 | `frontend-zero.spec.ts` | no added front-end queries or time beyond SPEC §8 | present |
 | `write-once.spec.ts` | a request that records an event adds exactly one query, the INSERT at shutdown: a front-end, a REST and a WP-Cron request (SPEC §5 Must never 2, §8 "+1 INSERT at shutdown when something did") | present |
+| `no-churn.spec.ts` | an administrator, already logged in, who only opens Dashboard, Posts, Plugins, Updates, Site Health, Settings → General (and WooCommerce → Home and Orders when it is active), each until its own requests finish, then a `wp cron event run --due-now`, adds no row to the log; a failure lists each new row (SPEC §3 P3, §5 Must never 5). Churn it finds goes into the Recorder's default ignore rule | present |
 | `a11y.spec.ts` | axe-core (WCAG 2.x A and AA rules) on the log screen with filters set and a Details row open, the Settings tab and the Support tab: no serious or critical violations inside `#wpbody-content` (core's admin bar, menu and footer aren't ours); every violation is attached to the report | present |
 | `upgrade.spec.ts` | upgrading from every released version keeps data and settings | not yet |
 

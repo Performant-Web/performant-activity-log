@@ -49,6 +49,9 @@ class RecorderRulesTest extends RecorderTestCase {
 			'wc suggestions'   => array( 'woocommerce_marketplace_suggestions' ),
 			'wc version'       => array( 'woocommerce_version' ),
 			'wc db version'    => array( 'woocommerce_db_version' ),
+			// Written on an ordinary admin visit (#105, tests/e2e/org/no-churn.spec.ts).
+			'plugins screen'   => array( 'recently_activated' ),
+			'as comment logs'  => array( 'as_has_wp_comment_logs' ),
 		);
 	}
 
@@ -64,6 +67,15 @@ class RecorderRulesTest extends RecorderTestCase {
 		Recorder::flush();
 
 		$this->assertSame( 0, Store::query()['total'] );
+	}
+
+	public function test_near_misses_of_the_admin_visit_churn_are_recorded() {
+		perflog_record( $this->setting( 'recently_activated_plugins' ) );
+		perflog_record( $this->setting( 'my_recently_activated' ) );
+		perflog_record( $this->setting( 'as_has_wp_comment_logs_count' ) );
+		Recorder::flush();
+
+		$this->assertSame( 3, Store::query()['total'] );
 	}
 
 	public function test_the_default_rule_keeps_other_settings_and_other_types() {
