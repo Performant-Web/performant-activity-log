@@ -21,6 +21,7 @@ Details, including the four-query budget, are in [SPEC §7](../../SPEC.md#7-desi
 | Class | What it does | Takes and gives | Tests |
 | --- | --- | --- | --- |
 | `LogScreen` | The screen: menu, assets, page, Repair. | `hook()`; `add_menu()` on `admin_menu`, `enqueue()` on `admin_enqueue_scripts`, `repair()` on `admin_post_perflog_repair`; `capability()` through `perflog_view_capability`. | `tests/phpunit/LogScreenTest.php`, `tests/phpunit/LogScreenBudgetTest.php`, `tests/e2e/log-screen.spec.ts` |
+| `WriteErrorNotice` | The failed-write notice on the log screen, and its Dismiss. | `render()`; `dismiss()` on `admin_post_perflog_dismiss_write_error` (hooked by `LogScreen`). | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `SettingsScreen` | The Settings tab: the retention fields, the Dashboard switch and their save. | `hook()`; `save()` on `admin_post_perflog_save_settings`; `render()`, `url()`, `is_current()`, `can_save()`. | `tests/phpunit/SettingsTest.php`, `tests/e2e/settings-screen.spec.ts` |
 | `SupportScreen` | The Support tab: Copy diagnostics in a read-only textarea, and its copy button. | `hook()`; `enqueue()` on `admin_enqueue_scripts` (this tab only); `render()`, `markup()`, `url()`, `is_current()`. | `tests/phpunit/SupportScreenTest.php`, `tests/e2e/support.spec.ts` |
 | `LogFilters` | The GET filter form and the query arguments it stands for. | `from_request()`, `query_args()`, `is_filtered()`, `page()`, `url()`, `render()`. | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |

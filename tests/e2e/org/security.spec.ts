@@ -6,13 +6,15 @@ import { submitLoginForm } from '../utils/login';
 
 // Org pain suite, security (QUALITY §3, SPEC §10, #42): every entry point of ours that reads the log
 // or changes something refuses anonymous users, subscribers and requests without a valid nonce, and
-// nothing changes. The entry points are the log screen, Repair and the settings save; the first test
+// nothing changes. The entry points are the log screen, Repair, the settings save and Dismiss on the
+// failed-write notice; the first test
 // fails when one is added (a REST route, an admin-ajax or admin-post action), until it is added here.
 // tests/e2e/fixtures/security-probe.php lists our hooks and routes and gives a user's own nonce.
 const PLUGIN = 'performant-activity-log/performant-activity-log';
 const SCREEN = '/wp-admin/tools.php?page=perflog';
 const REPAIR = 'perflog_repair';
 const SAVE = 'perflog_save_settings';
+const DISMISS = 'perflog_dismiss_write_error';
 const NOT_ALLOWED = 'Sorry, you are not allowed to do that.';
 const EXPIRED = 'The link you followed has expired.';
 // Text of the seeded events (tests/e2e/fixtures/log-events.php): none may show in a refused answer.
@@ -60,11 +62,12 @@ test.describe( 'Org pain suite: our entry points refuse callers without the righ
 	} );
 
 	test.describe( 'as the administrator', () => {
-		test( 'the entry points are the three this spec checks', async ( { page } ) => {
+		test( 'the entry points are the four this spec checks', async ( { page } ) => {
 			const found = await probe( page.request );
 			expect( found.rest, 'REST routes of ours (add them to this spec)' ).toEqual( [] );
 			expect( found.ajax, 'admin-ajax actions of ours (add them to this spec)' ).toEqual( [] );
 			expect( found.admin_post, 'admin-post actions of ours (add them to this spec)' ).toEqual( [
+				`admin_post_${ DISMISS }`,
 				`admin_post_${ REPAIR }`,
 				`admin_post_${ SAVE }`,
 			] );
@@ -101,6 +104,19 @@ test.describe( 'Org pain suite: our entry points refuse callers without the righ
 			const response = await adminPost( page.request, SAVE, ( await probe( page.request, SAVE ) ).nonce );
 			expect( response.status() ).toBe( 302 );
 			expect( storedSettings() ).toContain( '"retention_days":7' );
+		} );
+
+		test( 'Dismiss without a nonce, or with a wrong one: 403, the failed write stays', async ( { page } ) => {
+			logEvents( 'fail' );
+			for ( const nonce of [ null, '', 'a1b2c3d4e5' ] ) {
+				const response = await adminPost( page.request, DISMISS, nonce );
+				expect( response.status(), `nonce ${ JSON.stringify( nonce ) }` ).toBe( 403 );
+				expect( await response.text() ).toContain( EXPIRED );
+				expect( logEvents( 'error' ).trim() ).toBe( 'yes' );
+			}
+			const response = await adminPost( page.request, DISMISS, ( await probe( page.request, DISMISS ) ).nonce );
+			expect( response.status() ).toBe( 302 );
+			expect( logEvents( 'error' ).trim() ).toBe( 'no' );
 		} );
 	} );
 
@@ -149,6 +165,14 @@ test.describe( 'Org pain suite: our entry points refuse callers without the righ
 			expect( await response.text() ).toContain( NOT_ALLOWED );
 			expect( storedSettings() ).toBe( before );
 		} );
+
+		test( 'Dismiss, even with the subscriber\'s own valid nonce: 403, the failed write stays', async ( { page } ) => {
+			logEvents( 'fail' );
+			const response = await adminPost( page.request, DISMISS, ( await probe( page.request, DISMISS ) ).nonce );
+			expect( response.status() ).toBe( 403 );
+			expect( await response.text() ).toContain( NOT_ALLOWED );
+			expect( logEvents( 'error' ).trim() ).toBe( 'yes' );
+		} );
 	} );
 
 	test.describe( 'anonymous', () => {
@@ -174,6 +198,13 @@ test.describe( 'Org pain suite: our entry points refuse callers without the righ
 			const response = await adminPost( page.request, SAVE, null );
 			expect( response.status() ).toBe( 400 );
 			expect( storedSettings() ).toBe( before );
+		} );
+
+		test( 'Dismiss: refused, the failed write stays', async ( { page } ) => {
+			logEvents( 'fail' );
+			const response = await adminPost( page.request, DISMISS, null );
+			expect( response.status() ).toBe( 400 );
+			expect( logEvents( 'error' ).trim() ).toBe( 'yes' );
 		} );
 	} );
 } );

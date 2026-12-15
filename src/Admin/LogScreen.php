@@ -12,10 +12,11 @@ use Performant\ActivityLog\Store;
 /**
  * The log screen, server-rendered, with Log, Settings and Support tabs (SettingsScreen and
  * SupportScreen print the other two).
- * The Log tab: LogFilters above, LogTable, then WordPress's paging links. Four
- * queries a view (the table check, the rows, the count, the user list; SPEC §8). When the table is
- * missing, this screen alone shows a notice with Repair (Must never 6). Hooked in the admin only;
- * its assets load on this screen only.
+ * The Log tab: LogFilters above, LogTable, then WordPress's paging links. Five queries a view (the
+ * failed-write option, the table check, the rows, the count, the user list; SPEC §8). When the
+ * table is missing, this screen alone shows a notice with Repair (Must never 6); a failed write
+ * shows here alone too (WriteErrorNotice), until dismissed. Hooked in the admin only; its assets
+ * load on this screen only.
  */
 final class LogScreen {
 
@@ -40,6 +41,7 @@ final class LogScreen {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'admin_post_' . self::REPAIR_ACTION, array( $this, 'repair' ) );
+		add_action( 'admin_post_' . WriteErrorNotice::DISMISS_ACTION, array( WriteErrorNotice::class, 'dismiss' ) );
 	}
 
 	/**
@@ -100,6 +102,7 @@ final class LogScreen {
 		}
 		echo '<div class="wrap perflog">';
 		printf( '<h1>%s</h1>', esc_html__( 'Activity Log', 'performant-activity-log' ) );
+		WriteErrorNotice::render();
 		$tab = SettingsScreen::is_current() ? SettingsScreen::TAB : ( SupportScreen::is_current() ? SupportScreen::TAB : '' );
 		$this->render_tabs( $tab );
 		if ( SettingsScreen::TAB === $tab ) {

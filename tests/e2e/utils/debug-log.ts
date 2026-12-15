@@ -51,8 +51,8 @@ export function e2eLog( action: 'add' | 'empty' | 'drop' | 'remove' ): void {
 	testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/log.php ${ action }` );
 }
 
-/** Test-only events table for the log screen (tests/e2e/fixtures/log-events.php): 55 known events, no table, or its rows. */
-export function logEvents( action: 'seed' | 'drop' | 'dump' ): string {
+/** Test-only events table for the log screen (tests/e2e/fixtures/log-events.php): 55 known events, no table, its rows, a failed write, or whether one is stored. */
+export function logEvents( action: 'seed' | 'drop' | 'dump' | 'fail' | 'error' ): string {
 	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/log-events.php ${ action }` );
 }
 
