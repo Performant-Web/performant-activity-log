@@ -9,7 +9,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `menus.spec.ts` | only the menu entries SPEC §7 declares (one Tools submenu) | present |
 | `no-outbound.spec.ts` | no outbound request from our files with default settings (activation, main flow, cron), and no front-end request to a host the site doesn't ask without us | present |
 | `consent.spec.ts` | nothing sent before opt-in or after opt-out | retired: the plugin sends nothing, not even opt-in (factory#339) |
-| `security.spec.ts` | every REST route and AJAX action refuses anonymous users, subscribers and missing nonces | not yet |
+| `security.spec.ts` | every entry point of ours (the log screen, Repair, the settings save) refuses anonymous users, subscribers and missing or wrong nonces, with nothing changed; we register no REST route and no admin-ajax action, and a new one fails the spec until it is added | present |
 | `textdomain.spec.ts` | no early text-domain loading notices in a non-English locale; our screen's heading translated (untranslatable strings: PHPCS's i18n sniffs) | present |
 | `autoload.spec.ts` | autoloaded options grow by at most 2 KB from before a first activation to after the main flow | present |
 | `frontend-zero.spec.ts` | no added front-end queries or time beyond SPEC §8 | present |
@@ -20,6 +20,8 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 `frontend-zero.spec.ts` measures with the test-only mu-plugin `tests/e2e/fixtures/perf-mu-plugin.php` (QUALITY §5): the spec copies it into the tests site's `mu-plugins` and removes it afterwards. It records only requests that carry an `X-Perflog-Perf` header. `write-once.spec.ts` measures with it too, and also copies `tests/e2e/fixtures/write-once.php` into `mu-plugins`: with the plugin active, it records one `test` event on a front-end request with `?perflog_write_once=1` and from the single cron event `perflog_write_once_cron` (the REST request records its own `content`/`edited` event). The spec compares medians over 10 rounds, plugin inactive then active, and checks the events are in the table.
 
 The other test-only fixtures are copied in the same way, by the spec that needs them, and removed after it:
+
+- `security.spec.ts` copies `tests/e2e/fixtures/security-probe.php` into `mu-plugins`. For a logged-in user it answers the admin-ajax action `e2e_security_probe` with our admin-ajax and admin-post hooks and REST routes (by name or by a callback in our folder), and, with `nonce_for`, that user's own nonce for an action, so the spec can show a subscriber with a valid nonce is still refused.
 
 - `no-outbound.spec.ts` copies `tests/e2e/fixtures/outbound-logger.php` into `mu-plugins`. It changes no request; it notes each `pre_http_request` with its URL, whether it is a loopback to the site, and the files on the call stack, in `wp-content/perflog-outbound.jsonl`. The spec fails on a non-loopback request with one of our files on the stack.
 - `textdomain.spec.ts` copies `tests/e2e/fixtures/performant-activity-log-de_DE.l10n.php` into `wp-content/languages/plugins` (and, as a stand-in for core's, to `wp-content/languages/de_DE.l10n.php`) and sets the site language to German. WordPress loads a domain just in time, and warns when that happens too early, only if a translation file exists.
