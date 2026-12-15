@@ -34,6 +34,8 @@ final class Plugin {
 		if ( is_admin() ) {
 			( new Admin\LogScreen() )->hook();
 			( new Admin\SettingsScreen() )->hook();
+			// Registers on the Dashboard only when switched on (F2): off, it adds no query (SPEC §8).
+			( new Admin\DashboardWidget() )->hook();
 			// Site Health → Info only: core applies the filter there and nowhere else.
 			( new SiteHealth() )->hook();
 		}

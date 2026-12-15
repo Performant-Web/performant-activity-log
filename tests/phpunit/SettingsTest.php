@@ -128,8 +128,9 @@ class SettingsTest extends WP_UnitTestCase {
 		);
 		$this->assertSame(
 			array(
-				'retention_days' => 1,
-				'max_rows'       => 1000,
+				'retention_days'   => 1,
+				'max_rows'         => 1000,
+				'dashboard_widget' => 0,
 			),
 			Settings::all()
 		);

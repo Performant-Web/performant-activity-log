@@ -1,4 +1,4 @@
-# src/Admin/: the log screen and its Settings tab
+# src/Admin/: the log screen, its Settings tab and the Dashboard widget
 
 Tools → Activity Log. `Plugin::boot()` calls `LogScreen::hook()` in the admin only. A view flows
 like this: `LogScreen::render()` checks the capability and the table, reads the filters from the
@@ -9,13 +9,16 @@ rows (`LogTable::render()`). Each row's Details are split into diffs and other v
 `admin-post.php` handled by `LogScreen::repair()`. The CSS and JS are in `assets/` and load on this
 screen only. The Settings tab (`&tab=settings`) is printed by `SettingsScreen::render()`; its form
 posts to `admin-post.php`, handled by `SettingsScreen::save()`, which saves through `Settings::update()`.
+`DashboardWidget::register()` runs on `wp_dashboard_setup` and adds the "Recent activity" widget only
+when the `dashboard_widget` setting is on; its `render()` reads `Store::recent()` once.
 
 Details, including the four-query budget, are in [SPEC §7](../../SPEC.md#7-design).
 
 | Class | What it does | Takes and gives | Tests |
 | --- | --- | --- | --- |
 | `LogScreen` | The screen: menu, assets, page, Repair. | `hook()`; `add_menu()` on `admin_menu`, `enqueue()` on `admin_enqueue_scripts`, `repair()` on `admin_post_perflog_repair`; `capability()` through `perflog_view_capability`. | `tests/phpunit/LogScreenTest.php`, `tests/phpunit/LogScreenBudgetTest.php`, `tests/e2e/log-screen.spec.ts` |
-| `SettingsScreen` | The Settings tab: the retention fields and their save. | `hook()`; `save()` on `admin_post_perflog_save_settings`; `render()`, `url()`, `is_current()`, `can_save()`. | `tests/phpunit/SettingsTest.php`, `tests/e2e/settings-screen.spec.ts` |
+| `SettingsScreen` | The Settings tab: the retention fields, the Dashboard switch and their save. | `hook()`; `save()` on `admin_post_perflog_save_settings`; `render()`, `url()`, `is_current()`, `can_save()`. | `tests/phpunit/SettingsTest.php`, `tests/e2e/settings-screen.spec.ts` |
 | `LogFilters` | The GET filter form and the query arguments it stands for. | `from_request()`, `query_args()`, `is_filtered()`, `page()`, `url()`, `render()`. | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `LogTable` | Prints the rows, with a Details row each. | `render()` with the rows; prints HTML. | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `LogDiff` | Builds the before/after diffs in a Details row. | `split()`: a row in, diffs and other values out. | `tests/phpunit/LogDiffTest.php`, `tests/e2e/log-diff.spec.ts` |
+| `DashboardWidget` | The Dashboard's "Recent activity" widget, off by default. | `hook()`; `register()` on `wp_dashboard_setup`; `render()` prints the five newest events. | `tests/phpunit/DashboardWidgetTest.php`, `tests/e2e/dashboard-widget.spec.ts` |

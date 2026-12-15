@@ -18,25 +18,27 @@ final class Settings {
 	public const OPTION = 'perflog_settings';
 
 	/**
-	 * Each setting's default (SPEC §6 F3, §11 decision 1).
+	 * Each setting's default (SPEC §6 F2, F3, §11 decision 1). A switch is 0 (off) or 1 (on).
 	 */
 	public const DEFAULTS = array(
-		'retention_days' => 60,
-		'max_rows'       => 10000,
+		'retention_days'   => 60,
+		'max_rows'         => 10000,
+		'dashboard_widget' => 0,
 	);
 
 	/**
 	 * Each setting's accepted range, inclusive.
 	 */
 	public const BOUNDS = array(
-		'retention_days' => array( 1, 3650 ),
-		'max_rows'       => array( 1000, 1000000 ),
+		'retention_days'   => array( 1, 3650 ),
+		'max_rows'         => array( 1000, 1000000 ),
+		'dashboard_widget' => array( 0, 1 ),
 	);
 
 	/**
 	 * Every setting, valid, with the defaults filling in what is missing or broken.
 	 *
-	 * @return array{retention_days: int, max_rows: int}
+	 * @return array{retention_days: int, max_rows: int, dashboard_widget: int}
 	 */
 	public static function all(): array {
 		$stored = is_multisite() ? get_site_option( self::OPTION, array() ) : get_option( self::OPTION, array() );
@@ -112,6 +114,11 @@ final class Settings {
 	 * @param int    $kept The value kept.
 	 */
 	private static function error( string $key, int $kept ): string {
+		if ( 'dashboard_widget' === $key ) {
+			return $kept
+				? __( 'Show recent activity on the Dashboard: the value was not understood. It stays on.', 'performant-activity-log' )
+				: __( 'Show recent activity on the Dashboard: the value was not understood. It stays off.', 'performant-activity-log' );
+		}
 		[ $min, $max ] = self::BOUNDS[ $key ];
 		$message       = 'retention_days' === $key
 			/* translators: 1: smallest number of days, 2: largest, 3: the number of days kept. */
