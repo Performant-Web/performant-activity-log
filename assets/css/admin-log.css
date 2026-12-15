@@ -117,3 +117,8 @@
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
+
+/* Settings tab: room for seven digits and the number field's arrows. */
+.perflog .form-table input[type="number"] {
+	inline-size: 8em;
+}

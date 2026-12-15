@@ -33,6 +33,7 @@ final class Plugin {
 
 		if ( is_admin() ) {
 			( new Admin\LogScreen() )->hook();
+			( new Admin\SettingsScreen() )->hook();
 			// Site Health → Info only: core applies the filter there and nowhere else.
 			( new SiteHealth() )->hook();
 		}

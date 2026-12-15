@@ -20,6 +20,7 @@ Details of each class are in [SPEC §7](../SPEC.md#7-design); this file is only 
 | `Store` | The `perflog_events` table: install, write, read. | `install()`, `maybe_upgrade()` on `admin_init`, `exists()`, `insert_many()`, `bump()`, `query()`, `users()`. | `tests/phpunit/StoreTest.php` |
 | `StoreQuery` | Builds the read SQL from filter arguments; runs nothing. | `rows_sql()`, `count_sql()`, `users_sql()`: strings. | `tests/phpunit/StoreQueryTest.php` |
 | `Masker` | Replaces secret values with `[masked]` before an event is buffered. | `is_sensitive_key()`, `looks_secret()`, `mask_value()`, `mask_array()`; filters `perflog_sensitive_patterns`, `perflog_sensitive_options`. | `tests/phpunit/MaskerTest.php` |
+| `Settings` | The typed settings: defaults, validation, reading and saving one option. | `all()`, `get()`, `update()`: error messages per rejected field. | `tests/phpunit/SettingsTest.php`, `tests/e2e/settings-screen.spec.ts` |
 | `UserAgent` | Turns a user agent into "Browser on System". | `summarise()`: a string in, a string out. | `tests/phpunit/UserAgentTest.php` |
 | `Diagnostics` | The Copy diagnostics block for support. | `facts()`: sections of label/value pairs; `text()`: the same as plain text. | `tests/phpunit/DiagnosticsTest.php` |
 | `SiteHealth` | Adds our section to Tools → Site Health → Info. | `hook()`; `add_section()` on `debug_information`. | `tests/phpunit/SiteHealthTest.php`, `tests/e2e/site-health.spec.ts` |

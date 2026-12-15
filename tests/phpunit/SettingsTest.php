@@ -1,0 +1,331 @@
+<?php
+/**
+ * Settings and the Settings tab (#30): defaults, validation, saving, permissions and multisite.
+ *
+ * @package Performant\ActivityLog
+ */
+
+namespace Performant\ActivityLog\Tests;
+
+use Performant\ActivityLog\Admin\LogScreen;
+use Performant\ActivityLog\Admin\SettingsScreen;
+use Performant\ActivityLog\Settings;
+use WP_UnitTestCase;
+
+/**
+ * Covers Settings and Admin\SettingsScreen.
+ */
+class SettingsTest extends WP_UnitTestCase {
+
+	/**
+	 * The screen under test.
+	 *
+	 * @var SettingsScreen
+	 */
+	private SettingsScreen $screen;
+
+	public function set_up() {
+		parent::set_up();
+		$this->screen = new SettingsScreen();
+		$admin        = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		if ( is_multisite() ) {
+			grant_super_admin( $admin );
+		}
+		wp_set_current_user( $admin );
+		$GLOBALS['wp_settings_errors'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- each test starts with no settings notices.
+	}
+
+	public function tear_down() {
+		$_POST    = array();
+		$_REQUEST = array();
+		$_GET     = array();
+		delete_option( Settings::OPTION );
+		delete_site_option( Settings::OPTION );
+		delete_transient( 'settings_errors' );
+		$GLOBALS['wp_settings_errors'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- each test starts with no settings notices.
+		parent::tear_down();
+	}
+
+	public function test_defaults_with_no_option(): void {
+		$this->assertSame( 60, Settings::get( 'retention_days' ) );
+		$this->assertSame( 10000, Settings::get( 'max_rows' ) );
+		$this->assertFalse( get_option( Settings::OPTION ), 'Reading writes nothing.' );
+	}
+
+	public function test_a_broken_option_reads_as_the_defaults(): void {
+		$this->store( 'not an array' );
+		$this->assertSame( Settings::DEFAULTS, Settings::all() );
+
+		$this->store(
+			array(
+				'retention_days' => 'soon',
+				'max_rows'       => 5,
+			)
+		);
+		$this->assertSame( Settings::DEFAULTS, Settings::all() );
+	}
+
+	public function test_valid_values_are_saved_and_autoloaded_on_a_single_site(): void {
+		$errors = Settings::update(
+			array(
+				'retention_days' => ' 30 ',
+				'max_rows'       => '250000',
+			)
+		);
+
+		$this->assertSame( array(), $errors );
+		$this->assertSame( 30, Settings::get( 'retention_days' ) );
+		$this->assertSame( 250000, Settings::get( 'max_rows' ) );
+		if ( ! is_multisite() ) {
+			$this->assertArrayHasKey( Settings::OPTION, wp_load_alloptions(), 'Autoloaded, so reading it costs no query.' );
+		}
+	}
+
+	public function test_out_of_range_or_non_numeric_values_keep_the_old_value_and_report_an_error(): void {
+		Settings::update(
+			array(
+				'retention_days' => '90',
+				'max_rows'       => '20000',
+			)
+		);
+
+		foreach ( array( '0', '3651', 'abc', '12.5', '-3', '' ) as $bad ) {
+			$errors = Settings::update(
+				array(
+					'retention_days' => $bad,
+					'max_rows'       => '5000',
+				)
+			);
+			$this->assertSame( array( 'retention_days' ), array_keys( $errors ), "'{$bad}' is not accepted." );
+			$this->assertSame( 90, Settings::get( 'retention_days' ) );
+		}
+		$this->assertSame( 5000, Settings::get( 'max_rows' ), 'A valid field is still saved.' );
+
+		$errors = Settings::update( array( 'max_rows' => '999' ) );
+		$this->assertSame( array( 'max_rows' ), array_keys( $errors ) );
+		$this->assertSame( 5000, Settings::get( 'max_rows' ) );
+		$this->assertSame( 90, Settings::get( 'retention_days' ), 'A missing field keeps its value.' );
+	}
+
+	public function test_bounds_are_inclusive(): void {
+		$this->assertSame(
+			array(),
+			Settings::update(
+				array(
+					'retention_days' => '3650',
+					'max_rows'       => '1000000',
+				)
+			)
+		);
+		$this->assertSame(
+			array(),
+			Settings::update(
+				array(
+					'retention_days' => '1',
+					'max_rows'       => '1000',
+				)
+			)
+		);
+		$this->assertSame(
+			array(
+				'retention_days' => 1,
+				'max_rows'       => 1000,
+			),
+			Settings::all()
+		);
+	}
+
+	public function test_save_stores_the_values_and_redirects_with_the_success_notice(): void {
+		$redirect = $this->save_as_posted( '30', '10000' );
+
+		$this->assertSame( 30, Settings::get( 'retention_days' ) );
+		$this->assertStringContainsString( 'page=perflog', $redirect );
+		$this->assertStringContainsString( 'tab=settings', $redirect );
+		$this->assertStringContainsString( 'settings-updated=true', $redirect );
+		$this->assertSame( array( 'success' ), array_column( (array) get_transient( 'settings_errors' ), 'type' ) );
+	}
+
+	public function test_save_with_a_bad_value_reports_the_error_on_the_screen(): void {
+		$this->save_as_posted( 'abc', '10000' );
+		$_GET = array(
+			'page'             => LogScreen::SLUG,
+			'tab'              => 'settings',
+			'settings-updated' => 'true',
+		);
+
+		$html = $this->render();
+
+		$this->assertSame( 60, Settings::get( 'retention_days' ) );
+		$this->assertStringContainsString( 'notice-error', $html );
+		$this->assertStringContainsString( 'whole number from 1 to 3,650', $html );
+		$this->assertStringNotContainsString( 'Settings saved.', $html );
+	}
+
+	public function test_save_without_the_nonce_changes_nothing(): void {
+		$_POST = array(
+			'retention_days' => '30',
+			'max_rows'       => '10000',
+		);
+
+		$this->assertSame( 403, $this->dies( array( $this->screen, 'save' ) ) );
+		$this->assertFalse( get_option( Settings::OPTION ) );
+		$this->assertFalse( get_site_option( Settings::OPTION ) );
+	}
+
+	public function test_save_without_the_capability_changes_nothing(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$_POST    = array(
+			'retention_days' => '30',
+			'max_rows'       => '10000',
+		);
+		$_REQUEST = array( '_wpnonce' => wp_create_nonce( SettingsScreen::SAVE_ACTION ) );
+
+		$this->assertSame( 403, $this->dies( array( $this->screen, 'save' ) ) );
+		$this->assertSame( 60, Settings::get( 'retention_days' ) );
+	}
+
+	public function test_the_tab_shows_both_fields_with_their_values(): void {
+		Settings::update(
+			array(
+				'retention_days' => '45',
+				'max_rows'       => '20000',
+			)
+		);
+		$_GET = array(
+			'page' => LogScreen::SLUG,
+			'tab'  => 'settings',
+		);
+
+		$html = $this->render();
+
+		$this->assertMatchesRegularExpression( '/<input[^>]*name="retention_days"[^>]*value="45"/', $html );
+		$this->assertMatchesRegularExpression( '/<input[^>]*name="max_rows"[^>]*value="20000"/', $html );
+		$this->assertStringContainsString( 'name="_wpnonce"', $html );
+		$this->assertStringContainsString( 'nav-tab nav-tab-active" href="' . esc_url( SettingsScreen::url() ) . '"', $html );
+		$this->assertStringNotContainsString( 'notice', $html, 'No notice before a save.' );
+	}
+
+	public function test_the_log_tab_is_the_default(): void {
+		$_GET = array( 'page' => LogScreen::SLUG );
+
+		$html = $this->render();
+
+		$this->assertStringContainsString( 'nav-tab-wrapper', $html );
+		$this->assertStringNotContainsString( 'name="retention_days"', $html );
+	}
+
+	public function test_multisite_reads_the_network_option(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		update_site_option(
+			Settings::OPTION,
+			array(
+				'retention_days' => 15,
+				'max_rows'       => 2000,
+			)
+		);
+		update_option(
+			Settings::OPTION,
+			array(
+				'retention_days' => 99,
+				'max_rows'       => 9999,
+			)
+		);
+
+		$this->assertSame( 15, Settings::get( 'retention_days' ) );
+		$this->assertSame( 2000, Settings::get( 'max_rows' ) );
+
+		Settings::update( array( 'retention_days' => '20' ) );
+		$this->assertSame( 20, get_site_option( Settings::OPTION )['retention_days'] );
+	}
+
+	public function test_multisite_site_admin_cannot_save_and_sees_the_settings_read_only(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->assertFalse( current_user_can( 'manage_network_options' ) );
+		$_POST    = array(
+			'retention_days' => '30',
+			'max_rows'       => '10000',
+		);
+		$_REQUEST = array( '_wpnonce' => wp_create_nonce( SettingsScreen::SAVE_ACTION ) );
+
+		$this->assertSame( 403, $this->dies( array( $this->screen, 'save' ) ) );
+		$this->assertSame( 60, Settings::get( 'retention_days' ) );
+
+		$_GET = array(
+			'page' => LogScreen::SLUG,
+			'tab'  => 'settings',
+		);
+		$html = $this->render();
+		$this->assertMatchesRegularExpression( '/<input[^>]*name="retention_days"[^>]*readonly/', $html );
+		$this->assertStringNotContainsString( 'type="submit"', $html );
+	}
+
+	/**
+	 * Store a raw option value where Settings reads it.
+	 *
+	 * @param mixed $value The value.
+	 */
+	private function store( $value ): void {
+		if ( is_multisite() ) {
+			update_site_option( Settings::OPTION, $value );
+		} else {
+			update_option( Settings::OPTION, $value );
+		}
+	}
+
+	/**
+	 * Post the form with a valid nonce, as admin-post.php would, and return where it redirected.
+	 *
+	 * @param string $days The days field.
+	 * @param string $rows The rows field.
+	 */
+	private function save_as_posted( string $days, string $rows ): string {
+		$_POST    = array(
+			'retention_days' => $days,
+			'max_rows'       => $rows,
+		);
+		$_REQUEST = array( '_wpnonce' => wp_create_nonce( SettingsScreen::SAVE_ACTION ) );
+		$location = '';
+		$stop     = static function ( $to ) use ( &$location ) {
+			$location = $to;
+			throw new \RuntimeException( 'redirected' );
+		};
+		add_filter( 'wp_redirect', $stop );
+		try {
+			$this->screen->save();
+			$this->fail( 'save() should redirect.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'redirected', $e->getMessage() );
+		} finally {
+			remove_filter( 'wp_redirect', $stop );
+		}
+		return $location;
+	}
+
+	/**
+	 * The HTTP status a callable dies with.
+	 *
+	 * @param callable $call The callable.
+	 */
+	private function dies( callable $call ): int {
+		try {
+			$call();
+		} catch ( \WPDieException $e ) {
+			return (int) $e->getCode();
+		}
+		$this->fail( 'Expected wp_die().' );
+	}
+
+	/**
+	 * The log screen's HTML, which holds the tabs.
+	 */
+	private function render(): string {
+		ob_start();
+		( new LogScreen() )->render();
+		return (string) ob_get_clean();
+	}
+}

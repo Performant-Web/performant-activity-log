@@ -10,7 +10,8 @@ namespace Performant\ActivityLog\Admin;
 use Performant\ActivityLog\Store;
 
 /**
- * The log screen, server-rendered: LogFilters above, LogTable, then WordPress's paging links. Four
+ * The log screen, server-rendered, with Log and Settings tabs (SettingsScreen prints the second).
+ * The Log tab: LogFilters above, LogTable, then WordPress's paging links. Four
  * queries a view (the table check, the rows, the count, the user list; SPEC §8). When the table is
  * missing, this screen alone shows a notice with Repair (Must never 6). Hooked in the admin only;
  * its assets load on this screen only.
@@ -98,12 +99,39 @@ final class LogScreen {
 		}
 		echo '<div class="wrap perflog">';
 		printf( '<h1>%s</h1>', esc_html__( 'Activity Log', 'performant-activity-log' ) );
-		if ( Store::exists() ) {
+		$settings = SettingsScreen::is_current();
+		$this->render_tabs( $settings );
+		if ( $settings ) {
+			( new SettingsScreen() )->render();
+		} elseif ( Store::exists() ) {
 			$this->render_log();
 		} else {
 			$this->render_missing();
 		}
 		echo '</div>';
+	}
+
+	/**
+	 * Print the Log and Settings tabs, WordPress's nav-tab-wrapper.
+	 *
+	 * @param bool $settings Whether the Settings tab is the current one.
+	 */
+	private function render_tabs( bool $settings ): void {
+		$tabs = array(
+			array( LogFilters::url(), __( 'Log', 'performant-activity-log' ), ! $settings ),
+			array( SettingsScreen::url(), __( 'Settings', 'performant-activity-log' ), $settings ),
+		);
+		echo '<nav class="nav-tab-wrapper">';
+		foreach ( $tabs as [ $url, $label, $current ] ) {
+			printf(
+				'<a class="nav-tab%s" href="%s"%s>%s</a>',
+				$current ? ' nav-tab-active' : '',
+				esc_url( $url ),
+				$current ? ' aria-current="page"' : '',
+				esc_html( $label )
+			);
+		}
+		echo '</nav>';
 	}
 
 	/**

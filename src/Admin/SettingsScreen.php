@@ -1,0 +1,143 @@
+<?php
+/**
+ * Tools → Activity Log → Settings: the retention fields (F3).
+ *
+ * @package Performant\ActivityLog
+ */
+
+namespace Performant\ActivityLog\Admin;
+
+use Performant\ActivityLog\Settings;
+
+/**
+ * The Settings tab of the log screen, which LogScreen prints, and its save handler: a nonced POST to
+ * admin-post.php that stores the valid values through Settings::update() and comes back with
+ * WordPress's settings notices, shown on this tab only. On multisite the settings are network-wide:
+ * saving also needs `manage_network_options`, and other admins see the fields read-only.
+ */
+final class SettingsScreen {
+
+	public const TAB         = 'settings';
+	public const SAVE_ACTION = 'perflog_save_settings';
+
+	/**
+	 * Register the WordPress hooks.
+	 */
+	public function hook(): void {
+		add_action( 'admin_post_' . self::SAVE_ACTION, array( $this, 'save' ) );
+	}
+
+	/**
+	 * The tab's URL.
+	 */
+	public static function url(): string {
+		return add_query_arg( 'tab', self::TAB, LogFilters::url() );
+	}
+
+	/**
+	 * Whether the current request asks for this tab.
+	 */
+	public static function is_current(): bool {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks the tab.
+		return isset( $_GET['tab'] ) && self::TAB === $_GET['tab'];
+	}
+
+	/**
+	 * Whether the current user may change the settings, not only see them.
+	 */
+	public static function can_save(): bool {
+		return current_user_can( LogScreen::capability() ) && ( ! is_multisite() || current_user_can( 'manage_network_options' ) );
+	}
+
+	/**
+	 * Admin-post handler: check, save, then back to the tab with the notices.
+	 */
+	public function save(): void {
+		if ( ! self::can_save() ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-activity-log' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( self::SAVE_ACTION );
+
+		$input = array();
+		foreach ( array_keys( Settings::DEFAULTS ) as $key ) {
+			if ( isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ) {
+				// Settings::update() accepts digits only, so nothing else needs sanitising here.
+				$input[ $key ] = sanitize_text_field( wp_unslash( $_POST[ $key ] ) );
+			}
+		}
+		$errors = Settings::update( $input );
+		foreach ( $errors as $key => $message ) {
+			add_settings_error( Settings::OPTION, $key, $message, 'error' );
+		}
+		if ( array() === $errors ) {
+			add_settings_error( Settings::OPTION, 'saved', __( 'Settings saved.', 'performant-activity-log' ), 'success' );
+		}
+		// As options.php does: settings_errors() on the tab reads them back once.
+		set_transient( 'settings_errors', get_settings_errors(), 30 );
+		wp_safe_redirect( add_query_arg( 'settings-updated', 'true', self::url() ) );
+		exit;
+	}
+
+	/**
+	 * Print the tab: the notices of the last save, then the form.
+	 */
+	public function render(): void {
+		settings_errors( Settings::OPTION );
+		$values   = Settings::all();
+		$editable = self::can_save();
+		if ( ! $editable ) {
+			printf( '<p>%s</p>', esc_html__( 'These settings apply to the whole network. Only a network administrator can change them.', 'performant-activity-log' ) );
+		}
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="<?php echo esc_attr( self::SAVE_ACTION ); ?>" />
+			<?php wp_nonce_field( self::SAVE_ACTION ); ?>
+			<table class="form-table" role="presentation">
+				<?php
+				$this->field( 'retention_days', __( 'Keep events for', 'performant-activity-log' ), __( 'days', 'performant-activity-log' ), $values['retention_days'], $editable );
+				$this->field( 'max_rows', __( 'Keep at most', 'performant-activity-log' ), __( 'events', 'performant-activity-log' ), $values['max_rows'], $editable );
+				?>
+			</table>
+			<p class="description"><?php esc_html_e( 'These limits apply once the daily clean-up is added. Until then, no events are removed.', 'performant-activity-log' ); ?></p>
+			<?php
+			if ( $editable ) {
+				submit_button();
+			}
+			?>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Print one number field as a form-table row.
+	 *
+	 * @param string $key      The field's name, a Settings key.
+	 * @param string $label    The label.
+	 * @param string $unit     The unit after the field.
+	 * @param int    $value    The current value.
+	 * @param bool   $editable False to print it read-only.
+	 */
+	private function field( string $key, string $label, string $unit, int $value, bool $editable ): void {
+		[ $min, $max ] = Settings::BOUNDS[ $key ];
+		$id            = 'perflog-' . str_replace( '_', '-', $key );
+		$range         = sprintf(
+			/* translators: 1: smallest accepted number, 2: largest, 3: the default. */
+			__( 'From %1$s to %2$s. Default: %3$s.', 'performant-activity-log' ),
+			number_format_i18n( $min ),
+			number_format_i18n( $max ),
+			number_format_i18n( Settings::DEFAULTS[ $key ] )
+		);
+		printf(
+			'<tr><th scope="row"><label for="%1$s">%2$s</label></th><td><input type="number" class="small-text" id="%1$s" name="%3$s" value="%4$d" min="%5$d" max="%6$d" step="1" aria-describedby="%1$s-range"%7$s /> %8$s<p class="description" id="%1$s-range">%9$s</p></td></tr>',
+			esc_attr( $id ),
+			esc_html( $label ),
+			esc_attr( $key ),
+			(int) $value,
+			(int) $min,
+			(int) $max,
+			$editable ? '' : ' readonly',
+			esc_html( $unit ),
+			esc_html( $range )
+		);
+	}
+}
