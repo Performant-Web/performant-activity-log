@@ -31,10 +31,17 @@ class PrivacyEraserTest extends StoreTestCase {
 	 */
 	private string $login;
 
+	/**
+	 * Tests run so far in this process: numbers each test's login, so no two collide.
+	 *
+	 * @var int
+	 */
+	private static int $count = 0;
+
 	public function set_up() {
 		parent::set_up();
 		$this->eraser = new PrivacyEraser();
-		$this->login  = 'erasable' . wp_rand( 100000, 999999 );
+		$this->login  = 'erasable' . ( ++self::$count );
 	}
 
 	public function test_the_eraser_is_listed_by_wordpress(): void {
@@ -209,6 +216,36 @@ class PrivacyEraserTest extends StoreTestCase {
 
 		$this->assertFalse( $again['items_removed'] );
 		$this->assertTrue( $again['done'] );
+	}
+
+	/**
+	 * Multisite only.
+	 *
+	 * @group ms-required
+	 */
+	public function test_rows_on_every_site_are_erased(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$user  = $this->user();
+		$other = self::factory()->blog->create();
+		$main  = $this->mine( $user );
+		$sub   = $this->mine( $user );
+
+		$main['site_id'] = 1;
+		$sub['site_id']  = $other;
+		Store::insert_many( array( $main, $sub ) );
+
+		$this->eraser->erase( $this->email(), 1 );
+
+		$rows = $this->all_rows();
+		$this->assertCount( 2, $rows );
+		$this->assertSame( array( '1', (string) $other ), array_column( $rows, 'site_id' ) );
+		foreach ( $rows as $row ) {
+			$this->assertSame( '', $row['ip'] );
+			$this->assertSame( '', $row['ua_short'] );
+			$this->assertSame( 'Erased user', $row['user_label'] );
+		}
 	}
 
 	/**
