@@ -132,6 +132,7 @@ class SettingsTest extends WP_UnitTestCase {
 				'max_rows'         => 1000,
 				'dashboard_widget' => 0,
 				'ignored_options'  => array(),
+				'ip_addresses'     => 0,
 			),
 			Settings::all()
 		);

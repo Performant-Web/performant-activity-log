@@ -5,7 +5,7 @@
  *
  * - reset: empty the table (creating it if needed), and make sure the user login_tester exists with
  *   the password LoginTester2026.
- * - read: print the auth events as JSON: action, object_id and data.count, newest first.
+ * - read: print the auth events as JSON: action, object_id, data.count, summary and ip, newest first.
  *
  * @package Performant\ActivityLog
  */
@@ -45,6 +45,7 @@ foreach ( Store::query( array( 'type' => 'auth' ) )['rows'] as $perflog_row ) {
 		'object_id' => $perflog_row['object_id'],
 		'count'     => $perflog_row['data']['count'] ?? null,
 		'summary'   => $perflog_row['summary'],
+		'ip'        => $perflog_row['ip'],
 	);
 }
 WP_CLI::line( (string) wp_json_encode( $perflog_rows ) );

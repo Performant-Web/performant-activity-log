@@ -106,7 +106,8 @@ class AuthListenerTest extends RecorderTestCase {
 		wp_authenticate( 'alice', 'wrong' );
 		$queries = $wpdb->num_queries;
 		Recorder::flush();
-		$this->assertSame( 2, $wpdb->num_queries - $queries );
+		// Multisite reads the network settings ("IP addresses") once per request, at shutdown (SPEC §8, #33).
+		$this->assertSame( is_multisite() ? 3 : 2, $wpdb->num_queries - $queries );
 
 		wp_authenticate( 'alice', 'wrong' );
 		$queries = $wpdb->num_queries;

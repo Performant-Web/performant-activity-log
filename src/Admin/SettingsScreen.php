@@ -1,7 +1,7 @@
 <?php
 /**
- * Tools → Activity Log → Settings: the retention fields (F3), the Dashboard widget switch (F2) and
- * the ignored settings (Must never 5).
+ * Tools → Activity Log → Settings: the retention fields (F3), the Dashboard widget switch (F2), the
+ * IP addresses choice (F4) and the ignored settings (Must never 5).
  *
  * @package Performant\ActivityLog
  */
@@ -104,6 +104,7 @@ final class SettingsScreen {
 			<table class="form-table" role="presentation">
 				<?php
 				$this->switch_field( 'dashboard_widget', __( 'Dashboard', 'performant-activity-log' ), __( 'Show recent activity on the Dashboard', 'performant-activity-log' ), $values['dashboard_widget'], $editable );
+				$this->ip_field( $values['ip_addresses'], $editable );
 				$this->ignored_field( $values['ignored_options'], $editable );
 				?>
 			</table>
@@ -146,6 +147,35 @@ final class SettingsScreen {
 			$editable ? '' : ' readonly',
 			esc_html( $unit ),
 			esc_html( $range )
+		);
+	}
+
+	/**
+	 * Print the "IP addresses" choice (F4) as a form-table row of radio buttons in a fieldset.
+	 *
+	 * @param int  $value    The current value, a Settings::IP_* constant.
+	 * @param bool $editable False to print it read-only.
+	 */
+	private function ip_field( int $value, bool $editable ): void {
+		$choices = array(
+			Settings::IP_FULL       => __( 'Store in full (default)', 'performant-activity-log' ),
+			Settings::IP_ANONYMISED => __( 'Anonymise: keep the network only (203.0.113.0, or the first half of an IPv6 address)', 'performant-activity-log' ),
+			Settings::IP_NONE       => __( "Don't store", 'performant-activity-log' ),
+		);
+		$heading = __( 'IP addresses', 'performant-activity-log' );
+		printf( '<tr><th scope="row">%1$s</th><td><fieldset aria-describedby="perflog-ip-addresses-note"><legend class="screen-reader-text">%1$s</legend>', esc_html( $heading ) );
+		foreach ( $choices as $choice => $label ) {
+			printf(
+				'<label><input type="radio" name="ip_addresses" value="%1$d"%2$s%3$s /> %4$s</label><br />',
+				(int) $choice,
+				checked( $choice, $value, false ),
+				$editable ? '' : ' disabled',
+				esc_html( $label )
+			);
+		}
+		printf(
+			'</fieldset><p class="description" id="perflog-ip-addresses-note">%s</p></td></tr>',
+			esc_html__( 'Applies to new events. Events already in the log keep their addresses until they are pruned or erased.', 'performant-activity-log' )
 		);
 	}
 

@@ -49,6 +49,9 @@ test.describe( 'Settings screen', () => {
 		await expect( page.getByLabel( 'Keep at most', { exact: true } ) ).toBeFocused();
 		await page.keyboard.press( 'Tab' );
 		await expect( page.getByLabel( 'Show recent activity on the Dashboard' ) ).toBeFocused();
+		// A radio group is one Tab stop: its checked choice.
+		await page.keyboard.press( 'Tab' );
+		await expect( page.getByRole( 'radio', { name: 'Store in full (default)' } ) ).toBeFocused();
 		await page.keyboard.press( 'Tab' );
 		await expect( page.getByLabel( 'Ignored settings', { exact: true } ) ).toBeFocused();
 		await page.keyboard.press( 'Tab' );
