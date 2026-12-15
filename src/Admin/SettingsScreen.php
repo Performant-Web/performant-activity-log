@@ -100,7 +100,7 @@ final class SettingsScreen {
 				$this->field( 'max_rows', __( 'Keep at most', 'performant-activity-log' ), __( 'events', 'performant-activity-log' ), $values['max_rows'], $editable );
 				?>
 			</table>
-			<p class="description"><?php esc_html_e( 'These limits apply once the daily clean-up is added. Until then, no events are removed.', 'performant-activity-log' ); ?></p>
+			<p class="description"><?php esc_html_e( 'A daily clean-up removes events older than this, and the oldest events beyond the limit.', 'performant-activity-log' ); ?></p>
 			<table class="form-table" role="presentation">
 				<?php
 				$this->switch_field( 'dashboard_widget', __( 'Dashboard', 'performant-activity-log' ), __( 'Show recent activity on the Dashboard', 'performant-activity-log' ), $values['dashboard_widget'], $editable );

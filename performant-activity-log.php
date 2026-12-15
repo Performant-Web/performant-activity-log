@@ -41,6 +41,8 @@ register_activation_hook(
 	__FILE__,
 	static function (): void {
 		Performant\ActivityLog\Store::install();
+		Performant\ActivityLog\Pruner::schedule();
 	}
 );
+register_deactivation_hook( __FILE__, array( Performant\ActivityLog\Pruner::class, 'unschedule' ) );
 add_action( 'plugins_loaded', array( Performant\ActivityLog\Plugin::class, 'boot' ) );
