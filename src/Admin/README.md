@@ -11,6 +11,8 @@ screen only. The Settings tab (`&tab=settings`) is printed by `SettingsScreen::r
 posts to `admin-post.php`, handled by `SettingsScreen::save()`, which saves through `Settings::update()`.
 `DashboardWidget::register()` runs on `wp_dashboard_setup` and adds the "Recent activity" widget only
 when the `dashboard_widget` setting is on; its `render()` reads `Store::recent()` once.
+`ProfileActivity::render()` runs on `show_user_profile` (the user's own profile only) and lists their
+20 newest events from one `Store::query()`.
 
 Details, including the four-query budget, are in [SPEC §7](../../SPEC.md#7-design).
 
@@ -22,3 +24,4 @@ Details, including the four-query budget, are in [SPEC §7](../../SPEC.md#7-desi
 | `LogTable` | Prints the rows, with a Details row each. | `render()` with the rows; prints HTML. | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `LogDiff` | Builds the before/after diffs in a Details row. | `split()`: a row in, diffs and other values out. | `tests/phpunit/LogDiffTest.php`, `tests/e2e/log-diff.spec.ts` |
 | `DashboardWidget` | The Dashboard's "Recent activity" widget, off by default. | `hook()`; `register()` on `wp_dashboard_setup`; `render()` prints the five newest events. | `tests/phpunit/DashboardWidgetTest.php`, `tests/e2e/dashboard-widget.spec.ts` |
+| `ProfileActivity` | "My activity" on the user's own Profile screen. | `hook()`; `render()` on `show_user_profile`: the 20 newest of the user's own events. | `tests/phpunit/ProfileActivityTest.php`, `tests/e2e/profile-activity.spec.ts` |
