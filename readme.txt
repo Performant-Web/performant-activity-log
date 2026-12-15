@@ -61,6 +61,10 @@ Yes: `wp performant-log list` prints this site's events, newest first, 100 by de
 
 Yes. Tools → Export Personal Data includes an "Activity log" group: each event the user did, on every site of a network, with its time (UTC), site (on multisite), type, action, summary, IP address and browser. An event's details are left out, because they can hold other people's content. The log stores no email addresses, so an email that belongs to no user exports nothing.
 
+= Can a user's personal data be erased from the log? =
+
+Yes, with Tools → Erase Personal Data. The user's activity log entries are kept for the site's records, but anonymised: their IP address and browser are removed and their name becomes "Erased user". Entries about them by others, such as an administrator changing their role, name "an erased user" instead of their login, and a display name recorded in a profile change becomes `[erased]`. It works in batches of 500, so a long history never slows the site down.
+
 = How long is the log kept? =
 
 60 days or 10,000 events, whichever comes first; change both on Tools → Activity Log → Settings. Once a day the plugin removes older events, and the oldest events beyond the limit, 500 at a time. WP-Cron runs it in its own background request (or your server's cron), not in a visitor's page load, and each small batch keeps the table free for new events; if there are many to remove it finishes over a few runs, five minutes apart. The Log tab shows how many events there are, the oldest, and when the last clean-up ran.
@@ -87,6 +91,7 @@ Yes. Tools → Export Personal Data includes an "Activity log" group: each event
 * Posts, pages and custom post types created, edited, published (also by cron), moved to the trash and deleted, with the old and new title, content, status and slug of each edit (64 KB per value at most).
 * Users → Profile has a "My activity" section listing the 20 newest events of your own account on this site (when, what, IP address and browser), for every user whatever their role. Failed logins on your account are listed without the address and browser of whoever tried. Users who can see the log get a link to it filtered to themselves. No other user's activity is shown there.
 * Tools → Export Personal Data includes the user's activity log entries (time, site, type, action, summary, IP address and browser; never an event's details).
+* Tools → Erase Personal Data anonymises the user's activity log entries, 500 at a time: the IP address, browser and name are removed, entries about them name "an erased user", and the entries themselves are kept.
 * Media uploaded, edited (title, caption, description and alt text, with old and new values) and deleted permanently.
 * Comments approved, unapproved, marked as spam or not spam, moved to and restored from the trash, edited and deleted permanently. The comment's text and its author's details are not stored.
 * Plugins and themes installed, activated, deactivated, updated (with the old and new version) and deleted, and WordPress core updates; automatic updates are shown as Cron.

@@ -357,6 +357,60 @@ KEY object (object_type,object_id)
 	// phpcs:enable
 
 	/**
+	 * One batch of the rows a user did or that are about them (object `user`), on every site, newest
+	 * first, for the eraser. `data` only for `user`/`profile_updated` rows, null for the rest. Null
+	 * when the query fails, as when the table is missing; nothing is printed or logged.
+	 *
+	 * @param int $user_id User.
+	 * @param int $limit   Rows at most.
+	 * @param int $offset  Rows to skip.
+	 * @return array<int, array<string, string|null>>|null
+	 */
+	public static function user_rows( int $user_id, int $limit, int $offset ): ?array {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a write-path read.
+		$rows   = $wpdb->get_results( $wpdb->prepare( "SELECT id, user_id, user_label, object_type, object_id, summary, ip, ua_short, IF(type = 'user' AND action = 'profile_updated', data, NULL) AS data FROM %i WHERE user_id = %d OR (object_type = 'user' AND object_id = %s) ORDER BY id DESC LIMIT %d OFFSET %d", self::table(), $user_id, (string) $user_id, $limit, $offset ), ARRAY_A );
+		$failed = '' !== (string) $wpdb->last_error;
+		$wpdb->suppress_errors( $suppressed );
+		return $failed || ! is_array( $rows ) ? null : $rows;
+	}
+
+	/**
+	 * Set columns of some rows in one UPDATE bound to their IDs. Strings are cut to fit their column.
+	 *
+	 * @param array<int, array<string, string>> $changes Row ID => column (user_label, summary, ip, ua_short or data) => value.
+	 * @return int Rows changed.
+	 */
+	public static function update_rows( array $changes ): int {
+		global $wpdb;
+		$sets = array();
+		$args = array( self::table() );
+		foreach ( array( 'user_label', 'summary', 'ip', 'ua_short', 'data' ) as $column ) {
+			$cases = '';
+			foreach ( $changes as $id => $values ) {
+				if ( isset( $values[ $column ] ) ) {
+					$cases .= ' WHEN %d THEN %s';
+					$length = self::STRING_COLUMNS[ $column ] ?? null;
+					array_push( $args, (int) $id, null === $length ? $values[ $column ] : mb_substr( $values[ $column ], 0, $length, 'UTF-8' ) );
+				}
+			}
+			$sets[] = '' === $cases ? '' : "{$column} = CASE id{$cases} ELSE {$column} END";
+		}
+		$sets = array_filter( $sets );
+		if ( array() === $sets ) {
+			return 0;
+		}
+		$ids = implode( ', ', array_fill( 0, count( $changes ), '%d' ) );
+		array_push( $args, ...array_map( 'intval', array_keys( $changes ) ) );
+		add_filter( 'pre_get_table_charset', array( self::class, 'table_charset' ), 10, 2 );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- the placeholders are built above.
+		$written = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET ' . implode( ', ', $sets ) . ' WHERE id IN (' . $ids . ')', ...$args ) );
+		remove_filter( 'pre_get_table_charset', array( self::class, 'table_charset' ), 10 );
+		return is_int( $written ) ? $written : 0;
+	}
+
+	/**
 	 * One event as the column values in INSERT order, each string cut to fit its column.
 	 *
 	 * @param array<string, mixed> $event Event row.
