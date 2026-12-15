@@ -38,7 +38,7 @@ No. Events are held in memory during the request and written once, in a single q
 
 Changes to transients, the `cron` and `rewrite_rules` options, Action Scheduler's options, WooCommerce's own background bookkeeping (settings starting `woocommerce_admin_`, `wc_admin_`, `wc_remote_inbox_` or `woocommerce_tracker_`, and `woocommerce_marketplace_suggestions`), settings whose names end in `_lock`, `_last_run`, `_version` or `_db_version`, and this plugin's own settings: they change all the time and say nothing about who did what.
 
-Settings changes are recorded when someone is logged in (the admin screens, the block editor), in WP-CLI, and while a plugin is being activated. Settings that change during a visit by someone who is not logged in, or during a scheduled (cron) task with no user, are a plugin's own bookkeeping and are not recorded. The `perflog_ignore` filter can drop any other setting by its name (the event's `object_id`).
+Settings changes are recorded when someone is logged in (the admin screens, the block editor), in WP-CLI, and while a plugin is being activated. Settings that change during a visit by someone who is not logged in, or during a scheduled (cron) task with no user, are a plugin's own bookkeeping and are not recorded. To skip other settings, add their names to Ignored settings on Tools → Activity Log → Settings, one per line; `*` matches any characters, as in `my_plugin_cache_*`. The built-in list above always applies and is shown under the field. Developers can use the `perflog_ignore` filter to drop any other event, or to keep one either list would skip.
 
 = What is recorded? =
 
@@ -65,6 +65,7 @@ Yes. Tools → Export Personal Data includes an "Activity log" group: each event
 
 = 0.1.0 =
 * In development.
+* Settings: an Ignored settings field, so changes to the options you name (`*` as a wildcard) are not logged, with the built-in list shown under it.
 * The events table: created on activation (and repaired from the admin when its version changes), written in one query per request, read newest first with filters.
 * A request that records events adds exactly one query, the write at its end, also when an event holds non-ASCII text (an edited post's title, say): WordPress no longer looks up the table's character set first. Failed logins keep their two.
 * Admin screens other than Tools → Activity Log make no extra database query: on a single site the table's version is autoloaded.

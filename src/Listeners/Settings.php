@@ -143,12 +143,9 @@ final class Settings {
 	 */
 	private function changed( string $action, $option, array $values, bool $network ): void {
 		$option = (string) $option;
-		// The default ignore rule first, so a transient's value is never masked and measured for nothing; the recorder applies the whole filter.
-		$churn = array(
-			'type'      => 'setting',
-			'object_id' => $option,
-		);
-		if ( ! $this->records() || Recorder::ignore_by_default( false, $churn ) ) {
+		// The built-in rule first, so a transient's value is never masked and measured for nothing; the
+		// recorder applies the whole filter, with the Settings tab's ignored list, which it can overrule.
+		if ( ! $this->records() || Recorder::is_churn( $option ) ) {
 			return;
 		}
 		$sensitive = Masker::is_sensitive_key( $option );

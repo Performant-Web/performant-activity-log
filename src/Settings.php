@@ -10,7 +10,7 @@ namespace Performant\ActivityLog;
 /**
  * One option, `perflog_settings`, an array of typed values. A missing or broken option, or a broken
  * value in it, reads as the default; nothing is written until the user saves. On a single site the
- * option is autoloaded (a few dozen bytes), so reading it costs no query; on multisite it is a
+ * option is autoloaded (a few dozen bytes, plus any ignored names), so reading it costs no query; on multisite it is a
  * network option, read only where it is needed. No hooks.
  */
 final class Settings {
@@ -24,7 +24,14 @@ final class Settings {
 		'retention_days'   => 60,
 		'max_rows'         => 10000,
 		'dashboard_widget' => 0,
+		'ignored_options'  => array(),
 	);
+
+	/** At most this many ignored option names are kept (#49). */
+	public const MAX_IGNORED = 200;
+
+	/** One ignored option name: an option name, where `*` matches any run of characters. */
+	public const IGNORED_NAME = '/^[a-z0-9_\-*.]{1,191}$/';
 
 	/**
 	 * Each setting's accepted range, inclusive.
@@ -38,26 +45,50 @@ final class Settings {
 	/**
 	 * Every setting, valid, with the defaults filling in what is missing or broken.
 	 *
-	 * @return array{retention_days: int, max_rows: int, dashboard_widget: int}
+	 * @return array{retention_days: int, max_rows: int, dashboard_widget: int, ignored_options: list<string>}
 	 */
 	public static function all(): array {
 		$stored = is_multisite() ? get_site_option( self::OPTION, array() ) : get_option( self::OPTION, array() );
 		$stored = is_array( $stored ) ? $stored : array();
 		$values = self::DEFAULTS;
-		foreach ( self::DEFAULTS as $key => $default ) {
-			$value          = self::parse( $key, $stored[ $key ] ?? null );
-			$values[ $key ] = null === $value ? $default : $value;
+		foreach ( array_keys( self::BOUNDS ) as $key ) {
+			$values[ $key ] = self::parse( $key, $stored[ $key ] ?? null ) ?? self::DEFAULTS[ $key ];
 		}
+		$values['ignored_options'] = self::names( is_array( $stored['ignored_options'] ?? null ) ? $stored['ignored_options'] : array() )[0];
 		return $values;
 	}
 
 	/**
-	 * One setting.
+	 * One number setting.
 	 *
-	 * @param string $key A key of DEFAULTS.
+	 * @param string $key A key of BOUNDS.
 	 */
 	public static function get( string $key ): int {
-		return self::all()[ $key ] ?? 0;
+		$value = self::all()[ $key ] ?? 0;
+		return is_int( $value ) ? $value : 0;
+	}
+
+	/**
+	 * The option names and patterns the log skips, on top of the built-in rule.
+	 *
+	 * @return list<string>
+	 */
+	public static function ignored_options(): array {
+		return self::all()['ignored_options'];
+	}
+
+	/**
+	 * Whether an option name is on the ignored list: a whole-name match, `*` matching any run.
+	 *
+	 * @param string $name An option name.
+	 */
+	public static function ignores_option( string $name ): bool {
+		foreach ( self::ignored_options() as $pattern ) {
+			if ( 1 === preg_match( '/^' . str_replace( '\\*', '.*', preg_quote( $pattern, '/' ) ) . '$/', $name ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -70,7 +101,15 @@ final class Settings {
 	public static function update( array $input ): array {
 		$values = self::all();
 		$errors = array();
-		foreach ( array_keys( self::DEFAULTS ) as $key ) {
+		if ( array_key_exists( 'ignored_options', $input ) ) {
+			$lines                     = is_string( $input['ignored_options'] ) ? (array) preg_split( '/\R/', $input['ignored_options'] ) : array();
+			[ $names, $dropped, $cut ] = self::names( $lines );
+			$values['ignored_options'] = $names;
+			if ( $dropped > 0 || $cut ) {
+				$errors['ignored_options'] = self::names_error( $dropped, $cut );
+			}
+		}
+		foreach ( array_keys( self::BOUNDS ) as $key ) {
 			if ( ! array_key_exists( $key, $input ) ) {
 				continue;
 			}
@@ -105,6 +144,53 @@ final class Settings {
 		[ $min, $max ] = self::BOUNDS[ $key ];
 		$number        = (int) trim( $value );
 		return $number >= $min && $number <= $max ? $number : null;
+	}
+
+	/**
+	 * The valid, distinct names among these lines, trimmed, the first MAX_IGNORED of them; how many
+	 * non-empty lines were not valid; and whether valid names past the limit were cut.
+	 *
+	 * @param array<mixed> $lines Stored or submitted lines.
+	 * @return array{0: list<string>, 1: int, 2: bool}
+	 */
+	private static function names( array $lines ): array {
+		$names   = array();
+		$dropped = 0;
+		foreach ( $lines as $line ) {
+			$line = is_string( $line ) ? trim( $line ) : null;
+			if ( '' === $line ) {
+				continue;
+			}
+			if ( null === $line || 1 !== preg_match( self::IGNORED_NAME, $line ) ) {
+				++$dropped;
+				continue;
+			}
+			$names[ $line ] = true;
+		}
+		$names = array_keys( $names );
+		return array( array_map( 'strval', array_slice( $names, 0, self::MAX_IGNORED ) ), $dropped, count( $names ) > self::MAX_IGNORED );
+	}
+
+	/**
+	 * The message for ignored names that were not saved.
+	 *
+	 * @param int  $dropped Lines that were not valid.
+	 * @param bool $cut     Whether names past the limit were cut.
+	 */
+	private static function names_error( int $dropped, bool $cut ): string {
+		$messages = array();
+		if ( $dropped > 0 ) {
+			$messages[] = sprintf(
+				/* translators: %s: number of lines. */
+				_n( 'Ignored settings: %s line was not saved. Use 1 to 191 characters of a-z, 0-9, _, -, . and *, one name per line.', 'Ignored settings: %s lines were not saved. Use 1 to 191 characters of a-z, 0-9, _, -, . and *, one name per line.', $dropped, 'performant-activity-log' ),
+				number_format_i18n( $dropped )
+			);
+		}
+		if ( $cut ) {
+			/* translators: %s: the most names kept. */
+			$messages[] = sprintf( __( 'Ignored settings: only the first %s names are kept.', 'performant-activity-log' ), number_format_i18n( self::MAX_IGNORED ) );
+		}
+		return implode( ' ', $messages );
 	}
 
 	/**
