@@ -8,6 +8,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `no-nags.spec.ts` | no notices from us outside our own screens | present |
 | `menus.spec.ts` | only the menu entries SPEC §7 declares (one Tools submenu) | present |
 | `no-outbound.spec.ts` | no outbound request from our files with default settings (activation, main flow, cron), and no front-end request to a host the site doesn't ask without us | present |
+| `no-email.spec.ts` | no `wp_mail()` call from activation, the main flow, a failed-login burst, a settings save or the due cron events: not from our files, and not at all (SPEC §5 Must never 3) | present |
 | `consent.spec.ts` | nothing sent before opt-in or after opt-out | retired: the plugin sends nothing, not even opt-in (factory#339) |
 | `security.spec.ts` | every entry point of ours (the log screen, Repair, the settings save) refuses anonymous users, subscribers and missing or wrong nonces, with nothing changed; we register no REST route and no admin-ajax action, and a new one fails the spec until it is added | present |
 | `textdomain.spec.ts` | no early text-domain loading notices in a non-English locale; our screen's heading translated (untranslatable strings: PHPCS's i18n sniffs) | present |
@@ -24,6 +25,7 @@ The other test-only fixtures are copied in the same way, by the spec that needs 
 - `security.spec.ts` copies `tests/e2e/fixtures/security-probe.php` into `mu-plugins`. For a logged-in user it answers the admin-ajax action `e2e_security_probe` with our admin-ajax and admin-post hooks and REST routes (by name or by a callback in our folder), and, with `nonce_for`, that user's own nonce for an action, so the spec can show a subscriber with a valid nonce is still refused.
 
 - `no-outbound.spec.ts` copies `tests/e2e/fixtures/outbound-logger.php` into `mu-plugins`. It changes no request; it notes each `pre_http_request` with its URL, whether it is a loopback to the site, and the files on the call stack, in `wp-content/perflog-outbound.jsonl`. The spec fails on a non-loopback request with one of our files on the stack.
+- `no-email.spec.ts` copies `tests/e2e/fixtures/mail-logger.php` into `mu-plugins`. It short-circuits every `wp_mail()` on `pre_wp_mail`, so nothing is sent, and notes each call's subject, recipient count and the files on the call stack in `wp-content/perflog-mail.jsonl`. The spec fails on any entry: one with our files on the stack, and, since none of its flows makes core send mail, any other.
 - `textdomain.spec.ts` copies `tests/e2e/fixtures/performant-activity-log-de_DE.l10n.php` into `wp-content/languages/plugins` (and, as a stand-in for core's, to `wp-content/languages/de_DE.l10n.php`) and sets the site language to German. WordPress loads a domain just in time, and warns when that happens too early, only if a translation file exists.
 
 `no-outbound.spec.ts` and `autoload.spec.ts` share the main flow in `tests/e2e/utils/main-flow.ts`: log in, edit a page, open Tools → Activity Log.
