@@ -181,10 +181,75 @@ class StoreTest extends StoreTestCase {
 
 	public function test_maybe_upgrade_does_nothing_when_the_version_matches() {
 		global $wpdb;
+		Store::maybe_upgrade(); // On multisite, the first admin visit writes the site's copy.
 		get_site_option( Store::VERSION_OPTION ); // Warm the cache, as a real admin request would have.
 		$queries = $wpdb->num_queries;
 		Store::maybe_upgrade();
 		$this->assertSame( $queries, $wpdb->num_queries );
+	}
+
+	/**
+	 * SPEC §8, +0 queries on admin screens (#69): on multisite each site keeps an autoloaded copy
+	 * of the network's version, so a later admin request reads it from alloptions.
+	 *
+	 * @group ms-required
+	 */
+	public function test_on_multisite_a_second_admin_check_runs_no_query() {
+		global $wpdb;
+		$this->skipWithoutMultisite();
+		delete_option( Store::VERSION_OPTION );
+		Store::maybe_upgrade();
+		$this->assertSame( Store::DB_VERSION, get_option( Store::VERSION_OPTION ) );
+
+		// A fresh request: an empty cache, then core's autoloaded options.
+		wp_cache_flush();
+		wp_load_alloptions();
+		$queries = $wpdb->num_queries;
+		Store::maybe_upgrade();
+		$this->assertSame( 0, $wpdb->num_queries - $queries );
+	}
+
+	/**
+	 * Multisite (#69): the network option stays the source of truth; a site behind it installs,
+	 * then keeps its copy.
+	 *
+	 * @group ms-required
+	 */
+	public function test_on_multisite_a_site_behind_the_network_installs_then_writes_its_copy() {
+		$this->skipWithoutMultisite();
+		$site = self::factory()->blog->create();
+		$this->drop_table();
+		update_site_option( Store::VERSION_OPTION, '1' );
+
+		switch_to_blog( $site );
+		$this->without_temporary_tables( array( Store::class, 'maybe_upgrade' ) );
+		$copy = get_option( Store::VERSION_OPTION );
+		restore_current_blog();
+
+		$this->assertTrue( Store::exists() );
+		$this->assertSame( Store::DB_VERSION, get_site_option( Store::VERSION_OPTION ) );
+		$this->assertSame( Store::DB_VERSION, $copy );
+		$this->assertFalse( get_option( Store::VERSION_OPTION ), 'Only the visited site gets a copy.' );
+	}
+
+	/**
+	 * Multisite (#69): no copy without the table, so the next admin request tries again.
+	 *
+	 * @group ms-required
+	 */
+	public function test_on_multisite_a_failed_install_writes_no_site_copy() {
+		$this->skipWithoutMultisite();
+		$site = self::factory()->blog->create();
+		update_site_option( Store::VERSION_OPTION, '1' );
+
+		switch_to_blog( $site );
+		$this->with_create_table_failing( array( Store::class, 'maybe_upgrade' ) );
+		$copy = get_option( Store::VERSION_OPTION );
+		restore_current_blog();
+
+		$this->assertFalse( Store::exists() );
+		$this->assertFalse( $copy );
+		$this->assertSame( '1', get_site_option( Store::VERSION_OPTION ) );
 	}
 
 	public function test_install_returns_true_and_records_the_version_when_the_table_exists() {

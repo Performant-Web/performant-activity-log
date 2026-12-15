@@ -123,11 +123,18 @@ KEY object (object_type,object_id)
 
 	/**
 	 * Run install() when the stored schema version differs from the code's. Hooked on admin_init only,
-	 * so a front-end request never checks.
+	 * so a front-end request never checks. The first read is autoloaded, so it costs no query (SPEC §8):
+	 * on a single site it is the version itself; on multisite it is this site's copy of the network
+	 * option, which stays the source of truth (the table is network-wide) and is read only until the
+	 * copy is current. The copy is written only once the table exists, so a failed install tries again.
 	 */
 	public static function maybe_upgrade(): void {
-		if ( self::DB_VERSION !== get_site_option( self::VERSION_OPTION ) ) {
-			self::install();
+		if ( self::DB_VERSION === get_option( self::VERSION_OPTION ) ) {
+			return;
+		}
+		$current = self::DB_VERSION === get_site_option( self::VERSION_OPTION ) || self::install();
+		if ( $current && is_multisite() ) {
+			update_option( self::VERSION_OPTION, self::DB_VERSION, true );
 		}
 	}
 
