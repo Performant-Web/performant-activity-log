@@ -100,7 +100,8 @@ final class Pruner {
 			return;
 		}
 		if ( $full ) {
-			// Core skips it when a run of the hook is due within ten minutes already.
+			// Core skips it as a duplicate when a run of the hook is already pending up to ten minutes
+			// after this one, overdue ones included (wp_schedule_single_event()).
 			wp_schedule_single_event( time() + self::RETRY_AFTER, self::HOOK );
 		}
 		$counts = Store::counts();

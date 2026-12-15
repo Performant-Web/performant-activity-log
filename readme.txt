@@ -63,7 +63,7 @@ Yes. Tools → Export Personal Data includes an "Activity log" group: each event
 
 = How long is the log kept? =
 
-60 days or 10,000 events, whichever comes first; change both on Tools → Activity Log → Settings. Once a day the plugin removes older events, and the oldest events beyond the limit, 500 at a time, so a large clean-up never slows a request; if there are many to remove it finishes over a few runs, five minutes apart. The Log tab shows how many events there are, the oldest, and when the last clean-up ran.
+60 days or 10,000 events, whichever comes first; change both on Tools → Activity Log → Settings. Once a day the plugin removes older events, and the oldest events beyond the limit, 500 at a time. WP-Cron runs it in its own background request (or your server's cron), not in a visitor's page load, and each small batch keeps the table free for new events; if there are many to remove it finishes over a few runs, five minutes apart. The Log tab shows how many events there are, the oldest, and when the last clean-up ran.
 
 == Changelog ==
 
