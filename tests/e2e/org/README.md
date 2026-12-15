@@ -15,7 +15,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `autoload.spec.ts` | autoloaded options grow by at most 2 KB from before a first activation to after the main flow | present |
 | `frontend-zero.spec.ts` | no added front-end queries or time beyond SPEC §8 | present |
 | `write-once.spec.ts` | a request that records an event adds exactly one query, the INSERT at shutdown: a front-end, a REST and a WP-Cron request (SPEC §5 Must never 2, §8 "+1 INSERT at shutdown when something did") | present |
-| `a11y.spec.ts` | axe-core: no serious or critical violations on our screens | not yet |
+| `a11y.spec.ts` | axe-core (WCAG 2.x A and AA rules) on the log screen with filters set and a Details row open, the Settings tab and the Support tab: no serious or critical violations inside `#wpbody-content` (core's admin bar, menu and footer aren't ours); every violation is attached to the report | present |
 | `upgrade.spec.ts` | upgrading from every released version keeps data and settings | not yet |
 
 `frontend-zero.spec.ts` measures with the test-only mu-plugin `tests/e2e/fixtures/perf-mu-plugin.php` (QUALITY §5): the spec copies it into the tests site's `mu-plugins` and removes it afterwards. It records only requests that carry an `X-Perflog-Perf` header. `write-once.spec.ts` measures with it too, and also copies `tests/e2e/fixtures/write-once.php` into `mu-plugins`: with the plugin active, it records one `test` event on a front-end request with `?perflog_write_once=1` and from the single cron event `perflog_write_once_cron` (the REST request records its own `content`/`edited` event). The spec compares medians over 10 rounds, plugin inactive then active, and checks the events are in the table.
@@ -27,6 +27,8 @@ The other test-only fixtures are copied in the same way, by the spec that needs 
 - `no-outbound.spec.ts` copies `tests/e2e/fixtures/outbound-logger.php` into `mu-plugins`. It changes no request; it notes each `pre_http_request` with its URL, whether it is a loopback to the site, and the files on the call stack, in `wp-content/perflog-outbound.jsonl`. The spec fails on a non-loopback request with one of our files on the stack.
 - `no-email.spec.ts` copies `tests/e2e/fixtures/mail-logger.php` into `mu-plugins`. It short-circuits every `wp_mail()` on `pre_wp_mail`, so nothing is sent, and notes each call's subject, recipient count and the files on the call stack in `wp-content/perflog-mail.jsonl`. The spec fails on any entry: one with our files on the stack, and, since none of its flows makes core send mail, any other.
 - `textdomain.spec.ts` copies `tests/e2e/fixtures/performant-activity-log-de_DE.l10n.php` into `wp-content/languages/plugins` (and, as a stand-in for core's, to `wp-content/languages/de_DE.l10n.php`) and sets the site language to German. WordPress loads a domain just in time, and warns when that happens too early, only if a translation file exists.
+
+`a11y.spec.ts` injects `axe-core` from `node_modules` (the dev image's copy) with `page.addScriptTag()` and calls `axe.run()` itself, so it needs no `@axe-core/playwright`.
 
 `no-outbound.spec.ts` and `autoload.spec.ts` share the main flow in `tests/e2e/utils/main-flow.ts`: log in, edit a page, open Tools → Activity Log.
 
