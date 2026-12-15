@@ -34,6 +34,8 @@ final class Plugin {
 		add_action( 'admin_init', array( Pruner::class, 'schedule' ) );
 		// Every request: WP-Cron fires the prune on whichever request runs it.
 		Pruner::hook();
+		// Core's suggested privacy-policy text (CORE C13): built from constants, no query.
+		add_action( 'admin_init', array( self::class, 'add_privacy_policy_content' ) );
 
 		if ( is_admin() ) {
 			( new Admin\LogScreen() )->hook();
@@ -90,6 +92,38 @@ final class Plugin {
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perflog_loaded' );
+	}
+
+	/**
+	 * Offer the log's paragraph for Settings → Privacy's policy guide. Hooked on admin_init, as
+	 * wp_add_privacy_policy_content() asks.
+	 */
+	public static function add_privacy_policy_content(): void {
+		if ( function_exists( 'wp_add_privacy_policy_content' ) ) {
+			wp_add_privacy_policy_content( __( 'Performant Activity Log', 'performant-activity-log' ), wp_kses_post( wpautop( self::privacy_policy_text(), false ) ) );
+		}
+	}
+
+	/**
+	 * What the log stores about people and for how long (SPEC §10), without reading the settings.
+	 */
+	public static function privacy_policy_text(): string {
+		return implode(
+			"\n\n",
+			array(
+				__( 'This site keeps an activity log of changes made to it, such as logins, failed logins, content edits and settings changes, so administrators can see who changed what, and when.', 'performant-activity-log' ),
+				__( 'Each entry stores the user who made the change (their user ID and display name), what changed, the time, the IP address it came from, and a short summary of the browser and operating system (such as "Firefox on Windows"), never the full browser string. The IP address is stored in full, anonymised to its network (the last part removed), or not at all, as chosen in Tools → Activity Log → Settings.', 'performant-activity-log' ),
+				sprintf(
+					/* translators: %s: the default number of days. */
+					__( 'Entries are kept for the number of days set in Tools → Activity Log → Settings (%s unless changed), and only the most recent entries up to the maximum set there; a daily clean-up removes the rest. By default, only administrators can see the log. It is never sent anywhere.', 'performant-activity-log' ),
+					sprintf(
+						/* translators: %s: a number of days. */
+						_n( '%s day', '%s days', Settings::DEFAULTS['retention_days'], 'performant-activity-log' ),
+						number_format_i18n( Settings::DEFAULTS['retention_days'] )
+					)
+				),
+			)
+		);
 	}
 
 	/**

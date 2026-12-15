@@ -17,6 +17,11 @@ final class Settings {
 
 	public const OPTION = 'perflog_settings';
 
+	/** The "IP addresses" choices (F4, §11 decision 2): stored in full, anonymised, or not at all. */
+	public const IP_FULL       = 0;
+	public const IP_ANONYMISED = 1;
+	public const IP_NONE       = 2;
+
 	/**
 	 * Each setting's default (SPEC §6 F2, F3, §11 decision 1). A switch is 0 (off) or 1 (on).
 	 */
@@ -25,6 +30,7 @@ final class Settings {
 		'max_rows'         => 10000,
 		'dashboard_widget' => 0,
 		'ignored_options'  => array(),
+		'ip_addresses'     => self::IP_FULL,
 	);
 
 	/** At most this many ignored option names are kept (#49). */
@@ -40,12 +46,13 @@ final class Settings {
 		'retention_days'   => array( 1, 3650 ),
 		'max_rows'         => array( 1000, 1000000 ),
 		'dashboard_widget' => array( 0, 1 ),
+		'ip_addresses'     => array( self::IP_FULL, self::IP_NONE ),
 	);
 
 	/**
 	 * Every setting, valid, with the defaults filling in what is missing or broken.
 	 *
-	 * @return array{retention_days: int, max_rows: int, dashboard_widget: int, ignored_options: list<string>}
+	 * @return array{retention_days: int, max_rows: int, dashboard_widget: int, ignored_options: list<string>, ip_addresses: int}
 	 */
 	public static function all(): array {
 		$stored = is_multisite() ? get_site_option( self::OPTION, array() ) : get_option( self::OPTION, array() );
@@ -89,6 +96,21 @@ final class Settings {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * One setting, without a query on a single site when the settings were never saved: they are
+	 * then not among the autoloaded options (update() always autoloads), and get_option() would spend
+	 * a query finding that out (SPEC §8). On multisite this is get().
+	 *
+	 * @param string $key A key of DEFAULTS.
+	 */
+	public static function get_cheaply( string $key ): int {
+		if ( ! is_multisite() && ! array_key_exists( self::OPTION, wp_load_alloptions() ) ) {
+			$default = self::DEFAULTS[ $key ] ?? 0;
+			return is_int( $default ) ? $default : 0;
+		}
+		return self::get( $key );
 	}
 
 	/**
@@ -200,6 +222,9 @@ final class Settings {
 	 * @param int    $kept The value kept.
 	 */
 	private static function error( string $key, int $kept ): string {
+		if ( 'ip_addresses' === $key ) {
+			return __( 'IP addresses: the choice was not understood. It stays as it was.', 'performant-activity-log' );
+		}
 		if ( 'dashboard_widget' === $key ) {
 			return $kept
 				? __( 'Show recent activity on the Dashboard: the value was not understood. It stays on.', 'performant-activity-log' )

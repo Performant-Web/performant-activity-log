@@ -40,15 +40,10 @@ final class DashboardWidget {
 	}
 
 	/**
-	 * Whether the setting is on. On a single site, settings never saved are not among the autoloaded
-	 * options (Settings::update() always autoloads), and get_option() would spend a query finding
-	 * that out: off, with no query (SPEC §8).
+	 * Whether the setting is on: off, with no query, on a single site whose settings were never saved (SPEC §8).
 	 */
 	private static function switched_on(): bool {
-		if ( ! is_multisite() && ! array_key_exists( Settings::OPTION, wp_load_alloptions() ) ) {
-			return false;
-		}
-		return 1 === Settings::get( 'dashboard_widget' );
+		return 1 === Settings::get_cheaply( 'dashboard_widget' );
 	}
 
 	/**

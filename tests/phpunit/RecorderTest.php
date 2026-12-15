@@ -28,7 +28,8 @@ class RecorderTest extends RecorderTestCase {
 		$this->assertSame( 10, has_action( 'shutdown', array( Recorder::class, 'flush' ) ) );
 		$queries = $wpdb->num_queries;
 		Recorder::flush();
-		$this->assertSame( 1, $wpdb->num_queries - $queries );
+		// Multisite reads the network settings ("IP addresses") once, at shutdown (SPEC §8, #33).
+		$this->assertSame( is_multisite() ? 2 : 1, $wpdb->num_queries - $queries );
 		$this->assertSame( array( 'Three', 'Two', 'One' ), array_column( Store::query()['rows'], 'summary' ) );
 	}
 
@@ -170,7 +171,8 @@ class RecorderTest extends RecorderTestCase {
 		$queries = $wpdb->num_queries;
 		Recorder::flush();
 
-		$this->assertSame( 1, $wpdb->num_queries - $queries );
+		// On multisite the "IP addresses" network setting is one more read (SPEC §8, #33).
+		$this->assertSame( is_multisite() ? 2 : 1, $wpdb->num_queries - $queries );
 		$this->assertFalse( get_option( Recorder::WRITE_ERROR_OPTION ) );
 	}
 

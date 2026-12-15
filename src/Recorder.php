@@ -118,9 +118,12 @@ final class Recorder {
 			self::$overflow  = 0;
 			self::$collapsed = array();
 			remove_action( 'shutdown', array( self::class, 'flush' ) );
-			$pending -= Store::insert_many( $events );
+			// The "IP addresses" setting applies to new events only; rows in the log keep theirs.
+			$setting  = self::ip_setting( array_merge( $events, array_column( $collapsed, 'event' ) ) );
+			$where    = static fn ( array $event ): array => array_replace( $event, array( 'ip' => IpAddress::stored( (string) $event['ip'], $setting ) ) );
+			$pending -= Store::insert_many( array_map( $where, $events ) );
 			foreach ( $collapsed as $item ) {
-				$pending -= Store::bump( self::COLLAPSE_MATCH, $item['seconds'], $item['event'], $item['summary'] ) ? 1 : 0;
+				$pending -= Store::bump( self::COLLAPSE_MATCH, $item['seconds'], $where( $item['event'] ), $item['summary'] ) ? 1 : 0;
 			}
 			$reason = Store::write_error();
 		} catch ( \Throwable $error ) {
@@ -276,6 +279,22 @@ final class Recorder {
 		$ip = apply_filters( 'perflog_ip', $ip );
 		// A filter may return anything: keep only an address.
 		return false !== filter_var( $ip, FILTER_VALIDATE_IP ) ? (string) $ip : '';
+	}
+
+	/**
+	 * The "IP addresses" setting, read only when an event holds an address: at shutdown, so a page
+	 * load does no more than buffer (SPEC §5.2). Free on a single site (autoloaded, or never saved);
+	 * on multisite one `sitemeta` read of the network settings, cached for the request.
+	 *
+	 * @param array<int, array<string, mixed>> $events The events to write.
+	 */
+	private static function ip_setting( array $events ): int {
+		foreach ( $events as $event ) {
+			if ( '' !== ( $event['ip'] ?? '' ) ) {
+				return Settings::get_cheaply( 'ip_addresses' );
+			}
+		}
+		return Settings::IP_FULL;
 	}
 
 	/**
