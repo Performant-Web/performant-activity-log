@@ -1,7 +1,7 @@
 <?php
 /**
  * Each component folder's README lists every class in it, and every test file it names exists
- * (issue #65, STANDARDS §10.7). A new class without a README row fails here, naming the file.
+ * (issues #65 and #124, STANDARDS §10.7). Every folder directly under src/ is scanned. A new class without a README row fails here, naming the file.
  *
  * @package Performant\ActivityLog
  */
@@ -15,15 +15,9 @@ use WP_UnitTestCase;
  */
 class ComponentReadmeTest extends WP_UnitTestCase {
 
-	/**
-	 * The folders that must have a README, relative to the plugin root. A new folder is not
-	 * required to have one until it is added here.
-	 */
-	private const FOLDERS = array( 'src', 'src/Admin', 'src/Listeners' );
-
 	public function test_every_class_is_named_in_its_folders_readme() {
 		$problems = array();
-		foreach ( self::FOLDERS as $folder ) {
+		foreach ( self::folders() as $folder ) {
 			$readme = self::root() . "/{$folder}/README.md";
 			$this->assertFileExists( $readme );
 
@@ -41,9 +35,11 @@ class ComponentReadmeTest extends WP_UnitTestCase {
 
 	public function test_every_test_file_a_readme_names_exists() {
 		$problems = array();
-		foreach ( self::FOLDERS as $folder ) {
+		foreach ( self::folders() as $folder ) {
+			$path = self::root() . "/{$folder}/README.md";
+			$this->assertFileExists( $path );
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file in a test.
-			$readme = (string) file_get_contents( self::root() . "/{$folder}/README.md" );
+			$readme = (string) file_get_contents( $path );
 			preg_match_all( '/`(tests\/[^`]+)`/', $readme, $matches );
 			$this->assertNotEmpty( $matches[1], "{$folder}/README.md names no test file." );
 
@@ -81,6 +77,28 @@ class ComponentReadmeTest extends WP_UnitTestCase {
 			}
 		}
 		return $missing;
+	}
+
+	public function test_every_folder_under_src_is_scanned() {
+		$folders = self::folders();
+
+		foreach ( array( 'src', 'src/Admin', 'src/Listeners', 'src/Cli' ) as $folder ) {
+			$this->assertContains( $folder, $folders );
+		}
+	}
+
+	/**
+	 * The folders that must have a README, relative to the plugin root: `src` and every folder
+	 * directly under it, found on disk so a new one can't be missed (issue #124).
+	 *
+	 * @return string[]
+	 */
+	private static function folders(): array {
+		$folders = array( 'src' );
+		foreach ( (array) glob( self::root() . '/src/*', GLOB_ONLYDIR ) as $path ) {
+			$folders[] = 'src/' . basename( (string) $path );
+		}
+		return $folders;
 	}
 
 	private static function root(): string {
