@@ -80,7 +80,7 @@ final class LogTable {
 
 	/**
 	 * Print an event's details: its data, the browser, the before/after diffs (LogDiff), and the
-	 * object with a link to its events.
+	 * object with links to its own screen (ObjectLink) and to its events.
 	 *
 	 * @param array<string, mixed> $row Event.
 	 */
@@ -111,7 +111,13 @@ final class LogTable {
 					'object_id'   => (string) $row['object_id'],
 				)
 			);
-			printf( '<p><a href="%s">%s</a></p>', esc_url( $url ), esc_html__( 'Show everything for this item', 'performant-activity-log' ) );
+
+			$open = ObjectLink::url( $row );
+			echo '<p>';
+			if ( '' !== $open ) {
+				printf( '<a href="%s">%s</a> ', esc_url( $open ), esc_html__( 'Open this item', 'performant-activity-log' ) );
+			}
+			printf( '<a href="%s">%s</a></p>', esc_url( $url ), esc_html__( 'Show everything for this item', 'performant-activity-log' ) );
 		}
 	}
 

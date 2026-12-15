@@ -98,6 +98,28 @@ test.describe( 'Log screen', () => {
 		await expect( events.nth( 0 ) ).toContainText( 'Updated “Post 53”' );
 	} );
 
+	// #54: "Open this item" goes to the object's own screen, here the page's block editor.
+	test( 'Open this item opens the edited page in the block editor', async ( { admin, page, requestUtils } ) => {
+		const title = `Linked page ${ randomBytes( 4 ).toString( 'hex' ) }`;
+		const created = await requestUtils.createPage( { title: 'Draft title', status: 'publish' } );
+		try {
+			await requestUtils.rest( { method: 'POST', path: `/wp/v2/pages/${ created.id }`, data: { title } } );
+			// The event is written at the end of that request, which may be after its response.
+			await expect.poll( () => logEvents( 'dump' ) ).toContain( `Edited page “${ title }”` );
+
+			const events = page.locator( 'tr.perflog-event' );
+			await admin.visitAdminPage( `${ SCREEN }&s=${ encodeURIComponent( title ) }` );
+			await expect( events ).toHaveCount( 1 );
+			await events.nth( 0 ).getByRole( 'button', { name: /^Details/ } ).click();
+			await page.locator( 'tr.perflog-details:visible' ).getByRole( 'link', { name: 'Open this item' } ).click();
+
+			await expect( page ).toHaveURL( new RegExp( `post\\.php\\?post=${ created.id }&action=edit` ) );
+			await expect( page.locator( 'body.block-editor-page' ) ).toBeVisible();
+		} finally {
+			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/pages/${ created.id }`, params: { force: true } } );
+		}
+	} );
+
 	test( 'Tab reaches Details; Enter opens it', async ( { admin, page } ) => {
 		await admin.visitAdminPage( SCREEN );
 		const first = page.locator( 'tr.perflog-event' ).nth( 0 );
