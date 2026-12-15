@@ -11,6 +11,8 @@
  * - fail: record two events and flush them with the database refusing our INSERT (an unknown column),
  *   so the log screen shows the failed-write notice.
  * - error: print yes when a failed write is stored (perflog_write_error), else no.
+ * - diff: add one more event, the newest: a page edit with a before/after diff of its title and text
+ *   (tests/e2e/admin-visual.spec.ts opens its Details).
  *
  * @package Performant\ActivityLog
  */
@@ -62,8 +64,40 @@ if ( 'fail' === $perflog_action ) {
 	return;
 }
 
+if ( 'diff' === $perflog_action ) {
+	Store::insert_many(
+		array(
+			array(
+				'ts'          => '2026-11-21 08:30:00',
+				'user_id'     => 1,
+				'user_label'  => 'admin',
+				'type'        => 'content',
+				'action'      => 'edited',
+				'object_type' => 'page',
+				'object_id'   => '7',
+				'summary'     => 'Edited page “New page title”',
+				'data'        => array(
+					'diff' => array(
+						'title'   => array(
+							'old' => 'Old page title',
+							'new' => 'New page title',
+						),
+						'content' => array(
+							'old' => "First line\nOld page text",
+							'new' => "First line\nNew page text",
+						),
+					),
+				),
+				'ip'          => '203.0.113.7',
+				'ua_short'    => 'Firefox on Linux',
+			),
+		)
+	);
+	return;
+}
+
 if ( 'seed' !== $perflog_action ) {
-	WP_CLI::error( 'Usage: wp eval-file log-events.php seed|drop|dump|fail|error' );
+	WP_CLI::error( 'Usage: wp eval-file log-events.php seed|drop|dump|fail|error|diff' );
 }
 
 delete_option( Recorder::WRITE_ERROR_OPTION );

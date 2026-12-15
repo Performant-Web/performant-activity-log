@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 // PERFLOG_WP_ROOT to the WordPress folder).
 const PLUGIN_PATH = 'plugins/performant-activity-log/';
 
-function testsCli( script: string ): string {
+export function testsCli( script: string ): string {
 	const options = { encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'ignore' ] } as const;
 	const root = process.env.PERFLOG_WP_ROOT;
 	if ( root ) {
@@ -51,8 +51,8 @@ export function e2eLog( action: 'add' | 'empty' | 'drop' | 'remove' ): void {
 	testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/log.php ${ action }` );
 }
 
-/** Test-only events table for the log screen (tests/e2e/fixtures/log-events.php): 55 known events, no table, its rows, a failed write, or whether one is stored. */
-export function logEvents( action: 'seed' | 'drop' | 'dump' | 'fail' | 'error' ): string {
+/** Test-only events table for the log screen (tests/e2e/fixtures/log-events.php): 55 known events, no table, its rows, a failed write, whether one is stored, or one more event with a diff. */
+export function logEvents( action: 'seed' | 'drop' | 'dump' | 'fail' | 'error' | 'diff' ): string {
 	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/log-events.php ${ action }` );
 }
 
