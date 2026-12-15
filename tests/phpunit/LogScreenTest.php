@@ -23,6 +23,11 @@ require_once __DIR__ . '/StoreTestCase.php';
 class LogScreenTest extends StoreTestCase {
 
 	/**
+	 * The sentence our errors end with: "Copy diagnostics" links to the Support tab (`&` in any entity form).
+	 */
+	private const HELP_LINK = '#Need help\? <a href="http://example\.org/wp-admin/tools\.php\?page=perflog&(?:\#0?38|amp);tab=support">Copy diagnostics</a> and paste them into a support request\.#';
+
+	/**
 	 * The screen under test.
 	 *
 	 * @var LogScreen
@@ -290,7 +295,30 @@ class LogScreenTest extends StoreTestCase {
 		$this->assertStringContainsString( 'The log table could not be created. The database said: ', $died->getMessage() );
 		$this->assertStringContainsString( 'SQL syntax', $died->getMessage() );
 		$this->assertStringContainsString( 'can create tables, then go back and press Repair.', $died->getMessage() );
+		$this->assertMatchesRegularExpression( self::HELP_LINK, $died->getMessage() );
 		$this->assertFalse( Store::exists() );
+	}
+
+	public function test_a_failed_repair_escapes_the_database_reason(): void {
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'perflog_repair' );
+		$died                 = null;
+		$inject               = static function ( $sql ) {
+			return str_replace( '(broken', '(broken<script>alert(1)</script>', (string) $sql );
+		};
+		add_filter( 'query', $inject, 20 );
+
+		try {
+			$this->with_create_table_failing( array( $this->screen, 'repair' ) );
+		} catch ( \WPDieException $e ) {
+			$died = $e;
+		} finally {
+			remove_filter( 'query', $inject, 20 );
+			unset( $_REQUEST['_wpnonce'] );
+		}
+
+		$this->assertInstanceOf( \WPDieException::class, $died );
+		$this->assertStringContainsString( '&lt;script&gt;alert(1)&lt;/script&gt;', $died->getMessage() );
+		$this->assertStringNotContainsString( '<script>', $died->getMessage() );
 	}
 
 	public function test_repair_without_the_capability_is_forbidden(): void {
@@ -318,6 +346,7 @@ class LogScreenTest extends StoreTestCase {
 		$this->assertStringContainsString( '3 events could not be saved, most recently on 2026-12-01 11:00. The database said: Data too long for column &#039;summary&#039; at row 1.', $html );
 		$this->assertStringContainsString( 'name="action" value="perflog_dismiss_write_error"', $html );
 		$this->assertStringContainsString( 'Dismiss', $html );
+		$this->assertMatchesRegularExpression( self::HELP_LINK, $html );
 	}
 
 	public function test_no_write_error_notice_without_a_failed_write(): void {
