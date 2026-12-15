@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { request as playwrightRequest, type Page } from '@playwright/test';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { clearDebugLog, contentEvents, loginEvents, ourLogLines, performantLogList, readDebugLog, wpCli } from './utils/debug-log';
@@ -8,6 +11,10 @@ import { clearDebugLog, contentEvents, loginEvents, ourLogLines, performantLogLi
 // tests and deactivated and deleted after them, however the spec ends; a site that can't reach
 // WordPress.org skips the spec. A check that fails because of our code gets its own issue and is
 // marked test.fixme with that issue's number; another plugin's own notices don't fail us.
+//
+// WP-CLI runs with the seven skipped (a config file through WP_CLI_CONFIG_PATH): what they print or do
+// when loaded under WP-CLI is theirs, and the fixtures read our rows as JSON. Ours still loads, so an
+// activation from WP-CLI is still recorded; the web requests run with all of them.
 const PLUGIN = 'performant-activity-log/performant-activity-log';
 const OTHERS = [ 'query-monitor', 'litespeed-cache', 'wp-mail-smtp', 'wordfence', 'jetpack', 'elementor', 'wordpress-seo' ];
 const SCREEN = '/wp-admin/tools.php?page=perflog';
@@ -21,6 +28,19 @@ type AuthRow = { action: string; object_id: string; count: number | null };
 
 const listed = ( ...options: string[] ) =>
 	JSON.parse( performantLogList( [ ...options, '--limit=0', '--format=json' ] ) || '[]' ) as ListRow[];
+
+/** WP-CLI from this worker with the seven skipped, or as before. */
+function skipOthersInCli( on: boolean ): void {
+	if ( ! on ) {
+		delete process.env.WP_CLI_CONFIG_PATH;
+		return;
+	}
+	const file = path.join( fs.mkdtempSync( path.join( os.tmpdir(), 'perflog-conflict-' ) ), 'config.yml' );
+	fs.writeFileSync( file, `skip-plugins: ${ OTHERS.join( ',' ) }\n` );
+	fs.chmodSync( path.dirname( file ), 0o755 );
+	fs.chmodSync( file, 0o644 );
+	process.env.WP_CLI_CONFIG_PATH = file;
+}
 
 /** Deactivate and delete the seven; the ones that weren't there are skipped by WP-CLI. */
 function removeOthers(): void {
@@ -66,27 +86,35 @@ test.describe( 'Conflict: the common plugins active alongside', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
 		test.setTimeout( 400_000 );
 		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'active' } } );
+		skipOthersInCli( true );
 		removeOthers();
 		contentEvents( 'reset' );
 		clearDebugLog();
-		const versions: Record< string, string > = {};
 		for ( const slug of OTHERS ) {
 			wpCli( `plugin install ${ slug } --activate` );
-			if ( wpCli( `plugin get ${ slug } --field=status` ).trim() === 'active' ) {
-				versions[ slug ] = wpCli( `plugin get ${ slug } --field=version` ).trim();
+		}
+		const versions: Record< string, string > = {};
+		for ( const line of wpCli( 'plugin list --status=active --fields=name,version --format=csv' ).split( '\n' ) ) {
+			const [ name, version ] = line.trim().split( ',' );
+			if ( OTHERS.includes( name ) ) {
+				versions[ name ] = version ?? '';
 			}
 		}
 		console.table( OTHERS.map( ( slug ) => ( { plugin: slug, version: versions[ slug ] ?? 'not installed' } ) ) );
-		test.skip(
-			Object.keys( versions ).length !== OTHERS.length,
-			'The plugins could not all be installed: the site cannot reach downloads.wordpress.org.'
-		);
+		const missing = OTHERS.filter( ( slug ) => ! ( slug in versions ) );
+		if ( missing.length ) {
+			removeOthers();
+			skipOthersInCli( false );
+		}
+		test.skip( missing.length > 0, `Not installed: ${ missing.join( ', ' ) }. The site cannot reach downloads.wordpress.org?` );
 	} );
 
 	test.afterAll( () => {
 		test.setTimeout( 120_000 );
 		removeOthers();
-		expect( installed(), 'wp plugin list after the spec' ).toEqual( [] );
+		const left = installed();
+		skipOthersInCli( false );
+		expect( left, 'wp plugin list after the spec' ).toEqual( [] );
 	} );
 
 	test( 'activating them recorded one plugin activated event each, and nothing twice', () => {
