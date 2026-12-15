@@ -133,6 +133,7 @@ class SettingsTest extends WP_UnitTestCase {
 				'dashboard_widget' => 0,
 				'ignored_options'  => array(),
 				'ip_addresses'     => 0,
+				'keep_log'         => 0,
 			),
 			Settings::all()
 		);
@@ -281,6 +282,38 @@ class SettingsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'name="_wpnonce"', $html );
 		$this->assertStringContainsString( 'nav-tab nav-tab-active" href="' . esc_url( SettingsScreen::url() ) . '"', $html );
 		$this->assertStringNotContainsString( 'notice', $html, 'No notice before a save.' );
+	}
+
+	public function test_keep_log_is_off_by_default_and_the_tab_shows_it_with_its_warning(): void {
+		$this->assertSame( 0, Settings::get( 'keep_log' ) );
+		$_GET = array(
+			'page' => LogScreen::SLUG,
+			'tab'  => 'settings',
+		);
+
+		$html = $this->render();
+
+		$this->assertMatchesRegularExpression( '/<input type="checkbox" id="perflog-keep-log" name="keep_log" value="1" aria-describedby="perflog-keep-log-help" \/> Keep the activity log when the plugin is deleted<\/label>/', $html );
+		$this->assertStringContainsString( '<p class="description" id="perflog-keep-log-help">Off: deleting the plugin deletes the log and its settings. This can&#039;t be undone.</p>', $html );
+	}
+
+	public function test_save_turns_keep_log_on_and_off(): void {
+		$_POST    = array( 'keep_log' => '1' );
+		$_REQUEST = array( '_wpnonce' => wp_create_nonce( SettingsScreen::SAVE_ACTION ) );
+		$this->redirect_after( array( $this->screen, 'save' ) );
+		$this->assertSame( 1, Settings::get( 'keep_log' ) );
+
+		$this->assertSame( array(), Settings::update( array( 'keep_log' => '0' ) ) );
+		$this->assertSame( 0, Settings::get( 'keep_log' ) );
+	}
+
+	public function test_a_bad_keep_log_value_keeps_the_old_one_with_an_error(): void {
+		Settings::update( array( 'keep_log' => '1' ) );
+
+		$errors = Settings::update( array( 'keep_log' => '2' ) );
+
+		$this->assertSame( 1, Settings::get( 'keep_log' ) );
+		$this->assertStringContainsString( 'It stays on.', $errors['keep_log'] ?? '' );
 	}
 
 	public function test_the_log_tab_is_the_default(): void {

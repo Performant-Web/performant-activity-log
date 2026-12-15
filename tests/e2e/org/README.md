@@ -4,7 +4,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 
 | Spec | Checks | Here |
 | --- | --- | --- |
-| `lifecycle.spec.ts` | activate → every screen → main flow → deactivate → uninstall with a clean `debug.log` and nothing left behind (QUALITY §3.1) | not yet |
+| `lifecycle.spec.ts` | activate → every screen → main flow → deactivate → uninstall with a clean `debug.log` and nothing left behind (QUALITY §3.1); a second run with "Keep the activity log when the plugin is deleted" ticked leaves only the table, `perflog_db_version` and `perflog_settings`. Uninstall runs `uninstall.php` with `wp plugin uninstall --skip-delete`, since the plugin's folder is the checkout | present |
 | `no-nags.spec.ts` | no notices from us outside our own screens | present |
 | `menus.spec.ts` | only the menu entries SPEC §7 declares (one Tools submenu) | present |
 | `no-outbound.spec.ts` | no outbound request from our files with default settings (activation, main flow, cron), and no front-end request to a host the site doesn't ask without us | present |
@@ -26,6 +26,7 @@ The other test-only fixtures are copied in the same way, by the spec that needs 
 
 - `no-outbound.spec.ts` copies `tests/e2e/fixtures/outbound-logger.php` into `mu-plugins`. It changes no request; it notes each `pre_http_request` with its URL, whether it is a loopback to the site, and the files on the call stack, in `wp-content/perflog-outbound.jsonl`. The spec fails on a non-loopback request with one of our files on the stack.
 - `no-email.spec.ts` copies `tests/e2e/fixtures/mail-logger.php` into `mu-plugins`. It short-circuits every `wp_mail()` on `pre_wp_mail`, so nothing is sent, and notes each call's subject, recipient count and the files on the call stack in `wp-content/perflog-mail.jsonl`. The spec fails on any entry: one with our files on the stack, and, since none of its flows makes core send mail, any other.
+- `lifecycle.spec.ts` runs `tests/e2e/fixtures/leftovers.php` with `wp eval-file` (nothing is copied): it uses no plugin code and prints, as JSON, everything with `perflog` in its name in the options and network options of every site, user and post meta keys, cron hooks, Action Scheduler groups, tables and the uploads folder.
 - `textdomain.spec.ts` copies `tests/e2e/fixtures/performant-activity-log-de_DE.l10n.php` into `wp-content/languages/plugins` (and, as a stand-in for core's, to `wp-content/languages/de_DE.l10n.php`) and sets the site language to German. WordPress loads a domain just in time, and warns when that happens too early, only if a translation file exists.
 
 `a11y.spec.ts` injects `axe-core` from `node_modules` (the dev image's copy) with `page.addScriptTag()` and calls `axe.run()` itself, so it needs no `@axe-core/playwright`.

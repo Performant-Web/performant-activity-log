@@ -23,7 +23,7 @@ final class Settings {
 	public const IP_NONE       = 2;
 
 	/**
-	 * Each setting's default (SPEC §6 F2, F3, §11 decision 1). A switch is 0 (off) or 1 (on).
+	 * Each setting's default (SPEC §6 F2, F3, §10, §11 decision 1). A switch is 0 (off) or 1 (on).
 	 */
 	public const DEFAULTS = array(
 		'retention_days'   => 60,
@@ -31,6 +31,7 @@ final class Settings {
 		'dashboard_widget' => 0,
 		'ignored_options'  => array(),
 		'ip_addresses'     => self::IP_FULL,
+		'keep_log'         => 0,
 	);
 
 	/** At most this many ignored option names are kept (#49). */
@@ -47,12 +48,13 @@ final class Settings {
 		'max_rows'         => array( 1000, 1000000 ),
 		'dashboard_widget' => array( 0, 1 ),
 		'ip_addresses'     => array( self::IP_FULL, self::IP_NONE ),
+		'keep_log'         => array( 0, 1 ),
 	);
 
 	/**
 	 * Every setting, valid, with the defaults filling in what is missing or broken.
 	 *
-	 * @return array{retention_days: int, max_rows: int, dashboard_widget: int, ignored_options: list<string>, ip_addresses: int}
+	 * @return array{retention_days: int, max_rows: int, dashboard_widget: int, ignored_options: list<string>, ip_addresses: int, keep_log: int}
 	 */
 	public static function all(): array {
 		$stored = is_multisite() ? get_site_option( self::OPTION, array() ) : get_option( self::OPTION, array() );
@@ -224,6 +226,11 @@ final class Settings {
 	private static function error( string $key, int $kept ): string {
 		if ( 'ip_addresses' === $key ) {
 			return __( 'IP addresses: the choice was not understood. It stays as it was.', 'performant-activity-log' );
+		}
+		if ( 'keep_log' === $key ) {
+			return $kept
+				? __( 'Keep the activity log when the plugin is deleted: the value was not understood. It stays on.', 'performant-activity-log' )
+				: __( 'Keep the activity log when the plugin is deleted: the value was not understood. It stays off.', 'performant-activity-log' );
 		}
 		if ( 'dashboard_widget' === $key ) {
 			return $kept

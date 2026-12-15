@@ -73,10 +73,15 @@ Yes, with Tools → Erase Personal Data. The user's activity log entries are kep
 
 60 days or 10,000 events, whichever comes first; change both on Tools → Activity Log → Settings. Once a day the plugin removes older events, and the oldest events beyond the limit, 500 at a time. WP-Cron runs it in its own background request (or your server's cron), not in a visitor's page load, and each small batch keeps the table free for new events; if there are many to remove it finishes over a few runs, five minutes apart. The Log tab shows how many events there are, the oldest, and when the last clean-up ran.
 
+= What happens when I delete the plugin? =
+
+Deleting it from the Plugins screen removes the activity log, its settings and its daily clean-up: nothing of the plugin is left in your database. To keep the log, tick "Keep the activity log when the plugin is deleted" on Tools → Activity Log → Settings first; the log and its settings then stay, and reinstalling the plugin shows the same log. Deactivating the plugin never deletes anything.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
+* Deleting the plugin removes the log, its settings and its scheduled clean-up, unless "Keep the activity log when the plugin is deleted" is ticked on the Settings tab.
 * Privacy: Tools → Activity Log → Settings → "IP addresses" stores addresses in full (the default), anonymised to the network (/24 or /64) or not at all, for new events; the plugin suggests a paragraph for your privacy policy (Settings → Privacy → Policy Guide).
 * Tools → Activity Log: an event's Details now has an "Open this item" link to the item's own WordPress screen (the post or page editor, the user's profile, the comment, Plugins, the theme, Updates, or the network's site). Deleted items and settings have no link. It adds no database query.
 * Settings: an Ignored settings field, so changes to the options you name (`*` as a wildcard) are not logged, with the built-in list shown under it.
