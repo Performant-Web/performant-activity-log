@@ -218,6 +218,14 @@ export function wooHpos( action: 'setup' | 'compatible' | 'cleanup', before: 'ye
 	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/woocommerce-hpos.php ${ action } ${ action === 'cleanup' ? before : '' }` );
 }
 
+/**
+ * WP-CLI on the site under test, for a command the spec builds from its own constants (never from
+ * test input). A failing command returns what it printed to stdout, so the spec can decide.
+ */
+export function wpCli( command: string ): string {
+	return testsCli( `wp ${ command } || true` );
+}
+
 /** Delete the settings option, so the Settings tab reads the defaults again. */
 export function resetSettings(): void {
 	testsCli( 'wp option delete perflog_settings || true' );
