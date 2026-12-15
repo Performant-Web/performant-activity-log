@@ -25,9 +25,12 @@ final class Recorder {
 	 * suffixes (locks, timestamps, schema versions). WooCommerce's own background writes are churn
 	 * too (#27), and so is core's `recently_activated`: the Plugins screen's own list, written by
 	 * deactivate_plugins() and pruned on plugins.php loads; the `plugin` events already say what
-	 * happened (#116). Always applied; the Settings tab shows them under the user's own list (#49).
+	 * happened (#116). Action Scheduler (bundled with WooCommerce) adds `as_has_wp_comment_logs` in
+	 * ActionScheduler_WPCommentCleaner::has_logs() on a fresh site's first admin visit, found by
+	 * tests/e2e/org/no-churn.spec.ts (#105). Always applied; the Settings tab shows them under the
+	 * user's own list (#49).
 	 */
-	public const IGNORED_SETTINGS         = array( 'cron', 'rewrite_rules', 'recently_activated', 'woocommerce_marketplace_suggestions' );
+	public const IGNORED_SETTINGS         = array( 'cron', 'rewrite_rules', 'woocommerce_marketplace_suggestions', 'recently_activated', 'as_has_wp_comment_logs' );
 	public const IGNORED_SETTING_PREFIXES = array( '_transient_', '_site_transient_', 'perflog_', 'action_scheduler_', 'woocommerce_admin_', 'wc_admin_', 'wc_remote_inbox_', 'woocommerce_tracker_' );
 	public const IGNORED_SETTING_SUFFIXES = array( '_lock', '_last_run', '_version' );
 
