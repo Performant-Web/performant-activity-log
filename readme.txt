@@ -61,12 +61,17 @@ Yes: `wp performant-log list` prints this site's events, newest first, 100 by de
 
 Yes. Tools → Export Personal Data includes an "Activity log" group: each event the user did, on every site of a network, with its time (UTC), site (on multisite), type, action, summary, IP address and browser. An event's details are left out, because they can hold other people's content. The log stores no email addresses, so an email that belongs to no user exports nothing.
 
+= How long is the log kept? =
+
+60 days or 10,000 events, whichever comes first; change both on Tools → Activity Log → Settings. Once a day the plugin removes older events, and the oldest events beyond the limit, 500 at a time. WP-Cron runs it in its own background request (or your server's cron), not in a visitor's page load, and each small batch keeps the table free for new events; if there are many to remove it finishes over a few runs, five minutes apart. The Log tab shows how many events there are, the oldest, and when the last clean-up ran.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
 * Tools → Activity Log: an event's Details now has an "Open this item" link to the item's own WordPress screen (the post or page editor, the user's profile, the comment, Plugins, the theme, Updates, or the network's site). Deleted items and settings have no link. It adds no database query.
 * Settings: an Ignored settings field, so changes to the options you name (`*` as a wildcard) are not logged, with the built-in list shown under it.
+* Retention: a daily clean-up removes events older than the retention period and beyond the row cap, 500 rows at a time; the log screen shows its status.
 * The events table: created on activation (and repaired from the admin when its version changes), written in one query per request, read newest first with filters.
 * A request that records events adds exactly one query, the write at its end, also when an event holds non-ASCII text (an edited post's title, say): WordPress no longer looks up the table's character set first. Failed logins keep their two.
 * Admin screens other than Tools → Activity Log make no extra database query: on a single site the table's version is autoloaded.

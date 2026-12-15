@@ -283,3 +283,8 @@ export function storedSettings(): string {
 		`wp eval 'echo wp_json_encode( is_multisite() ? get_site_option( "perflog_settings", null ) : get_option( "perflog_settings", null ) );'`
 	).trim();
 }
+
+/** Test-only: run the daily prune now with WP-CLI's cron runner, or forget its status (#32). */
+export function prune( action: 'run' | 'forget' ): void {
+	testsCli( action === 'run' ? 'wp cron event run perflog_prune' : 'wp option delete perflog_prune_status' );
+}

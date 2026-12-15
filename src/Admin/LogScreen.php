@@ -7,6 +7,7 @@
 
 namespace Performant\ActivityLog\Admin;
 
+use Performant\ActivityLog\Pruner;
 use Performant\ActivityLog\Store;
 
 /**
@@ -179,11 +180,36 @@ final class LogScreen {
 		if ( isset( $_GET[ self::REPAIRED_ARG ] ) ) {
 			printf( '<div class="notice notice-success inline"><p>%s</p></div>', esc_html__( 'The log table is back.', 'performant-activity-log' ) );
 		}
+		$this->render_status();
 		$filters = LogFilters::from_request();
 		$result  = Store::query( $filters->query_args() );
 		$filters->render( Store::users() );
 		LogTable::render( $result['rows'], $filters->is_filtered() );
 		$this->render_pages( $result['total'], $filters );
+	}
+
+	/**
+	 * Print the prune's status line from its autoloaded option: no query (SPEC §8). On a network,
+	 * the main site only, where the prune runs for every site.
+	 */
+	private function render_status(): void {
+		if ( ! is_main_site() ) {
+			return;
+		}
+		$status = Pruner::status();
+		if ( null === $status ) {
+			$text = __( 'Not pruned yet.', 'performant-activity-log' );
+		} else {
+			$text = sprintf(
+				/* translators: 1: number of events, 2: date of the oldest event, 3: how long ago, such as "2 hours", 4: number of events deleted. */
+				_n( '%1$s event, oldest %2$s, last pruned %3$s ago (deleted %4$s)', '%1$s events, oldest %2$s, last pruned %3$s ago (deleted %4$s)', $status['rows'], 'performant-activity-log' ),
+				number_format_i18n( $status['rows'] ),
+				'' === $status['oldest'] ? __( 'none', 'performant-activity-log' ) : wp_date( 'j F Y', (int) strtotime( $status['oldest'] . ' UTC' ) ),
+				human_time_diff( $status['last_run'] ),
+				number_format_i18n( $status['deleted'] )
+			);
+		}
+		printf( '<p class="perflog-prune-status">%s</p>', esc_html( $text ) );
 	}
 
 	/**
