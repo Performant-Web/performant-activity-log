@@ -83,7 +83,7 @@ Yes, with Tools → Erase Personal Data. The user's activity log entries are kep
 * Retention: a daily clean-up removes events older than the retention period and beyond the row cap, 500 rows at a time; the log screen shows its status.
 * The events table: created on activation (and repaired from the admin when its version changes), written in one query per request, read newest first with filters.
 * A request that records events adds exactly one query, the write at its end, also when an event holds non-ASCII text (an edited post's title, say): WordPress no longer looks up the table's character set first. Failed logins keep their two.
-* Admin screens other than Tools → Activity Log make no extra database query: on a single site the table's version is autoloaded.
+* Admin screens other than Tools → Activity Log make no extra database query: the table's version is autoloaded, and on multisite each site keeps an autoloaded copy of the network's version.
 * Secrets are masked before anything is logged; the list is in the FAQ.
 * Tools → Activity Log: every event, newest first, 50 a page, with a search box, User, Type and date filters, and a Details button per event. When the log table is missing, a Repair button there creates it again. The `perflog_view_capability` filter changes who can see the log (default `manage_options`).
 * Tools → Activity Log → Settings: how long to keep events (default 60 days, 1 to 3,650) and how many at most (default 10,000, 1,000 to 1,000,000), whichever limit comes first. On multisite the settings are network-wide and only a network administrator can change them. Old events are not removed yet; the daily clean-up that uses these settings comes next.
