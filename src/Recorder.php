@@ -105,6 +105,7 @@ final class Recorder {
 	 * database refused are noted for the log screen (note_failure()).
 	 */
 	public static function flush(): void {
+		// Each buffered event, each collapsed event (one bump each) and the one overflow event.
 		$pending = count( self::$buffer ) + count( self::$collapsed ) + ( self::$overflow > 0 ? 1 : 0 );
 		$reason  = '';
 		try {
