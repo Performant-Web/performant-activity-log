@@ -71,7 +71,7 @@ Simple History (300k+, 4.9★) is excellent and free-first; WP Activity Log (300
 
 ## 8. Performance budget
 - Front-end page load: +0 queries when nothing changed; +1 INSERT at shutdown when something did; under 2 ms added.
-- Admin screens: +0 queries on screens other than ours. The Dashboard with the widget on (off by default): one query, the widget's rows.
+- Admin screens: +0 queries on screens other than ours. The Dashboard with the widget off (the default): no query against the log table; +0 queries on a single site, one `sitemeta` read of the network settings on multisite (§7 `Settings`). With the widget on: one more query, the widget's rows.
 - The log screen with 10,000 rows: under 300 ms server time, 5 queries or fewer; with 200k rows (large fixture) under 600 ms.
 - Daily prune: batched; never a full-table DELETE.
 
