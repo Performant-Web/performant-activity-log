@@ -5,7 +5,7 @@ like this: `LogScreen::render()` checks the capability and the table, reads the 
 request with `LogFilters::from_request()`, asks `Store::query()` for one page of rows and
 `Store::users()` for the user list, then prints the filter form (`LogFilters::render()`) and the
 rows (`LogTable::render()`). Each row's Details are split into diffs and other values by
-`LogDiff::split()`, from the row already read: no extra query. Repair is a nonced POST to
+`LogDiff::split()`, from the row already read: no extra query; `ObjectLink::url()` adds the link to the object's own screen, also without a query. Repair is a nonced POST to
 `admin-post.php` handled by `LogScreen::repair()`. The CSS and JS are in `assets/` and load on this
 screen only. The Settings tab (`&tab=settings`) is printed by `SettingsScreen::render()`; its form
 posts to `admin-post.php`, handled by `SettingsScreen::save()`, which saves through `Settings::update()`.
@@ -25,6 +25,7 @@ Details, including the four-query budget, are in [SPEC §7](../../SPEC.md#7-desi
 | `SupportScreen` | The Support tab: Copy diagnostics in a read-only textarea, and its copy button. | `hook()`; `enqueue()` on `admin_enqueue_scripts` (this tab only); `render()`, `markup()`, `url()`, `is_current()`. | `tests/phpunit/SupportScreenTest.php`, `tests/e2e/support.spec.ts` |
 | `LogFilters` | The GET filter form and the query arguments it stands for. | `from_request()`, `query_args()`, `is_filtered()`, `page()`, `url()`, `render()`. | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `LogTable` | Prints the rows, with a Details row each. | `render()` with the rows; prints HTML. | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
+| `ObjectLink` | The "Open this item" link in a Details row: the object's own WordPress screen. | `url()`: a row in, an admin URL or `''` out; no query. | `tests/phpunit/ObjectLinkTest.php`, `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `LogDiff` | Builds the before/after diffs in a Details row. | `split()`: a row in, diffs and other values out. | `tests/phpunit/LogDiffTest.php`, `tests/e2e/log-diff.spec.ts` |
 | `DashboardWidget` | The Dashboard's "Recent activity" widget, off by default. | `hook()`; `register()` on `wp_dashboard_setup`; `render()` prints the five newest events. | `tests/phpunit/DashboardWidgetTest.php`, `tests/e2e/dashboard-widget.spec.ts` |
 | `ProfileActivity` | "My activity" on the user's own Profile screen. | `hook()`; `render()` on `show_user_profile`: the 20 newest of the user's own events. | `tests/phpunit/ProfileActivityTest.php`, `tests/e2e/profile-activity.spec.ts` |

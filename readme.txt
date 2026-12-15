@@ -65,6 +65,7 @@ Yes. Tools → Export Personal Data includes an "Activity log" group: each event
 
 = 0.1.0 =
 * In development.
+* Tools → Activity Log: an event's Details now has an "Open this item" link to the item's own WordPress screen (the post or page editor, the user's profile, the comment, Plugins, the theme, Updates, or the network's site). Deleted items and settings have no link. It adds no database query.
 * Settings: an Ignored settings field, so changes to the options you name (`*` as a wildcard) are not logged, with the built-in list shown under it.
 * The events table: created on activation (and repaired from the admin when its version changes), written in one query per request, read newest first with filters.
 * A request that records events adds exactly one query, the write at its end, also when an event holds non-ASCII text (an edited post's title, say): WordPress no longer looks up the table's character set first. Failed logins keep their two.

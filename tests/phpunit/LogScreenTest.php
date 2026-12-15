@@ -102,6 +102,62 @@ class LogScreenTest extends StoreTestCase {
 		$this->assertStringContainsString( 'Show everything for this item', $html );
 	}
 
+	public function test_details_link_to_the_edited_post_but_not_a_deleted_one(): void {
+		$edited  = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$deleted = $edited + 1000;
+		Store::insert_many(
+			array(
+				$this->event( self::object( 'edited', (string) $edited, 'Edited the page' ) ),
+				$this->event( self::object( 'deleted', (string) $deleted, 'Deleted a page' ) ),
+			)
+		);
+
+		$html = $this->render();
+		$edit = esc_url( admin_url( 'post.php?post=' . $edited . '&action=edit' ) );
+
+		$this->assertSame( 1, substr_count( $html, 'Open this item' ) );
+		$this->assertStringContainsString( '<p><a href="' . $edit . '">Open this item</a> ', $html );
+		$this->assertStringNotContainsString( 'post=' . $deleted . '&#038;action=edit', $html );
+		$this->assertSame( 2, substr_count( $html, 'Show everything for this item' ) );
+		$this->assertStringContainsString( 'object_type=post&#038;object_id=' . $deleted, $html );
+		$this->assertStringContainsString( 'object_type=post&#038;object_id=' . $edited, $html );
+	}
+
+	public function test_object_links_add_no_query(): void {
+		$types = array( 'post', 'attachment', 'product', 'comment', 'user', 'plugin', 'theme', 'core', 'site', 'option' );
+		$mixed = array();
+		$plain = array();
+		for ( $i = 0; $i < LogScreen::PER_PAGE; $i++ ) {
+			$columns = array(
+				'object_type' => $types[ $i % count( $types ) ],
+				'object_id'   => (string) ( $i + 1 ),
+				'summary'     => 'Event ' . $i,
+			);
+			$mixed[] = $this->event( array_merge( $columns, array( 'type' => 'content' ) ) );
+			$plain[] = $this->event(
+				array_merge(
+					$columns,
+					array(
+						'type'        => 'setting',
+						'object_type' => 'option',
+					)
+				)
+			);
+		}
+		Store::insert_many( array_merge( $plain, $mixed ) );
+
+		$_GET['type']           = 'setting';
+		list( $without, $html ) = $this->count_queries();
+		$this->assertSame( LogScreen::PER_PAGE, substr_count( $html, 'class="perflog-event"' ) );
+		$this->assertStringNotContainsString( 'Open this item', $html );
+
+		$_GET['type']        = 'content';
+		list( $with, $html ) = $this->count_queries();
+		$this->assertSame( 45, substr_count( $html, 'Open this item' ), 'Every type but option links.' );
+
+		$this->assertSame( $without, $with );
+	}
+
 	public function test_empty_states(): void {
 		$this->assertStringContainsString( 'Nothing logged yet. Events appear here as people change things on your site.', $this->render() );
 
@@ -340,6 +396,37 @@ class LogScreenTest extends StoreTestCase {
 			'summary' => $summary,
 			'ts'      => $ts,
 		);
+	}
+
+	/**
+	 * Columns for a content event on this post.
+	 *
+	 * @param string $action  Action.
+	 * @param string $id      Post ID.
+	 * @param string $summary Summary.
+	 * @return array<string, string>
+	 */
+	private static function object( string $action, string $id, string $summary ): array {
+		return array(
+			'type'        => 'content',
+			'action'      => $action,
+			'object_type' => 'post',
+			'object_id'   => $id,
+			'summary'     => $summary,
+		);
+	}
+
+	/**
+	 * Render the screen once warm, then again counting its queries.
+	 *
+	 * @return array{0: int, 1: string} The queries the second render ran, and its HTML.
+	 */
+	private function count_queries(): array {
+		global $wpdb;
+		$this->render();
+		$before = $wpdb->num_queries;
+		$html   = $this->render();
+		return array( $wpdb->num_queries - $before, $html );
 	}
 
 	/**
