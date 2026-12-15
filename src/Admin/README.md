@@ -1,4 +1,4 @@
-# src/Admin/: the log screen, its Settings tab and the Dashboard widget
+# src/Admin/: the log screen, its Settings and Support tabs and the Dashboard widget
 
 Tools → Activity Log. `Plugin::boot()` calls `LogScreen::hook()` in the admin only. A view flows
 like this: `LogScreen::render()` checks the capability and the table, reads the filters from the
@@ -9,6 +9,8 @@ rows (`LogTable::render()`). Each row's Details are split into diffs and other v
 `admin-post.php` handled by `LogScreen::repair()`. The CSS and JS are in `assets/` and load on this
 screen only. The Settings tab (`&tab=settings`) is printed by `SettingsScreen::render()`; its form
 posts to `admin-post.php`, handled by `SettingsScreen::save()`, which saves through `Settings::update()`.
+The Support tab (`&tab=support`) is printed by `SupportScreen::render()`: `Diagnostics::text()` in a
+read-only textarea, and a "Copy diagnostics" button that `assets/js/admin-support.js` reveals.
 `DashboardWidget::register()` runs on `wp_dashboard_setup` and adds the "Recent activity" widget only
 when the `dashboard_widget` setting is on; its `render()` reads `Store::recent()` once.
 `ProfileActivity::render()` runs on `show_user_profile` (the user's own profile only) and lists their
@@ -20,6 +22,7 @@ Details, including the four-query budget, are in [SPEC §7](../../SPEC.md#7-desi
 | --- | --- | --- | --- |
 | `LogScreen` | The screen: menu, assets, page, Repair. | `hook()`; `add_menu()` on `admin_menu`, `enqueue()` on `admin_enqueue_scripts`, `repair()` on `admin_post_perflog_repair`; `capability()` through `perflog_view_capability`. | `tests/phpunit/LogScreenTest.php`, `tests/phpunit/LogScreenBudgetTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `SettingsScreen` | The Settings tab: the retention fields, the Dashboard switch and their save. | `hook()`; `save()` on `admin_post_perflog_save_settings`; `render()`, `url()`, `is_current()`, `can_save()`. | `tests/phpunit/SettingsTest.php`, `tests/e2e/settings-screen.spec.ts` |
+| `SupportScreen` | The Support tab: Copy diagnostics in a read-only textarea, and its copy button. | `hook()`; `enqueue()` on `admin_enqueue_scripts` (this tab only); `render()`, `markup()`, `url()`, `is_current()`. | `tests/phpunit/SupportScreenTest.php`, `tests/e2e/support.spec.ts` |
 | `LogFilters` | The GET filter form and the query arguments it stands for. | `from_request()`, `query_args()`, `is_filtered()`, `page()`, `url()`, `render()`. | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `LogTable` | Prints the rows, with a Details row each. | `render()` with the rows; prints HTML. | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `LogDiff` | Builds the before/after diffs in a Details row. | `split()`: a row in, diffs and other values out. | `tests/phpunit/LogDiffTest.php`, `tests/e2e/log-diff.spec.ts` |

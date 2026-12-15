@@ -41,6 +41,9 @@ test.describe( 'Settings screen', () => {
 		await admin.visitAdminPage( SETTINGS );
 		await page.locator( '.nav-tab-active' ).focus();
 
+		// The Support tab (#47) comes after Settings.
+		await page.keyboard.press( 'Tab' );
+		await expect( page.locator( '.nav-tab-wrapper' ).getByRole( 'link', { name: 'Support', exact: true } ) ).toBeFocused();
 		await page.keyboard.press( 'Tab' );
 		await expect( page.getByLabel( 'Keep events for', { exact: true } ) ).toBeFocused();
 		await page.keyboard.press( 'Tab' );
