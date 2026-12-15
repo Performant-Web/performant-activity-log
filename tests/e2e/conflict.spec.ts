@@ -1,0 +1,187 @@
+import { request as playwrightRequest, type Page } from '@playwright/test';
+import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { clearDebugLog, contentEvents, loginEvents, ourLogLines, performantLogList, readDebugLog, wpCli } from './utils/debug-log';
+
+// Conflict suite (#101, STANDARDS §7.4, QUALITY §2): the main recording flows and our screens with the
+// common plugins active alongside ours. The set is performant-cron-manager's (its SPEC §11), so the
+// org's conflict sets stay alike. They are installed from WordPress.org (latest stable) before the
+// tests and deactivated and deleted after them, however the spec ends; a site that can't reach
+// WordPress.org skips the spec. A check that fails because of our code gets its own issue and is
+// marked test.fixme with that issue's number; another plugin's own notices don't fail us.
+const PLUGIN = 'performant-activity-log/performant-activity-log';
+const OTHERS = [ 'query-monitor', 'litespeed-cache', 'wp-mail-smtp', 'wordfence', 'jetpack', 'elementor', 'wordpress-seo' ];
+const SCREEN = '/wp-admin/tools.php?page=perflog';
+const TABS = { Log: SCREEN, Settings: `${ SCREEN }&tab=settings` };
+const ADMIN_SCREENS = [ 'index.php', 'edit.php', 'plugins.php' ];
+const SLOW = 30_000;
+
+type ListRow = { id: string | number; type: string; action: string; object_type: string; object_id: string; summary: string };
+type ContentRow = { action: string; data: { diff: Record< string, { old: string; new: string } > } };
+type AuthRow = { action: string; object_id: string; count: number | null };
+
+const listed = ( ...options: string[] ) =>
+	JSON.parse( performantLogList( [ ...options, '--limit=0', '--format=json' ] ) || '[]' ) as ListRow[];
+
+/** Deactivate and delete the seven; the ones that weren't there are skipped by WP-CLI. */
+function removeOthers(): void {
+	wpCli( `plugin deactivate ${ OTHERS.join( ' ' ) }` );
+	wpCli( `plugin delete ${ OTHERS.join( ' ' ) }` );
+}
+
+/** Which of the seven are installed, by slug. */
+function installed(): string[] {
+	return wpCli( 'plugin list --field=name' ).split( '\n' ).map( ( name ) => name.trim() ).filter( ( name ) => OTHERS.includes( name ) );
+}
+
+/**
+ * Open a screen of ours. A plugin's first admin load after activation may redirect to its own
+ * welcome screen (Elementor, WP Mail SMTP, Yoast): open ours again until it stays.
+ */
+async function openOurs( page: Page, path: string ): Promise< number | undefined > {
+	let status: number | undefined;
+	for ( let i = 0; i < 5; i++ ) {
+		status = ( await page.goto( path, { timeout: SLOW } ) )?.status();
+		if ( page.url().includes( 'page=perflog' ) ) {
+			break;
+		}
+	}
+	return status;
+}
+
+/** One wrong password through wp-login.php; Wordfence's login form may check it with Ajax first. */
+async function failLogin( page: Page, password: string ): Promise< void > {
+	await page.goto( '/wp-login.php' );
+	await page.waitForFunction( () => [ 'user_login', 'user_pass' ].includes( document.activeElement?.id ?? '' ) );
+	await page.locator( '#user_login' ).fill( 'login_tester' );
+	await page.locator( '#user_pass' ).fill( password );
+	const posted = page.waitForResponse(
+		( response ) => response.request().method() === 'POST' && /wp-login\.php|admin-ajax\.php/.test( response.url() )
+	);
+	await page.locator( '#wp-submit' ).click( { noWaitAfter: true } );
+	await posted;
+	await expect( page.locator( '#login_error' ) ).toBeVisible( { timeout: SLOW } );
+}
+
+test.describe( 'Conflict: the common plugins active alongside', () => {
+	test.beforeAll( async ( { requestUtils } ) => {
+		test.setTimeout( 400_000 );
+		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'active' } } );
+		removeOthers();
+		contentEvents( 'reset' );
+		clearDebugLog();
+		const versions: Record< string, string > = {};
+		for ( const slug of OTHERS ) {
+			wpCli( `plugin install ${ slug } --activate` );
+			if ( wpCli( `plugin get ${ slug } --field=status` ).trim() === 'active' ) {
+				versions[ slug ] = wpCli( `plugin get ${ slug } --field=version` ).trim();
+			}
+		}
+		console.table( OTHERS.map( ( slug ) => ( { plugin: slug, version: versions[ slug ] ?? 'not installed' } ) ) );
+		test.skip(
+			Object.keys( versions ).length !== OTHERS.length,
+			'The plugins could not all be installed: the site cannot reach downloads.wordpress.org.'
+		);
+	} );
+
+	test.afterAll( () => {
+		test.setTimeout( 120_000 );
+		removeOthers();
+		expect( installed(), 'wp plugin list after the spec' ).toEqual( [] );
+	} );
+
+	test( 'activating them recorded one plugin activated event each, and nothing twice', () => {
+		const rows = listed( '--type=plugin' );
+		for ( const slug of OTHERS ) {
+			const activated = rows.filter( ( row ) => row.action === 'activated' && row.object_id.startsWith( `${ slug }/` ) );
+			expect( activated, `activated events for ${ slug }` ).toHaveLength( 1 );
+		}
+		const keys = rows.map( ( row ) => `${ row.action } ${ row.object_id }` );
+		expect( keys.filter( ( key, i ) => keys.indexOf( key ) !== i ), 'plugin events recorded twice' ).toEqual( [] );
+	} );
+
+	test( 'the Log and Settings tabs load with no notice of ours and no console error from our script', async ( { page } ) => {
+		const errors: string[] = [];
+		page.on( 'console', ( message ) => {
+			if ( message.type() === 'error' && message.location().url.includes( 'performant-activity-log' ) ) {
+				errors.push( message.text() );
+			}
+		} );
+		page.on( 'pageerror', ( error ) => {
+			if ( ( error.stack ?? '' ).includes( 'performant-activity-log' ) ) {
+				errors.push( error.message );
+			}
+		} );
+		for ( const [ tab, path ] of Object.entries( TABS ) ) {
+			expect( await openOurs( page, path ), `the ${ tab } tab loads` ).toBe( 200 );
+			await expect( page.locator( '#wpbody-content h1' ).first(), `the ${ tab } tab shows our screen` ).toBeVisible();
+			expect( page.url(), `the ${ tab } tab stays ours` ).toContain( 'page=perflog' );
+		}
+		expect( errors, 'console errors from our script' ).toEqual( [] );
+		expect( ourLogLines( readDebugLog() ), 'debug.log lines from our files, or fatal errors' ).toEqual( [] );
+	} );
+
+	test( 'editing a page’s title in the block editor is one edited event with the title diff', async ( { admin, editor, page, requestUtils } ) => {
+		const created = await requestUtils.createPage( { title: 'Conflict old title', content: 'Conflict page.', status: 'publish' } );
+		contentEvents( 'reset' );
+
+		await admin.editPost( created.id );
+		// A plugin's welcome or feature modal (Yoast shows them to administrators) would cover the title.
+		const modal = page.locator( '.components-modal__frame' );
+		if ( await modal.first().waitFor( { timeout: 5_000 } ).then( () => true, () => false ) ) {
+			await page.keyboard.press( 'Escape' );
+			await expect( modal ).toHaveCount( 0 );
+		}
+		await editor.canvas.getByRole( 'textbox', { name: 'Add title' } ).click();
+		await page.keyboard.press( 'ControlOrMeta+A' );
+		await page.keyboard.type( 'Conflict new title' );
+		await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: /^(Update|Save)$/ } ).click();
+		await expect( page.locator( '.components-snackbar', { hasText: 'Page updated.' } ) ).toBeVisible( { timeout: SLOW } );
+
+		const rows = JSON.parse( contentEvents( 'read', created.id ) ) as ContentRow[];
+		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/pages/${ created.id }`, params: { force: true } } );
+		expect( rows.map( ( row ) => row.action ) ).toEqual( [ 'edited' ] );
+		expect( rows[ 0 ].data.diff.post_title ).toEqual( { old: 'Conflict old title', new: 'Conflict new title' } );
+	} );
+
+	test.describe( 'logged out', () => {
+		test.use( { storageState: { cookies: [], origins: [] } } );
+
+		test( 'five wrong passwords then a good one: one collapsed row and one login', async ( { page } ) => {
+			loginEvents( 'reset' );
+			for ( let i = 1; i <= 5; i++ ) {
+				await failLogin( page, `wrong-${ i }` );
+			}
+			await page.goto( '/wp-login.php' );
+			await page.waitForFunction( () => [ 'user_login', 'user_pass' ].includes( document.activeElement?.id ?? '' ) );
+			await page.locator( '#user_login' ).fill( 'login_tester' );
+			await page.locator( '#user_pass' ).fill( 'LoginTester2026' );
+			await page.locator( '#wp-submit' ).click( { noWaitAfter: true } );
+			await expect( page ).not.toHaveURL( /wp-login\.php/, { timeout: SLOW } );
+
+			const rows = JSON.parse( loginEvents( 'read' ) ) as AuthRow[];
+			const failed = rows.filter( ( row ) => row.action === 'login_failed' );
+			const logins = rows.filter( ( row ) => row.action === 'login' );
+			expect( failed ).toHaveLength( 1 );
+			expect( failed[ 0 ].count ).toBe( 5 );
+			expect( logins ).toHaveLength( 1 );
+			expect( logins[ 0 ].object_id ).toBe( failed[ 0 ].object_id );
+		} );
+
+		test( 'a front-end page load adds no row', async ( { baseURL } ) => {
+			const before = listed().length;
+			const visitor = await playwrightRequest.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+			expect( ( await visitor.get( '/' ) ).status(), 'the home page loads' ).toBe( 200 );
+			await visitor.dispose();
+			expect( listed().length, 'rows after a logged-out front-end load' ).toBe( before );
+		} );
+	} );
+
+	test( 'Dashboard, Posts and Plugins, with nothing changed, record no setting event', async ( { admin } ) => {
+		contentEvents( 'reset' );
+		for ( const screen of ADMIN_SCREENS ) {
+			await admin.visitAdminPage( screen );
+		}
+		const names = listed( '--type=setting' ).map( ( row ) => row.object_id );
+		expect( names, 'options recorded as settings while nobody changed one (P3, Must never 5)' ).toEqual( [] );
+	} );
+} );
