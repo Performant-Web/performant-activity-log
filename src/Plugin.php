@@ -74,8 +74,9 @@ final class Plugin {
 			( new Listeners\WooOrders() )->hook();
 		}
 
-		// Every request: the export runs over admin-ajax and WP-CLI; the filter costs nothing until then.
+		// Every request: the export and the erasure run over admin-ajax and WP-CLI; the filter costs nothing until then.
 		( new PrivacyExporter() )->hook();
+		( new PrivacyEraser() )->hook();
 
 		// WP-CLI only: a web request never loads the command's class.
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
