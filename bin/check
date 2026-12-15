@@ -9,9 +9,14 @@
 #   bin/check --full     everything: ESLint on assets/js/, PHPUnit single site
 #                        and multisite, the query budget (wp profile), Plugin
 #                        Check on the distributable, every Playwright spec
+#   bin/check --large    the large fixture (tests/fixtures/large-events.php):
+#                        builds it twice on the dev site (same checksum, under
+#                        2 minutes each), empties the table again, then runs
+#                        PHPUnit's `large` group (the log screen and the prune
+#                        on 200,000 rows, SPEC §8, §9)
 #   bin/check --base REF compare against REF instead of origin/main
 #
-# Both end with the debug.log check: no notice, warning or deprecation from our
+# All end with the debug.log check: no notice, warning or deprecation from our
 # files, and no fatal error, written during the run. Prints one line per check
 # (at most 20 in all), keeps the full output in .check-logs/, and exits
 # non-zero if anything failed. In CI it also prints the failing Playwright
@@ -44,13 +49,14 @@ die() {
 }
 
 usage() {
-	sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+	sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--fast) MODE=fast ;;
 	--full) MODE=full ;;
+	--large) MODE=large ;;
 	--base)
 		[ $# -ge 2 ] || die "--base needs a git ref"
 		BASE=$2
@@ -191,10 +197,10 @@ check_eslint() {
 	fi
 }
 
-# check_phpunit NAME LOG ENV [FILTER]
+# check_phpunit NAME LOG ENV [FILTER] [OPTIONS]
 check_phpunit() {
-	local name=$1 log=$2 env=$3 filter=${4:-} cmd counts first where
-	cmd="$env vendor/bin/phpunit --colors=never"
+	local name=$1 log=$2 env=$3 filter=${4:-} options=${5:-} cmd counts first where
+	cmd="$env vendor/bin/phpunit --colors=never $options"
 	[ -n "$filter" ] && cmd="$cmd --filter '$filter'"
 	step phpunit "$log" "$cmd"
 	counts="$(grep -E '^(OK \(|Tests: |No tests executed)' "$LOGS/$log" | tail -n1 || true)"
@@ -325,6 +331,27 @@ check_plugin_check() {
 	fi
 }
 
+# The large fixture on the dev site, twice: the same checksum each time and
+# under 2 minutes each (#39). The table is emptied again however it ends.
+check_fixture() {
+	local runs checksums slow
+	# shellcheck disable=SC2016 # expands inside the stack
+	step fixture fixture.log 'set -e
+		w() { runuser -u www-data -- wp "$@"; }
+		f=wp-content/plugins/performant-activity-log/tests/fixtures/large-events.php
+		trap "w eval-file /var/www/html/$f clear --quiet" EXIT
+		w eval-file /var/www/html/$f
+		w eval-file /var/www/html/$f'
+	runs="$(grep -c '^large fixture:' "$LOGS/fixture.log" || true)"
+	checksums="$(grep '^large fixture:' "$LOGS/fixture.log" | awk '{ print $NF }' | sort -u | wc -l)"
+	slow="$(grep '^large fixture:' "$LOGS/fixture.log" | awk '$6 >= 120' | wc -l)"
+	if [ "$STATUS" = 0 ] && [ "$runs" = 2 ] && [ "$checksums" = 1 ] && [ "$slow" = 0 ]; then
+		report PASS Fixture "200,000 rows twice, same checksum: $(grep '^large fixture:' "$LOGS/fixture.log" | awk '{ print $6 " s" }' | paste -sd, - | sed 's/,/, /')" "$SECS"
+	else
+		report FAIL Fixture "runs $runs, checksums $checksums, over 2 min $slow: $(tail -n1 "$LOGS/fixture.log")" "$SECS"
+	fi
+}
+
 debug_log_size() {
 	in_stack "stat -c %s $DEBUG_LOG 2>/dev/null || echo 0" | tr -dc 0-9
 }
@@ -373,6 +400,9 @@ main() {
 		check_budget
 		check_plugin_check
 		check_e2e
+	elif [ "$MODE" = large ]; then
+		check_fixture
+		check_phpunit "PHPUnit large" phpunit-large.log "" "" "--group large"
 	else
 		local -a changed php lintable analysable js classes specs
 		mapfile -t changed < <(changed_files)
