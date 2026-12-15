@@ -16,6 +16,19 @@ test.describe( 'Log screen', () => {
 		logEvents( 'seed' );
 	} );
 
+	// A failure says which rows the table held, so an extra event names itself (#87).
+	test.afterEach( async ( {}, testInfo ) => {
+		if ( testInfo.status !== testInfo.expectedStatus ) {
+			let rows: string;
+			try {
+				rows = logEvents( 'dump' );
+			} catch ( error ) {
+				rows = `No rows: ${ String( error ) }`;
+			}
+			await testInfo.attach( 'events-table', { body: rows, contentType: 'text/plain' } );
+		}
+	} );
+
 	test( 'lists events newest first, 50 a page', async ( { admin, page } ) => {
 		await admin.visitAdminPage( SCREEN );
 		await expect( page.getByRole( 'heading', { level: 1, name: 'Activity Log' } ) ).toBeVisible();
