@@ -40,6 +40,15 @@ final class Network {
 	private array $deleting = array();
 
 	/**
+	 * Removals from a site waiting for shutdown, each with its user and the caller's site. Network
+	 * Admin → Users → Delete removes the user from each site before wpmu_delete_user(), so a
+	 * removal is only known not to be part of a deletion at the end of the request.
+	 *
+	 * @var array<int, array{user: int, site: int, event: array<string, mixed>}>
+	 */
+	private array $removals = array();
+
+	/**
 	 * Hook up. Adding the hooks costs no query.
 	 */
 	public function hook(): void {
@@ -135,20 +144,54 @@ final class Network {
 	public function user_removed( $user_id, $site_id = 0 ): void {
 		$user = isset( $this->deleting[ (int) $user_id ] ) ? false : get_userdata( (int) $user_id );
 		$site = get_site( (int) $site_id );
-		if ( $user && $site ) {
-			/* translators: 1: user login, 2: site address. */
-			$summary = sprintf( __( 'Removed %1$s from site %2$s', 'performant-activity-log' ), $user->user_login, self::url( $site ) );
-			self::record_user( 'removed_from_site', $summary, $user, $site, array() );
+		if ( ! $user || ! $site ) {
+			return;
 		}
+		/* translators: 1: user login, 2: site address. */
+		$summary = sprintf( __( 'Removed %1$s from site %2$s', 'performant-activity-log' ), $user->user_login, self::url( $site ) );
+		$removal = array(
+			'user'  => $user->ID,
+			'site'  => self::caller( (int) $site->blog_id ),
+			'event' => self::user_event( 'removed_from_site', $summary, $user, $site, array() ),
+		);
+		if ( did_action( 'shutdown' ) > 0 ) {
+			self::record_on( $removal['site'], $removal['event'] );
+			return;
+		}
+		if ( array() === $this->removals ) {
+			add_action( 'shutdown', array( $this, 'record_removals' ), 0 );
+		}
+		$this->removals[] = $removal;
 	}
 
 	/**
-	 * A user is about to be deleted from the network.
+	 * A user is about to be deleted from the network: their removals so far are part of it.
 	 *
 	 * @param mixed $user_id The user.
 	 */
 	public function user_deleting( $user_id ): void {
 		$this->deleting[ (int) $user_id ] = true;
+		$this->removals                   = array_values( array_filter( $this->removals, static fn( array $removal ): bool => (int) $user_id !== $removal['user'] ) );
+	}
+
+	/**
+	 * Record the removals that were not part of a deletion. Hooked on shutdown at 0, before the
+	 * Recorder's flush, by the first removal held.
+	 */
+	public function record_removals(): void {
+		$removals       = $this->removals;
+		$this->removals = array();
+		remove_action( 'shutdown', array( $this, 'record_removals' ), 0 );
+		try {
+			foreach ( $removals as $removal ) {
+				self::record_on( $removal['site'], $removal['event'] );
+			}
+		} catch ( \Throwable $error ) {
+			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- debugging only, as the Recorder's (P1: never break the site).
+				error_log( 'Performant Activity Log: an event was not recorded: ' . $error->getMessage() );
+			}
+		}
 	}
 
 	/**
@@ -240,19 +283,30 @@ final class Network {
 	 * @param array<string, mixed> $data    Details.
 	 */
 	private static function record_user( string $action, string $summary, \WP_User $user, ?\WP_Site $site, array $data ): void {
+		self::record_from_caller( $site ? (int) $site->blog_id : 0, self::user_event( $action, $summary, $user, $site, $data ) );
+	}
+
+	/**
+	 * A user event.
+	 *
+	 * @param string               $action  Action.
+	 * @param string               $summary Summary.
+	 * @param \WP_User             $user    The user.
+	 * @param \WP_Site|null        $site    The site it happened on, or null for the network.
+	 * @param array<string, mixed> $data    Details.
+	 * @return array<string, mixed>
+	 */
+	private static function user_event( string $action, string $summary, \WP_User $user, ?\WP_Site $site, array $data ): array {
 		if ( $site ) {
 			$data = array_merge( array( 'site_id' => (int) $site->blog_id ), $data );
 		}
-		self::record_from_caller(
-			$site ? (int) $site->blog_id : 0,
-			array(
-				'type'        => 'network',
-				'action'      => $action,
-				'summary'     => $summary,
-				'object_type' => 'user',
-				'object_id'   => $user->ID,
-				'data'        => $data,
-			)
+		return array(
+			'type'        => 'network',
+			'action'      => $action,
+			'summary'     => $summary,
+			'object_type' => 'user',
+			'object_id'   => $user->ID,
+			'data'        => $data,
 		);
 	}
 
@@ -264,13 +318,33 @@ final class Network {
 	 * @param array<string, mixed> $event   The event.
 	 */
 	private static function record_from_caller( int $site_id, array $event ): void {
+		self::record_on( self::caller( $site_id ), $event );
+	}
+
+	/**
+	 * The site the caller was on: the one before WordPress switched to $site_id, or the current one.
+	 *
+	 * @param int $site_id The site WordPress may have switched to.
+	 * @return int
+	 */
+	private static function caller( int $site_id ): int {
 		$stack  = $GLOBALS['_wp_switched_stack'] ?? array();
 		$caller = ms_is_switched() && get_current_blog_id() === $site_id && is_array( $stack ) && array() !== $stack ? (int) end( $stack ) : 0;
-		if ( $caller < 1 || $caller === $site_id ) {
+		return $caller > 0 ? $caller : get_current_blog_id();
+	}
+
+	/**
+	 * Record an event on a site; the Recorder keeps the current site.
+	 *
+	 * @param int                  $site_id The site.
+	 * @param array<string, mixed> $event   The event.
+	 */
+	private static function record_on( int $site_id, array $event ): void {
+		if ( get_current_blog_id() === $site_id ) {
 			perflog_record( $event );
 			return;
 		}
-		switch_to_blog( $caller );
+		switch_to_blog( $site_id );
 		perflog_record( $event );
 		restore_current_blog();
 	}

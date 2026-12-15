@@ -33,6 +33,14 @@ class NetworkListenerTest extends RecorderTestCase {
 		grant_super_admin( $this->admin );
 		wp_set_current_user( $this->admin );
 		$this->forget_buffer();
+		$this->forget_removals();
+	}
+
+	public function tear_down() {
+		if ( is_multisite() ) {
+			$this->forget_removals();
+		}
+		parent::tear_down();
 	}
 
 	public function test_the_listener_is_hooked_on_multisite_only() {
@@ -192,12 +200,88 @@ class NetworkListenerTest extends RecorderTestCase {
 		$this->forget_buffer();
 		switch_to_blog( $site->blog_id );
 		wp_delete_user( $user->ID );
+		$this->shutdown();
 		$rows = $this->flushed_rows();
 		restore_current_blog();
 
 		$this->assertCount( 1, $rows, 'No user deleted: the user still exists on the network.' );
 		$this->assertSame( array( 'removed_from_site', 'Removed carol from site ' . $site->domain . $site->path, 'user', (string) $user->ID, $this->admin, (int) $site->blog_id ), $this->shape( $rows[0] ) );
 		$this->assertSame( array( 'site_id' => (int) $site->blog_id ), $rows[0]['data'] );
+	}
+
+	/**
+	 * Multisite only (issue #86): Network Admin → Users → Delete removes the user from each of
+	 * their sites before it calls wpmu_delete_user().
+	 *
+	 * @group ms-required
+	 */
+	public function test_a_network_admin_deletion_removing_the_user_from_each_site_first_is_one_deleted() {
+		$this->multisite_only();
+		require_once ABSPATH . 'wp-admin/includes/ms.php';
+		$user  = self::factory()->user->create_and_get( array( 'user_login' => 'carol' ) );
+		$sites = array( $this->site(), $this->site(), $this->site() );
+		foreach ( $sites as $site ) {
+			add_user_to_blog( $site->blog_id, $user->ID, 'author' );
+		}
+		$this->forget_buffer();
+		foreach ( $sites as $site ) {
+			remove_user_from_blog( $user->ID, $site->blog_id );
+		}
+		wpmu_delete_user( $user->ID );
+		$this->shutdown();
+		$rows = $this->user_rows();
+
+		$this->assertSame( array( array( 'user', 'deleted', (string) $user->ID ) ), array_map( array( $this, 'what' ), $rows ) );
+		foreach ( $sites as $site ) {
+			switch_to_blog( $site->blog_id );
+			$there = $this->user_rows();
+			restore_current_blog();
+			$this->assertSame( array(), $there );
+		}
+	}
+
+	/**
+	 * Multisite only (issue #86): a removal on its own is recorded at shutdown, as before.
+	 *
+	 * @group ms-required
+	 */
+	public function test_a_removal_alone_is_recorded_at_shutdown_on_the_callers_site() {
+		$this->multisite_only();
+		$site = $this->site();
+		$user = self::factory()->user->create_and_get( array( 'user_login' => 'carol' ) );
+		add_user_to_blog( $site->blog_id, $user->ID, 'editor' );
+		$this->forget_buffer();
+		remove_user_from_blog( $user->ID, $site->blog_id );
+		$this->shutdown();
+		$rows = $this->user_rows();
+
+		$this->assertCount( 1, $rows );
+		$this->assertSame( array( 'removed_from_site', 'Removed carol from site ' . $site->domain . $site->path, 'user', (string) $user->ID, $this->admin, 1 ), $this->shape( $rows[0] ) );
+		$this->assertSame( array( 'site_id' => (int) $site->blog_id ), $rows[0]['data'] );
+	}
+
+	/**
+	 * Multisite only (issue #86): deleting one user keeps another user's removal.
+	 *
+	 * @group ms-required
+	 */
+	public function test_a_removal_and_another_users_deletion_in_one_request() {
+		$this->multisite_only();
+		require_once ABSPATH . 'wp-admin/includes/ms.php';
+		$site  = $this->site();
+		$alice = self::factory()->user->create();
+		$bob   = self::factory()->user->create();
+		add_user_to_blog( $site->blog_id, $alice, 'author' );
+		add_user_to_blog( $site->blog_id, $bob, 'author' );
+		$this->forget_buffer();
+		remove_user_from_blog( $alice, $site->blog_id );
+		remove_user_from_blog( $bob, $site->blog_id );
+		wpmu_delete_user( $bob );
+		$this->shutdown();
+		$what = array_map( array( $this, 'what' ), $this->user_rows() );
+		sort( $what );
+
+		$this->assertSame( array( array( 'network', 'removed_from_site', (string) $alice ), array( 'user', 'deleted', (string) $bob ) ), $what );
 	}
 
 	/**
@@ -239,12 +323,57 @@ class NetworkListenerTest extends RecorderTestCase {
 	}
 
 	/**
-	 * Write the buffer and read back the current site's `network` rows, newest first.
+	 * Run the request's shutdown, as WordPress does at its end, then write the buffer and read
+	 * back the current site's `network` rows, newest first.
 	 *
 	 * @return array<int, array<string, mixed>>
 	 */
 	private function network_rows(): array {
+		$this->shutdown();
 		return array_values( array_filter( $this->flushed_rows(), static fn( $row ) => 'network' === $row['type'] ) );
+	}
+
+	/**
+	 * The current site's `network` and `user` rows, newest first.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function user_rows(): array {
+		return array_values( array_filter( $this->flushed_rows(), static fn( $row ) => in_array( $row['type'], array( 'network', 'user' ), true ) ) );
+	}
+
+	/**
+	 * Fire shutdown. Core's output-buffer flush is unhooked, as it would close PHPUnit's buffer;
+	 * WP_UnitTestCase restores the hooks after the test.
+	 */
+	private function shutdown(): void {
+		remove_action( 'shutdown', 'wp_ob_end_flush_all', 1 );
+		do_action( 'shutdown' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's hook.
+	}
+
+	/**
+	 * Forget the removals the listener holds for shutdown, as a new request would.
+	 */
+	private function forget_removals(): void {
+		foreach ( $GLOBALS['wp_filter']['remove_user_from_blog']->callbacks ?? array() as $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof Network ) {
+					$property = new \ReflectionProperty( Network::class, 'removals' );
+					$property->setAccessible( true );
+					$property->setValue( $callback['function'][0], array() );
+				}
+			}
+		}
+	}
+
+	/**
+	 * A row's type, action and object.
+	 *
+	 * @param array<string, mixed> $row A row.
+	 * @return array<int, mixed>
+	 */
+	private function what( array $row ): array {
+		return array( $row['type'], $row['action'], $row['object_id'] );
 	}
 
 	/**
