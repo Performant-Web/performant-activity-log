@@ -21,12 +21,13 @@ final class Recorder {
 	public const MAX_EVENTS = 100;
 
 	/**
-	 * Setting names that are churn or our own writes (Must never 5): exact, prefixes, then suffixes
-	 * (locks, timestamps, schema versions). WooCommerce's own background writes are churn too (#27).
+	 * Setting names that are churn or our own writes (Must never 5): exact names, prefixes, then
+	 * suffixes (locks, timestamps, schema versions). WooCommerce's own background writes are churn
+	 * too (#27). Always applied; the Settings tab shows them under the user's own list (#49).
 	 */
-	private const IGNORED_SETTINGS       = array( 'cron', 'rewrite_rules', 'woocommerce_marketplace_suggestions' );
-	private const IGNORED_SETTING_PREFIX = '/^(?:_transient_|_site_transient_|perflog_|action_scheduler_|woocommerce_admin_|wc_admin_|wc_remote_inbox_|woocommerce_tracker_)/';
-	private const IGNORED_SETTING_SUFFIX = '/(?:_lock|_last_run|_version)$/';
+	public const IGNORED_SETTINGS         = array( 'cron', 'rewrite_rules', 'woocommerce_marketplace_suggestions' );
+	public const IGNORED_SETTING_PREFIXES = array( '_transient_', '_site_transient_', 'perflog_', 'action_scheduler_', 'woocommerce_admin_', 'wc_admin_', 'wc_remote_inbox_', 'woocommerce_tracker_' );
+	public const IGNORED_SETTING_SUFFIXES = array( '_lock', '_last_run', '_version' );
 
 	/** What type and action must look like (also what `wp performant-log list --type` accepts). */
 	public const SLUG = '/^[a-z0-9_-]{1,40}$/';
@@ -120,19 +121,32 @@ final class Recorder {
 	}
 
 	/**
-	 * The default ignore rule, hooked on perflog_ignore early so later filters can overrule it.
+	 * The default ignore rule, hooked on perflog_ignore early so later filters can overrule it: a
+	 * setting change (a `setting` event, or a WooCommerce settings tab's) whose option is churn or on
+	 * the Settings tab's ignored list.
 	 *
 	 * @param mixed                $ignore Whether to drop the event so far.
 	 * @param array<string, mixed> $event  The completed event.
 	 * @return bool
 	 */
 	public static function ignore_by_default( $ignore, array $event ): bool {
-		if ( $ignore || 'setting' !== ( $event['type'] ?? '' ) ) {
+		$type = $event['type'] ?? '';
+		if ( $ignore || ! ( 'setting' === $type || ( 'woocommerce' === $type && 'settings_changed' === ( $event['action'] ?? '' ) ) ) ) {
 			return (bool) $ignore;
 		}
 		$name = (string) ( $event['object_id'] ?? '' );
-		return in_array( $name, self::IGNORED_SETTINGS, true ) || 1 === preg_match( self::IGNORED_SETTING_PREFIX, $name )
-			|| 1 === preg_match( self::IGNORED_SETTING_SUFFIX, $name );
+		return self::is_churn( $name ) || Settings::ignores_option( $name );
+	}
+
+	/**
+	 * Whether an option name is churn or our own write, by the built-in rule alone.
+	 *
+	 * @param string $name An option name.
+	 */
+	public static function is_churn( string $name ): bool {
+		return in_array( $name, self::IGNORED_SETTINGS, true )
+			|| array() !== array_filter( self::IGNORED_SETTING_PREFIXES, fn( $prefix ) => str_starts_with( $name, $prefix ) )
+			|| array() !== array_filter( self::IGNORED_SETTING_SUFFIXES, fn( $suffix ) => str_ends_with( $name, $suffix ) );
 	}
 
 	/**

@@ -8,6 +8,7 @@
 namespace Performant\ActivityLog\Tests;
 
 use Performant\ActivityLog\Recorder;
+use Performant\ActivityLog\Settings;
 use Performant\ActivityLog\Store;
 
 require_once __DIR__ . '/RecorderTestCase.php';
@@ -16,6 +17,12 @@ require_once __DIR__ . '/RecorderTestCase.php';
  * Covers the Recorder's rules for dropping events.
  */
 class RecorderRulesTest extends RecorderTestCase {
+
+	public function tear_down() {
+		delete_option( Settings::OPTION );
+		delete_site_option( Settings::OPTION );
+		parent::tear_down();
+	}
 
 	/**
 	 * Settings that are churn or our own writes.
@@ -107,6 +114,64 @@ class RecorderRulesTest extends RecorderTestCase {
 		Recorder::flush();
 
 		$this->assertSame( 2, Store::query()['total'] );
+	}
+
+	public function test_the_ignored_settings_list_drops_matching_settings_on_top_of_the_default_rule() {
+		Settings::update( array( 'ignored_options' => "my_cache_*\nexact.name" ) );
+
+		foreach ( array( 'my_cache_x', 'my_cache_', 'exact.name', '_transient_feed_abc', 'my_other', 'exact_name', 'x_my_cache_y' ) as $name ) {
+			perflog_record( $this->setting( $name ) );
+		}
+
+		$this->assertSame( array( 'x_my_cache_y', 'exact_name', 'my_other' ), array_column( $this->flushed_rows(), 'object_id' ) );
+	}
+
+	public function test_the_ignored_settings_list_applies_to_woocommerce_settings_changes() {
+		Settings::update( array( 'ignored_options' => 'woocommerce_store_*' ) );
+		$woo = array(
+			'type'      => 'woocommerce',
+			'action'    => 'settings_changed',
+			'object_id' => 'woocommerce_store_city',
+			'summary'   => 'Changed WooCommerce setting woocommerce_store_city',
+		);
+		perflog_record( $woo );
+		perflog_record( array_merge( $woo, array( 'object_id' => 'woocommerce_currency' ) ) );
+		// Other event types are not matched against the list (filter only).
+		perflog_record( $this->recordable( 'Content', array( 'object_id' => 'woocommerce_store_x' ) ) );
+
+		$this->assertSame( array( 'woocommerce_store_x', 'woocommerce_currency' ), array_column( $this->flushed_rows(), 'object_id' ) );
+	}
+
+	public function test_perflog_ignore_can_keep_a_setting_the_list_would_drop() {
+		Settings::update( array( 'ignored_options' => 'my_cache_*' ) );
+		add_filter( 'perflog_ignore', '__return_false' );
+		perflog_record( $this->setting( 'my_cache_x' ) );
+
+		$this->assertCount( 1, $this->flushed_rows() );
+	}
+
+	public function test_a_real_option_change_on_the_list_records_nothing_unless_the_filter_keeps_it() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		Settings::update( array( 'ignored_options' => 'my_cache_*' ) );
+		$this->forget_buffer();
+
+		update_option( 'my_cache_x', 'one' );
+		update_option( 'my_other', 'one' );
+		$this->assertSame( array( 'my_other' ), array_column( $this->flushed_rows(), 'object_id' ) );
+
+		add_filter( 'perflog_ignore', '__return_false' );
+		update_option( 'my_cache_x', 'two' );
+		$this->assertSame( 'my_cache_x', $this->flushed_rows()[0]['object_id'] );
+	}
+
+	public function test_saving_the_ignored_settings_is_not_itself_logged() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->forget_buffer();
+
+		Settings::update( array( 'ignored_options' => 'my_cache_*' ) );
+		Settings::update( array( 'ignored_options' => "my_cache_*\nother_*" ) );
+
+		$this->assertSame( array(), $this->flushed_rows() );
 	}
 
 	public function test_events_past_the_cap_are_counted_in_one_overflow_event() {

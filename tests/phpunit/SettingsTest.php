@@ -131,9 +131,85 @@ class SettingsTest extends WP_UnitTestCase {
 				'retention_days'   => 1,
 				'max_rows'         => 1000,
 				'dashboard_widget' => 0,
+				'ignored_options'  => array(),
 			),
 			Settings::all()
 		);
+	}
+
+	public function test_ignored_options_are_saved_one_per_line_and_bad_lines_are_dropped_with_an_error(): void {
+		$this->assertSame( array(), Settings::ignored_options(), 'Empty by default.' );
+
+		$errors = Settings::update(
+			array( 'ignored_options' => "my_cache_*\r\n  spaced.name-2  \n\nBad Name\nno/slash\n" . str_repeat( 'a', 192 ) . "\n" . str_repeat( 'b', 191 ) . "\nmy_cache_*" )
+		);
+
+		$this->assertSame( array( 'my_cache_*', 'spaced.name-2', str_repeat( 'b', 191 ) ), Settings::ignored_options() );
+		$this->assertSame( array( 'ignored_options' ), array_keys( $errors ) );
+		$this->assertStringContainsString( '3 lines were not saved', $errors['ignored_options'] );
+
+		$this->assertSame( array(), Settings::update( array( 'ignored_options' => '' ) ), 'An empty field is valid.' );
+		$this->assertSame( array(), Settings::ignored_options() );
+	}
+
+	public function test_ignored_options_keep_the_first_200_lines(): void {
+		$lines  = array_map( static fn( $i ) => "option_{$i}", range( 1, 201 ) );
+		$errors = Settings::update( array( 'ignored_options' => implode( "\n", $lines ) ) );
+
+		$this->assertSame( array_slice( $lines, 0, 200 ), Settings::ignored_options() );
+		$this->assertStringContainsString( 'first 200', $errors['ignored_options'] );
+	}
+
+	public function test_a_broken_stored_list_reads_as_its_valid_names(): void {
+		$this->store( array( 'ignored_options' => array( 'good_*', 'Bad Name', 7, array( 'x' ) ) ) );
+		$this->assertSame( array( 'good_*' ), Settings::ignored_options() );
+
+		$this->store( array( 'ignored_options' => 'not a list' ) );
+		$this->assertSame( array(), Settings::ignored_options() );
+	}
+
+	public function test_ignores_option_matches_whole_names_with_star_as_any_run(): void {
+		Settings::update( array( 'ignored_options' => "my_cache_*\n*_tmp\na.b" ) );
+
+		foreach ( array( 'my_cache_', 'my_cache_x.y', 'x_tmp', '_tmp', 'a.b' ) as $name ) {
+			$this->assertTrue( Settings::ignores_option( $name ), $name );
+		}
+		foreach ( array( 'my_cachex', 'x_my_cache_y', 'x_tmp_', 'axb', 'a.bc' ) as $name ) {
+			$this->assertFalse( Settings::ignores_option( $name ), $name );
+		}
+	}
+
+	public function test_the_tab_shows_the_ignored_settings_field_and_the_built_in_rule(): void {
+		Settings::update( array( 'ignored_options' => "my_cache_*\nother_option" ) );
+		$_GET = array(
+			'page' => LogScreen::SLUG,
+			'tab'  => 'settings',
+		);
+
+		$html = $this->render();
+
+		$this->assertMatchesRegularExpression( '/<textarea[^>]*name="ignored_options"[^>]*>my_cache_\*\nother_option<\/textarea>/', $html );
+		$this->assertStringContainsString( 'Always ignored', $html );
+		foreach ( array( 'cron', 'rewrite_rules', '_transient_*', 'perflog_*', 'action_scheduler_*', '*_lock', '*_last_run', '*_version' ) as $name ) {
+			$this->assertStringContainsString( '<code>' . $name . '</code>', $html );
+		}
+	}
+
+	public function test_save_posts_the_ignored_settings_and_reports_bad_lines_on_the_screen(): void {
+		$_POST    = array( 'ignored_options' => "my_cache_*\nBad <b>Name</b>" );
+		$_REQUEST = array( '_wpnonce' => wp_create_nonce( SettingsScreen::SAVE_ACTION ) );
+		$this->redirect_after( array( $this->screen, 'save' ) );
+		$_GET = array(
+			'page'             => LogScreen::SLUG,
+			'tab'              => 'settings',
+			'settings-updated' => 'true',
+		);
+
+		$html = $this->render();
+
+		$this->assertSame( array( 'my_cache_*' ), Settings::ignored_options() );
+		$this->assertStringContainsString( 'notice-error', $html );
+		$this->assertStringContainsString( '1 line was not saved', $html );
 	}
 
 	public function test_save_stores_the_values_and_redirects_with_the_success_notice(): void {
@@ -290,6 +366,15 @@ class SettingsTest extends WP_UnitTestCase {
 			'max_rows'       => $rows,
 		);
 		$_REQUEST = array( '_wpnonce' => wp_create_nonce( SettingsScreen::SAVE_ACTION ) );
+		return $this->redirect_after( array( $this->screen, 'save' ) );
+	}
+
+	/**
+	 * Run a callable that redirects, and return where it redirected.
+	 *
+	 * @param callable $call The callable.
+	 */
+	private function redirect_after( callable $call ): string {
 		$location = '';
 		$stop     = static function ( $to ) use ( &$location ) {
 			$location = $to;
@@ -297,8 +382,8 @@ class SettingsTest extends WP_UnitTestCase {
 		};
 		add_filter( 'wp_redirect', $stop );
 		try {
-			$this->screen->save();
-			$this->fail( 'save() should redirect.' );
+			$call();
+			$this->fail( 'It should redirect.' );
 		} catch ( \RuntimeException $e ) {
 			$this->assertSame( 'redirected', $e->getMessage() );
 		} finally {

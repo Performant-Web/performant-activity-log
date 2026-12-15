@@ -1,12 +1,14 @@
 <?php
 /**
- * Tools → Activity Log → Settings: the retention fields (F3) and the Dashboard widget switch (F2).
+ * Tools → Activity Log → Settings: the retention fields (F3), the Dashboard widget switch (F2) and
+ * the ignored settings (Must never 5).
  *
  * @package Performant\ActivityLog
  */
 
 namespace Performant\ActivityLog\Admin;
 
+use Performant\ActivityLog\Recorder;
 use Performant\ActivityLog\Settings;
 
 /**
@@ -61,8 +63,8 @@ final class SettingsScreen {
 		$input = array();
 		foreach ( array_keys( Settings::DEFAULTS ) as $key ) {
 			if ( isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ) {
-				// Settings::update() accepts digits only, so nothing else needs sanitising here.
-				$input[ $key ] = sanitize_text_field( wp_unslash( $_POST[ $key ] ) );
+				// Settings::update() accepts digits, or names of a-z 0-9 _ - * . one per line, only.
+				$input[ $key ] = sanitize_textarea_field( wp_unslash( $_POST[ $key ] ) );
 			}
 		}
 		$errors = Settings::update( $input );
@@ -100,7 +102,10 @@ final class SettingsScreen {
 			</table>
 			<p class="description"><?php esc_html_e( 'These limits apply once the daily clean-up is added. Until then, no events are removed.', 'performant-activity-log' ); ?></p>
 			<table class="form-table" role="presentation">
-				<?php $this->switch_field( 'dashboard_widget', __( 'Dashboard', 'performant-activity-log' ), __( 'Show recent activity on the Dashboard', 'performant-activity-log' ), $values['dashboard_widget'], $editable ); ?>
+				<?php
+				$this->switch_field( 'dashboard_widget', __( 'Dashboard', 'performant-activity-log' ), __( 'Show recent activity on the Dashboard', 'performant-activity-log' ), $values['dashboard_widget'], $editable );
+				$this->ignored_field( $values['ignored_options'], $editable );
+				?>
 			</table>
 			<?php
 			if ( $editable ) {
@@ -128,7 +133,7 @@ final class SettingsScreen {
 			__( 'From %1$s to %2$s. Default: %3$s.', 'performant-activity-log' ),
 			number_format_i18n( $min ),
 			number_format_i18n( $max ),
-			number_format_i18n( Settings::DEFAULTS[ $key ] )
+			number_format_i18n( (int) Settings::DEFAULTS[ $key ] )
 		);
 		printf(
 			'<tr><th scope="row"><label for="%1$s">%2$s</label></th><td><input type="number" class="small-text" id="%1$s" name="%3$s" value="%4$d" min="%5$d" max="%6$d" step="1" aria-describedby="%1$s-range"%7$s /> %8$s<p class="description" id="%1$s-range">%9$s</p></td></tr>',
@@ -164,6 +169,37 @@ final class SettingsScreen {
 			checked( 1, $value, false ),
 			$editable ? '' : ' disabled',
 			esc_html( $label )
+		);
+	}
+
+	/**
+	 * Print the ignored settings as a form-table row: one name per line, then the built-in rule,
+	 * read-only and built from the Recorder's own lists so the text never drifts from the rule.
+	 *
+	 * @param string[] $names    The saved names.
+	 * @param bool     $editable False to print it read-only.
+	 */
+	private function ignored_field( array $names, bool $editable ): void {
+		$code = static fn( string $name ): string => '<code>' . esc_html( $name ) . '</code>';
+		$rule = array_merge(
+			Recorder::IGNORED_SETTINGS,
+			array_map( static fn( $prefix ) => $prefix . '*', Recorder::IGNORED_SETTING_PREFIXES ),
+			array_map( static fn( $suffix ) => '*' . $suffix, Recorder::IGNORED_SETTING_SUFFIXES )
+		);
+		$help = sprintf(
+			/* translators: %s: the most names accepted. */
+			__( 'Changes to these settings are not logged. One option name per line; * matches any characters, as in my_plugin_cache_*. Up to %s names.', 'performant-activity-log' ),
+			number_format_i18n( Settings::MAX_IGNORED )
+		);
+		$label = __( 'Always ignored, as churn or this plugin\'s own writes:', 'performant-activity-log' );
+		printf(
+			'<tr><th scope="row"><label for="perflog-ignored-options">%1$s</label></th><td><textarea id="perflog-ignored-options" name="ignored_options" class="large-text code" rows="5" spellcheck="false" aria-describedby="perflog-ignored-options-help perflog-ignored-options-rule"%2$s>%3$s</textarea><p class="description" id="perflog-ignored-options-help">%4$s</p><p class="description" id="perflog-ignored-options-rule">%5$s %6$s</p></td></tr>',
+			esc_html__( 'Ignored settings', 'performant-activity-log' ),
+			$editable ? '' : ' readonly',
+			esc_textarea( implode( "\n", $names ) ),
+			esc_html( $help ),
+			esc_html( $label ),
+			wp_kses( implode( ', ', array_map( $code, $rule ) ), array( 'code' => array() ) )
 		);
 	}
 }

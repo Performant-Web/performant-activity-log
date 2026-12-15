@@ -1,5 +1,5 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { resetSettings } from './utils/debug-log';
+import { performantLogList, resetSettings, wpCli } from './utils/debug-log';
 
 // Tools → Activity Log → Settings (#30): the retention fields, saved with WordPress's notice, on a
 // tab of the log screen, not a new menu item.
@@ -51,7 +51,35 @@ test.describe( 'Settings screen', () => {
 		await page.keyboard.press( 'Tab' );
 		await expect( page.getByLabel( 'Show recent activity on the Dashboard' ) ).toBeFocused();
 		await page.keyboard.press( 'Tab' );
+		await expect( page.getByLabel( 'Ignored settings', { exact: true } ) ).toBeFocused();
+		await page.keyboard.press( 'Tab' );
 		await expect( page.getByRole( 'button', { name: 'Save Changes' } ) ).toBeFocused();
+	} );
+
+	test( 'a name added to Ignored settings is not logged when that option changes (#49)', async ( { admin, page } ) => {
+		// Names unique to this run, so events from an earlier run cannot answer for this one.
+		const run = String( Date.now() );
+		const ignored = `e2e_ignored_${ run }`;
+		const kept = `e2e_kept_${ run }`;
+
+		await admin.visitAdminPage( SETTINGS );
+		await expect( page.getByText( 'Always ignored' ) ).toContainText( '_transient_*' );
+		await page.getByLabel( 'Ignored settings', { exact: true } ).fill( 'e2e_ignored_*' );
+		await page.getByRole( 'button', { name: 'Save Changes' } ).click();
+		await expect( page.locator( '.notice-success' ) ).toContainText( 'Settings saved.' );
+		await expect( page.getByLabel( 'Ignored settings', { exact: true } ) ).toHaveValue( 'e2e_ignored_*' );
+
+		try {
+			wpCli( `option update ${ ignored } one` );
+			wpCli( `option update ${ kept } one` );
+
+			const rows = JSON.parse( performantLogList( [ '--type=setting', '--format=json' ] ) ) as { object_id: string }[];
+			const names = rows.map( ( row ) => row.object_id );
+			expect( names ).toContain( kept );
+			expect( names ).not.toContain( ignored );
+		} finally {
+			wpCli( `option delete ${ ignored } ${ kept }` );
+		}
 	} );
 
 	test( 'no new admin menu item: the tab lives under Tools → Activity Log', async ( { admin, page } ) => {
