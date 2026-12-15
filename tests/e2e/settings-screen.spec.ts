@@ -46,6 +46,8 @@ test.describe( 'Settings screen', () => {
 		await page.keyboard.press( 'Tab' );
 		await expect( page.getByLabel( 'Keep at most', { exact: true } ) ).toBeFocused();
 		await page.keyboard.press( 'Tab' );
+		await expect( page.getByLabel( 'Show recent activity on the Dashboard' ) ).toBeFocused();
+		await page.keyboard.press( 'Tab' );
 		await expect( page.getByRole( 'button', { name: 'Save Changes' } ) ).toBeFocused();
 	} );
 

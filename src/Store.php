@@ -239,6 +239,26 @@ KEY object (object_type,object_id)
 	}
 
 	/**
+	 * The newest events of this site, `data` decoded, in one query: rows only, no count. Null when
+	 * the query fails, as when the table is missing; nothing is printed or logged.
+	 *
+	 * @param int $limit How many, 1 to 100.
+	 * @return array<int, array<string, mixed>>|null
+	 */
+	public static function recent( int $limit ): ?array {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- StoreQuery prepares it.
+		$rows   = $wpdb->get_results( StoreQuery::rows_sql( self::table(), array( 'per_page' => $limit ) ), ARRAY_A );
+		$failed = '' !== (string) $wpdb->last_error;
+		$wpdb->suppress_errors( $suppressed );
+		if ( $failed || ! is_array( $rows ) ) {
+			return null;
+		}
+		return array_map( array( self::class, 'decode' ), $rows );
+	}
+
+	/**
 	 * The users who have events on this site, as user ID => their labels, in one query. A user ID
 	 * can have more than one label: user 0 is WP-CLI, Cron and System, and a user may be renamed.
 	 *

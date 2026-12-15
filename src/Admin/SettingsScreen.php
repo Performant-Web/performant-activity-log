@@ -1,6 +1,6 @@
 <?php
 /**
- * Tools → Activity Log → Settings: the retention fields (F3).
+ * Tools → Activity Log → Settings: the retention fields (F3) and the Dashboard widget switch (F2).
  *
  * @package Performant\ActivityLog
  */
@@ -99,6 +99,9 @@ final class SettingsScreen {
 				?>
 			</table>
 			<p class="description"><?php esc_html_e( 'These limits apply once the daily clean-up is added. Until then, no events are removed.', 'performant-activity-log' ); ?></p>
+			<table class="form-table" role="presentation">
+				<?php $this->switch_field( 'dashboard_widget', __( 'Dashboard', 'performant-activity-log' ), __( 'Show recent activity on the Dashboard', 'performant-activity-log' ), $values['dashboard_widget'], $editable ); ?>
+			</table>
 			<?php
 			if ( $editable ) {
 				submit_button();
@@ -138,6 +141,29 @@ final class SettingsScreen {
 			$editable ? '' : ' readonly',
 			esc_html( $unit ),
 			esc_html( $range )
+		);
+	}
+
+	/**
+	 * Print one on/off switch as a form-table row. The hidden 0 comes first, so an unticked box
+	 * still sends the field and is saved as off.
+	 *
+	 * @param string $key      The field's name, a Settings key.
+	 * @param string $heading  The row's heading.
+	 * @param string $label    The checkbox's label.
+	 * @param int    $value    The current value, 0 or 1.
+	 * @param bool   $editable False to print it read-only.
+	 */
+	private function switch_field( string $key, string $heading, string $label, int $value, bool $editable ): void {
+		$id = 'perflog-' . str_replace( '_', '-', $key );
+		printf(
+			'<tr><th scope="row">%1$s</th><td><input type="hidden" name="%2$s" value="0" /><label for="%3$s"><input type="checkbox" id="%3$s" name="%2$s" value="1"%4$s%5$s /> %6$s</label></td></tr>',
+			esc_html( $heading ),
+			esc_attr( $key ),
+			esc_attr( $id ),
+			checked( 1, $value, false ),
+			$editable ? '' : ' disabled',
+			esc_html( $label )
 		);
 	}
 }

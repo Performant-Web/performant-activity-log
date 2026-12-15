@@ -8,7 +8,7 @@ An event flows one way: a listener (or another plugin, through `perflog_record()
 `Recorder::record()`, which validates it, fills in who, when and where, masks `data` with `Masker`,
 applies `perflog_ignore` and buffers it in memory. The first buffered event hooks `Recorder::flush()`
 on `shutdown`, which writes the whole buffer with one `Store::insert_many()`. Nothing is written
-before `shutdown`. Reading goes the other way: `Store::query()` and `Store::users()`, with the SQL
+before `shutdown`. Reading goes the other way: `Store::query()`, `Store::recent()` and `Store::users()`, with the SQL
 built by `StoreQuery`.
 
 Details of each class are in [SPEC §7](../SPEC.md#7-design); this file is only the map.
@@ -17,7 +17,7 @@ Details of each class are in [SPEC §7](../SPEC.md#7-design); this file is only 
 | --- | --- | --- | --- |
 | `Plugin` | Hooks everything up, once. | `boot()` on `plugins_loaded`; fires `perflog_loaded`. | `tests/phpunit/PluginLoadsTest.php`, `tests/e2e/smoke.spec.ts` |
 | `Recorder` | The only way into the log: validates, fills in, masks, filters and buffers events; writes them at shutdown. | `record()`, `collapse()`, `flush()` on `shutdown`; filters `perflog_ignore`, `perflog_ip`. | `tests/phpunit/RecorderTest.php`, `tests/phpunit/RecorderRulesTest.php` |
-| `Store` | The `perflog_events` table: install, write, read. | `install()`, `maybe_upgrade()` on `admin_init`, `exists()`, `insert_many()`, `bump()`, `query()`, `users()`. | `tests/phpunit/StoreTest.php` |
+| `Store` | The `perflog_events` table: install, write, read. | `install()`, `maybe_upgrade()` on `admin_init`, `exists()`, `insert_many()`, `bump()`, `query()`, `recent()`, `users()`. | `tests/phpunit/StoreTest.php` |
 | `StoreQuery` | Builds the read SQL from filter arguments; runs nothing. | `rows_sql()`, `count_sql()`, `users_sql()`: strings. | `tests/phpunit/StoreQueryTest.php` |
 | `Masker` | Replaces secret values with `[masked]` before an event is buffered. | `is_sensitive_key()`, `looks_secret()`, `mask_value()`, `mask_array()`; filters `perflog_sensitive_patterns`, `perflog_sensitive_options`. | `tests/phpunit/MaskerTest.php` |
 | `Settings` | The typed settings: defaults, validation, reading and saving one option. | `all()`, `get()`, `update()`: error messages per rejected field. | `tests/phpunit/SettingsTest.php`, `tests/e2e/settings-screen.spec.ts` |
