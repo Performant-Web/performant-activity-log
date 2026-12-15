@@ -122,3 +122,8 @@
 .perflog .form-table input[type="number"] {
 	inline-size: 8em;
 }
+
+/* Support tab: wp-admin's .button sets display, which would show the button before its script runs. */
+.perflog-copy[hidden] {
+	display: none;
+}

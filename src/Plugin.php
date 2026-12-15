@@ -34,6 +34,8 @@ final class Plugin {
 		if ( is_admin() ) {
 			( new Admin\LogScreen() )->hook();
 			( new Admin\SettingsScreen() )->hook();
+			// Its script loads on the Support tab only; the block is built only when the tab is open.
+			( new Admin\SupportScreen() )->hook();
 			// Registers on the Dashboard only when switched on (F2): off, it adds no query (SPEC §8).
 			( new Admin\DashboardWidget() )->hook();
 			// Users → Profile only: show_user_profile fires on no other screen (SPEC §8).

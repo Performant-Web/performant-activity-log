@@ -10,7 +10,8 @@ namespace Performant\ActivityLog\Admin;
 use Performant\ActivityLog\Store;
 
 /**
- * The log screen, server-rendered, with Log and Settings tabs (SettingsScreen prints the second).
+ * The log screen, server-rendered, with Log, Settings and Support tabs (SettingsScreen and
+ * SupportScreen print the other two).
  * The Log tab: LogFilters above, LogTable, then WordPress's paging links. Four
  * queries a view (the table check, the rows, the count, the user list; SPEC §8). When the table is
  * missing, this screen alone shows a notice with Repair (Must never 6). Hooked in the admin only;
@@ -99,10 +100,12 @@ final class LogScreen {
 		}
 		echo '<div class="wrap perflog">';
 		printf( '<h1>%s</h1>', esc_html__( 'Activity Log', 'performant-activity-log' ) );
-		$settings = SettingsScreen::is_current();
-		$this->render_tabs( $settings );
-		if ( $settings ) {
+		$tab = SettingsScreen::is_current() ? SettingsScreen::TAB : ( SupportScreen::is_current() ? SupportScreen::TAB : '' );
+		$this->render_tabs( $tab );
+		if ( SettingsScreen::TAB === $tab ) {
 			( new SettingsScreen() )->render();
+		} elseif ( SupportScreen::TAB === $tab ) {
+			( new SupportScreen() )->render();
 		} elseif ( Store::exists() ) {
 			$this->render_log();
 		} else {
@@ -112,14 +115,15 @@ final class LogScreen {
 	}
 
 	/**
-	 * Print the Log and Settings tabs, WordPress's nav-tab-wrapper.
+	 * Print the Log, Settings and Support tabs, WordPress's nav-tab-wrapper.
 	 *
-	 * @param bool $settings Whether the Settings tab is the current one.
+	 * @param string $tab The current tab's `tab` value, '' for the Log.
 	 */
-	private function render_tabs( bool $settings ): void {
+	private function render_tabs( string $tab ): void {
 		$tabs = array(
-			array( LogFilters::url(), __( 'Log', 'performant-activity-log' ), ! $settings ),
-			array( SettingsScreen::url(), __( 'Settings', 'performant-activity-log' ), $settings ),
+			array( LogFilters::url(), __( 'Log', 'performant-activity-log' ), '' === $tab ),
+			array( SettingsScreen::url(), __( 'Settings', 'performant-activity-log' ), SettingsScreen::TAB === $tab ),
+			array( SupportScreen::url(), __( 'Support', 'performant-activity-log' ), SupportScreen::TAB === $tab ),
 		);
 		echo '<nav class="nav-tab-wrapper">';
 		foreach ( $tabs as [ $url, $label, $current ] ) {
@@ -215,7 +219,16 @@ final class LogScreen {
 	private function render_missing(): void {
 		?>
 		<div class="notice notice-error inline perflog-missing">
-			<p><?php esc_html_e( 'The log table is missing. Repair creates it again; your settings are kept.', 'performant-activity-log' ); ?></p>
+			<p>
+				<?php esc_html_e( 'The log table is missing. Repair creates it again; your settings are kept.', 'performant-activity-log' ); ?>
+				<?php
+				printf(
+					/* translators: %s: a link, "Copy diagnostics", to the Support tab. */
+					esc_html__( 'If it stays missing, %s for support.', 'performant-activity-log' ),
+					sprintf( '<a href="%s">%s</a>', esc_url( SupportScreen::url() ), esc_html__( 'Copy diagnostics', 'performant-activity-log' ) )
+				);
+				?>
+			</p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="<?php echo esc_attr( self::REPAIR_ACTION ); ?>" />
 				<?php wp_nonce_field( self::REPAIR_ACTION ); ?>
