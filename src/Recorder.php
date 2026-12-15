@@ -29,6 +29,9 @@ final class Recorder {
 	public const IGNORED_SETTING_PREFIXES = array( '_transient_', '_site_transient_', 'perflog_', 'action_scheduler_', 'woocommerce_admin_', 'wc_admin_', 'wc_remote_inbox_', 'woocommerce_tracker_' );
 	public const IGNORED_SETTING_SUFFIXES = array( '_lock', '_last_run', '_version' );
 
+	/** The last failed write on this site, shown on its log screen until dismissed: ts (UTC), dropped, message. Not autoloaded. */
+	public const WRITE_ERROR_OPTION = 'perflog_write_error';
+
 	/** What type and action must look like (also what `wp performant-log list --type` accepts). */
 	public const SLUG = '/^[a-z0-9_-]{1,40}$/';
 
@@ -98,9 +101,13 @@ final class Recorder {
 	}
 
 	/**
-	 * Write the buffer in one query. Hooked on shutdown by the first buffered event.
+	 * Write the buffer in one query. Hooked on shutdown by the first buffered event. Events the
+	 * database refused are noted for the log screen (note_failure()).
 	 */
 	public static function flush(): void {
+		// Each buffered event, each collapsed event (one bump each) and the one overflow event.
+		$pending = count( self::$buffer ) + count( self::$collapsed ) + ( self::$overflow > 0 ? 1 : 0 );
+		$reason  = '';
 		try {
 			$events = self::$buffer;
 			if ( self::$overflow > 0 ) {
@@ -111,13 +118,16 @@ final class Recorder {
 			self::$overflow  = 0;
 			self::$collapsed = array();
 			remove_action( 'shutdown', array( self::class, 'flush' ) );
-			Store::insert_many( $events );
+			$pending -= Store::insert_many( $events );
 			foreach ( $collapsed as $item ) {
-				Store::bump( self::COLLAPSE_MATCH, $item['seconds'], $item['event'], $item['summary'] );
+				$pending -= Store::bump( self::COLLAPSE_MATCH, $item['seconds'], $item['event'], $item['summary'] ) ? 1 : 0;
 			}
+			$reason = Store::write_error();
 		} catch ( \Throwable $error ) {
 			self::report( $error );
+			$reason = $error->getMessage();
 		}
+		self::note_failure( $pending, $reason );
 	}
 
 	/**
@@ -296,7 +306,39 @@ final class Recorder {
 	}
 
 	/**
-	 * Note a failure in the PHP error log, only when debugging. Never shown, never stored.
+	 * Keep events the database refused for the log screen (SPEC §3 P4): one option write, summing the
+	 * count, and only after a failure. When the table is missing, nothing: Repair shows that (SPEC §7).
+	 *
+	 * @param int    $dropped Events not written by this flush.
+	 * @param string $reason  The database's error or the exception's message.
+	 */
+	private static function note_failure( int $dropped, string $reason ): void {
+		if ( $dropped < 1 ) {
+			return;
+		}
+		try {
+			if ( ! Store::exists() ) {
+				return;
+			}
+			$previous = get_option( self::WRITE_ERROR_OPTION );
+			$before   = is_array( $previous ) ? max( 0, (int) ( $previous['dropped'] ?? 0 ) ) : 0;
+			$message  = Masker::mask_value( 'message', wp_check_invalid_utf8( $reason, true ) );
+			update_option(
+				self::WRITE_ERROR_OPTION,
+				array(
+					'ts'      => gmdate( 'Y-m-d H:i:s' ),
+					'dropped' => $before + $dropped,
+					'message' => mb_substr( is_string( $message ) ? $message : Masker::MASK, 0, 255, 'UTF-8' ),
+				),
+				false
+			);
+		} catch ( \Throwable $error ) {
+			self::report( $error );
+		}
+	}
+
+	/**
+	 * Note a failure in the PHP error log, only when debugging. A failed write is also kept by note_failure().
 	 *
 	 * @param \Throwable $error The failure.
 	 */

@@ -118,6 +118,9 @@ class LogScreenBudgetTest extends StoreTestCase {
 		$queries = 0;
 		$times   = array();
 		$html    = '';
+		// A real request loads the autoloaded options while WordPress boots, before any screen; on
+		// multisite the test's object cache can start without them, which is not the screen's query.
+		wp_load_alloptions();
 		for ( $run = 0; $run <= self::RUNS; $run++ ) {
 			$before = $wpdb->num_queries;
 			$start  = hrtime( true );

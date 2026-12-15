@@ -16,8 +16,8 @@ Details of each class are in [SPEC §7](../SPEC.md#7-design); this file is only 
 | Class | What it does | Takes and gives | Tests |
 | --- | --- | --- | --- |
 | `Plugin` | Hooks everything up, once. | `boot()` on `plugins_loaded`; fires `perflog_loaded`. | `tests/phpunit/PluginLoadsTest.php`, `tests/e2e/smoke.spec.ts` |
-| `Recorder` | The only way into the log: validates, fills in, masks, filters and buffers events; writes them at shutdown. | `record()`, `collapse()`, `flush()` on `shutdown`; filters `perflog_ignore`, `perflog_ip`. | `tests/phpunit/RecorderTest.php`, `tests/phpunit/RecorderRulesTest.php` |
-| `Store` | The `perflog_events` table: install, write, read. | `install()`, `maybe_upgrade()` on `admin_init`, `exists()`, `insert_many()`, `bump()`, `query()`, `recent()`, `users()`. | `tests/phpunit/StoreTest.php` |
+| `Recorder` | The only way into the log: validates, fills in, masks, filters and buffers events; writes them at shutdown. | `record()`, `collapse()`, `flush()` on `shutdown` (a refused write goes to the `perflog_write_error` option); filters `perflog_ignore`, `perflog_ip`. | `tests/phpunit/RecorderTest.php`, `tests/phpunit/RecorderRulesTest.php` |
+| `Store` | The `perflog_events` table: install, write, read. | `install()`, `maybe_upgrade()` on `admin_init`, `exists()`, `insert_many()`, `bump()`, `write_error()`, `query()`, `recent()`, `users()`. | `tests/phpunit/StoreTest.php` |
 | `StoreQuery` | Builds the read SQL from filter arguments; runs nothing. | `rows_sql()`, `count_sql()`, `users_sql()`: strings. | `tests/phpunit/StoreQueryTest.php` |
 | `Masker` | Replaces secret values with `[masked]` before an event is buffered. | `is_sensitive_key()`, `looks_secret()`, `mask_value()`, `mask_array()`; filters `perflog_sensitive_patterns`, `perflog_sensitive_options`. | `tests/phpunit/MaskerTest.php` |
 | `Settings` | The typed settings: defaults, validation, reading and saving one option. | `all()`, `get()`, `update()`: error messages per rejected field. | `tests/phpunit/SettingsTest.php`, `tests/e2e/settings-screen.spec.ts` |

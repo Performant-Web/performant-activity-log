@@ -3,14 +3,19 @@
  * Test-only: the events table for tests/e2e/log-screen.spec.ts. Run with
  * `wp eval-file <this file> seed|drop|dump`.
  *
- * - seed: empty the table (creating it if needed), then write 55 known events through Store::insert_many().
+ * - seed: forget any failed write, empty the table (creating it if needed), then write 55 known events
+ *   through Store::insert_many().
  * - drop: drop the table, as a broken install would.
  * - dump: print the row count, then the rows one per line, newest id first: the
  *   report shows only the first lines, and a row written after the seed has the highest id.
+ * - fail: record two events and flush them with the database refusing our INSERT (an unknown column),
+ *   so the log screen shows the failed-write notice.
+ * - error: print yes when a failed write is stored (perflog_write_error), else no.
  *
  * @package Performant\ActivityLog
  */
 
+use Performant\ActivityLog\Recorder;
 use Performant\ActivityLog\Store;
 
 global $wpdb;
@@ -31,10 +36,37 @@ if ( 'dump' === $perflog_action ) {
 	return;
 }
 
-if ( 'seed' !== $perflog_action ) {
-	WP_CLI::error( 'Usage: wp eval-file log-events.php seed|drop|dump' );
+if ( 'error' === $perflog_action ) {
+	WP_CLI::line( is_array( get_option( Recorder::WRITE_ERROR_OPTION ) ) ? 'yes' : 'no' );
+	return;
 }
 
+if ( 'fail' === $perflog_action ) {
+	foreach ( array( 'Lost one', 'Lost two' ) as $perflog_summary ) {
+		perflog_record(
+			array(
+				'type'    => 'content',
+				'action'  => 'updated',
+				'summary' => $perflog_summary,
+			)
+		);
+	}
+	add_filter(
+		'query',
+		static function ( $sql ) {
+			$insert = 'INSERT INTO `' . Store::table() . '` (ts,';
+			return str_starts_with( (string) $sql, $insert ) ? str_replace( '(ts,', '(no_such_column,', (string) $sql ) : $sql;
+		}
+	);
+	Recorder::flush();
+	return;
+}
+
+if ( 'seed' !== $perflog_action ) {
+	WP_CLI::error( 'Usage: wp eval-file log-events.php seed|drop|dump|fail|error' );
+}
+
+delete_option( Recorder::WRITE_ERROR_OPTION );
 Store::install();
 $wpdb->query( 'TRUNCATE TABLE ' . Store::table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
 

@@ -25,6 +25,13 @@ final class Store {
 	 */
 	private static string $install_error = '';
 
+	/**
+	 * The database's error from the last write that wrote fewer rows than it was given.
+	 *
+	 * @var string
+	 */
+	private static string $write_error = '';
+
 	/** Column => maximum length in characters, for the string columns of an event row. */
 	private const STRING_COLUMNS = array(
 		'ts'          => 19,
@@ -108,6 +115,13 @@ KEY object (object_type,object_id)
 	}
 
 	/**
+	 * The database's error from the last failed insert_many(); '' when none failed or it gave none.
+	 */
+	public static function write_error(): string {
+		return self::$write_error;
+	}
+
+	/**
 	 * Run install() when the stored schema version differs from the code's. Hooked on admin_init only,
 	 * so a front-end request never checks.
 	 */
@@ -128,8 +142,9 @@ KEY object (object_type,object_id)
 	}
 
 	/**
-	 * Write events in one multi-row INSERT. No query for an empty list. When the table is missing,
-	 * returns 0 without printing, logging or storing anything (SPEC §7: skip silently, show Repair).
+	 * Write events in one multi-row INSERT. No query for an empty list. Never prints: when fewer rows
+	 * are written than given, the database's reason is kept for write_error() and the caller decides
+	 * (Recorder notes it unless the table is missing: SPEC §7).
 	 *
 	 * @param array<int, array<string, mixed>> $events Event rows (see row()).
 	 * @return int Rows written.
@@ -154,9 +169,12 @@ KEY object (object_type,object_id)
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- the placeholders are built above.
 		$written = $wpdb->query( $wpdb->prepare( $sql, self::table(), ...$values ) );
 		remove_filter( 'pre_get_table_charset', array( self::class, 'table_charset' ), 10 );
+		$written = is_int( $written ) ? $written : 0;
+		if ( $written < count( $events ) ) {
+			self::$write_error = (string) $wpdb->last_error;
+		}
 		$wpdb->suppress_errors( $suppressed );
-
-		return is_int( $written ) ? $written : 0;
+		return $written;
 	}
 
 	/**
@@ -186,8 +204,9 @@ KEY object (object_type,object_id)
 	 * @param int                  $seconds The window.
 	 * @param array<string, mixed> $event   Event row (see row()); its summary is the one for 1.
 	 * @param callable(int):string $summary The summary for a count above 1.
+	 * @return bool Whether the event was written, folded or inserted.
 	 */
-	public static function bump( array $columns, int $seconds, array $event, callable $summary ): void {
+	public static function bump( array $columns, int $seconds, array $event, callable $summary ): bool {
 		global $wpdb;
 		$row   = self::row( $event );
 		$where = array( 'ts >= %s' );
@@ -214,9 +233,7 @@ KEY object (object_type,object_id)
 		remove_filter( 'pre_get_table_charset', array( self::class, 'table_charset' ), 10 );
 		$wpdb->suppress_errors( $suppressed );
 
-		if ( 1 !== $written ) {
-			self::insert_many( array( $event ) );
-		}
+		return 1 === $written || 1 === self::insert_many( array( $event ) );
 	}
 
 	/**
