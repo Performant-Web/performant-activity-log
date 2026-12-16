@@ -1,7 +1,7 @@
 <?php
 /**
  * Tools → Activity Log → Settings: the retention fields (F3), the Dashboard widget switch (F2), the
- * IP addresses choice (F4) and the ignored settings (Must never 5).
+ * IP addresses choice (F4), the ignored settings (Must never 5) and the keep-on-uninstall switch (§10).
  *
  * @package Performant\ActivityLog
  */
@@ -106,6 +106,14 @@ final class SettingsScreen {
 				$this->switch_field( 'dashboard_widget', __( 'Dashboard', 'performant-activity-log' ), __( 'Show recent activity on the Dashboard', 'performant-activity-log' ), $values['dashboard_widget'], $editable );
 				$this->ip_field( $values['ip_addresses'], $editable );
 				$this->ignored_field( $values['ignored_options'], $editable );
+				$this->switch_field(
+					'keep_log',
+					__( 'When the plugin is deleted', 'performant-activity-log' ),
+					__( 'Keep the activity log when the plugin is deleted', 'performant-activity-log' ),
+					$values['keep_log'],
+					$editable,
+					__( "Off: deleting the plugin deletes the log and its settings. This can't be undone.", 'performant-activity-log' )
+				);
 				?>
 			</table>
 			<?php
@@ -188,17 +196,20 @@ final class SettingsScreen {
 	 * @param string $label    The checkbox's label.
 	 * @param int    $value    The current value, 0 or 1.
 	 * @param bool   $editable False to print it read-only.
+	 * @param string $help     Help text under the checkbox, or ''.
 	 */
-	private function switch_field( string $key, string $heading, string $label, int $value, bool $editable ): void {
+	private function switch_field( string $key, string $heading, string $label, int $value, bool $editable, string $help = '' ): void {
 		$id = 'perflog-' . str_replace( '_', '-', $key );
 		printf(
-			'<tr><th scope="row">%1$s</th><td><input type="hidden" name="%2$s" value="0" /><label for="%3$s"><input type="checkbox" id="%3$s" name="%2$s" value="1"%4$s%5$s /> %6$s</label></td></tr>',
+			'<tr><th scope="row">%1$s</th><td><input type="hidden" name="%2$s" value="0" /><label for="%3$s"><input type="checkbox" id="%3$s" name="%2$s" value="1"%4$s%5$s%6$s /> %7$s</label>%8$s</td></tr>',
 			esc_html( $heading ),
 			esc_attr( $key ),
 			esc_attr( $id ),
 			checked( 1, $value, false ),
 			$editable ? '' : ' disabled',
-			esc_html( $label )
+			'' === $help ? '' : ' aria-describedby="' . esc_attr( $id . '-help' ) . '"',
+			esc_html( $label ),
+			'' === $help ? '' : '<p class="description" id="' . esc_attr( $id . '-help' ) . '">' . esc_html( $help ) . '</p>'
 		);
 	}
 

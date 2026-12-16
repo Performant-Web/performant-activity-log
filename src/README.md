@@ -35,5 +35,6 @@ Details of each class are in [SPEC §7](../SPEC.md#7-design); this file is only 
 | `Requirements` | Checks PHP and WordPress versions before anything else loads. | `are_met()`, `unmet()`, `render_notice()` on `admin_notices`. | `tests/phpunit/RequirementsTest.php` |
 | `Autoloader` | Loads `Performant\ActivityLog\*` classes from `src/`. | `register()` with the base folder. | `tests/phpunit/PluginLoadsTest.php` |
 | `functions.php` | The public `perflog_record()` for other plugins. | An event array; passes it to `Recorder::record()`. | `tests/phpunit/RecorderTest.php` |
+| `Lifecycle` | The registry of everything the plugin creates (table, options, cron hook), and the uninstall that removes it unless the log is kept (CORE C12, SPEC §10). | `uninstall()`, called by `uninstall.php`; constants `TABLES`, `OPTIONS`, `CRON_HOOKS`, `KEPT_OPTIONS`. | `tests/phpunit/UninstallTest.php`, `tests/e2e/org/lifecycle.spec.ts` |
 
 The folders `Admin/` and `Listeners/` have their own README.

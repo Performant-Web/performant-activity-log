@@ -179,6 +179,10 @@ The database refused to create the table, and the page shows the database's own 
 
 Ask on the plugin's support forum on wordpress.org. Then go to Tools → Activity Log → Support, press Copy diagnostics, and paste the block into your post. It describes WordPress, the server, the log table, your plugin settings and any problems found. It has no email addresses, no passwords, no user data, no IP addresses and no web addresses beyond your site's domain.
 
+= What happens when I delete the plugin? =
+
+Deleting it from the Plugins screen removes the activity log, its settings and its daily clean-up: nothing of the plugin is left in your database. To keep the log, tick "Keep the activity log when the plugin is deleted" on Tools → Activity Log → Settings first; the log and its settings then stay, and reinstalling the plugin shows the same log. Deactivating the plugin never deletes anything.
+
 == Screenshots ==
 
 1. Who changed what, and when? The log filtered to one user: logins, page and post edits, a setting and a plugin change, with a burst of failed logins counted in one row.
@@ -190,6 +194,7 @@ Ask on the plugin's support forum on wordpress.org. Then go to Tools → Activit
 
 = 0.1.0 =
 * In development.
+* Deleting the plugin removes the log, its settings and its scheduled clean-up, unless "Keep the activity log when the plugin is deleted" is ticked on the Settings tab.
 * Copy diagnostics and Tools → Site Health → Info now say when the log was last pruned, how many events that deleted, and the row count and oldest event it left ("Last prune: not yet" before the first run; on a network's other sites, "main site only").
 * Multisite: the plugin is network-activated only, so there is one log for the whole network and its daily clean-up always runs. Activated on a single subsite, the log was never pruned.
 * Copy diagnostics and Tools → Site Health → Info now list the plugin's settings by name and value, with "(default)" after each default one. The ignored settings show only how many there are.

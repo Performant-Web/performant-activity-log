@@ -55,6 +55,8 @@ test.describe( 'Settings screen', () => {
 		await page.keyboard.press( 'Tab' );
 		await expect( page.getByLabel( 'Ignored settings', { exact: true } ) ).toBeFocused();
 		await page.keyboard.press( 'Tab' );
+		await expect( page.getByLabel( 'Keep the activity log when the plugin is deleted' ) ).toBeFocused();
+		await page.keyboard.press( 'Tab' );
 		await expect( page.getByRole( 'button', { name: 'Save Changes' } ) ).toBeFocused();
 	} );
 
