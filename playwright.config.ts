@@ -18,6 +18,10 @@ if ( process.env.WP_STACK_DIR ) {
 
 const baseURL = process.env.WP_BASE_URL || 'http://localhost:8889';
 
+// The wordpress.org screenshots (tests/e2e/screenshots.spec.ts) run only when asked for:
+// `npx playwright test --grep @screenshots`.
+const screenshots = process.argv.some( ( arg ) => arg.includes( '@screenshots' ) );
+
 // Google Chrome stable by default. bin/check runs inside the dev image, which has
 // Playwright's own Chromium instead: it sets PERFCRON_BROWSER_CHANNEL=chromium.
 // The sandbox stays on either way.
@@ -30,6 +34,7 @@ export default defineConfig( {
 		? [ [ 'github' ], [ 'list' ], [ 'html', { open: 'never', outputFolder: path.join( process.env.WP_ARTIFACTS_PATH, 'playwright-report' ) } ] ]
 		: [ [ 'list' ] ],
 	forbidOnly: !! process.env.CI,
+	grepInvert: screenshots ? undefined : /@screenshots/,
 	workers: 1,
 	retries: process.env.CI ? 1 : 0,
 	timeout: 100_000,
