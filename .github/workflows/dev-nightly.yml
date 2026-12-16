@@ -85,7 +85,14 @@ jobs:
             exit 0
           fi
           summary=$(grep -E '^(FAIL|PASS|SKIP|bin/check)' /tmp/check.txt 2>/dev/null | head -n 30 || true)
-          body=$(printf 'The nightly `bin/check --full` failed on `main`. Reproduce it with `bin/dev up`, then `bin/check --full`.\n\nRun: %s (logs in its check-logs artifact)\n\n```\n%s\n```\n' "$RUN_URL" "${summary:-(no output: see the run)}")
+          tick='`'
+          body="The nightly ${tick}bin/check --full${tick} failed on ${tick}main${tick}. Reproduce it with ${tick}bin/dev up${tick}, then ${tick}bin/check --full${tick}.
+
+          Run: $RUN_URL (logs in its check-logs artifact)
+
+          ${tick}${tick}${tick}
+          ${summary:-(no output: see the run)}
+          ${tick}${tick}${tick}"
           if [ -n "$open" ]; then
             gh issue comment "$open" --body "$body"
           else
