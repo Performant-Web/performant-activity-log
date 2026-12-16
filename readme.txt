@@ -47,6 +47,7 @@ When asking for help, paste your diagnostics (Tools → Activity Log → Support
 1. In your WordPress admin, go to Plugins → Add New Plugin and search for "Performant Activity Log".
 2. Click Install Now, then Activate.
 3. The log is under Tools → Activity Log. Its Settings tab sets how long events are kept.
+4. On multisite, network-activate it in Network Admin → Plugins: there is one log for the whole network.
 
 == Privacy ==
 
@@ -189,6 +190,7 @@ Ask on the plugin's support forum on wordpress.org. Then go to Tools → Activit
 
 = 0.1.0 =
 * In development.
+* Multisite: the plugin is network-activated only, so there is one log for the whole network and its daily clean-up always runs. Activated on a single subsite, the log was never pruned.
 * Copy diagnostics and Tools → Site Health → Info now list the plugin's settings by name and value, with "(default)" after each default one. The ignored settings show only how many there are.
 * The readme now describes what the plugin records, what it never does, what is free, and how to install it.
 * Privacy: when a deleted user's content goes to another user, the log stores that user by ID only and shows their current name, so Tools → Erase Personal Data leaves no trace of their name.

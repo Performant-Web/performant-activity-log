@@ -92,6 +92,7 @@ Simple History (300k+, 4.9★) is excellent and free-first; WP Activity Log (300
 - No outside connections. Support context comes from Copy diagnostics (`Diagnostics`, §7), a block the user copies and pastes; nothing is sent. IPs are personal data: documented, optional, anonymisable, erased by the eraser.
 - The table is readable only by `manage_options` (filterable); the per-user view shows only the user's own rows.
 - Uninstall drops the table and options unless the user keeps the log.
+- On multisite the plugin is network-activated only (`Network: true`), so the table, settings, prune and network events always cover the whole network and the main site's `perflog_prune` is always scheduled (#153).
 
 ## 11. Decisions (Mike, 12-12; factory#344)
 
