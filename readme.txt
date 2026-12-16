@@ -95,6 +95,7 @@ Yes, with Tools → Erase Personal Data. The user's activity log entries are kep
 
 = 0.1.0 =
 * In development.
+* Privacy: when a deleted user's content goes to another user, the log stores that user by ID only and shows their current name, so Tools → Erase Personal Data leaves no trace of their name.
 * Tools → Export Personal Data: where an event is about another user, that user's name is replaced by "another user" in the summary, and the summary is withheld when that user no longer exists.
 * Looking around the admin of a fresh site no longer adds a row: Action Scheduler's `as_has_wp_comment_logs` is ignored by default.
 * Multisite: deleting a user from Network Admin → Users is one "Deleted user" event, no longer also a "Removed from site" event for each of their sites.

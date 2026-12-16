@@ -5,7 +5,7 @@ like this: `LogScreen::render()` checks the capability and the table, reads the 
 request with `LogFilters::from_request()`, asks `Store::query()` for one page of rows and
 `Store::users()` for the user list, then prints the filter form (`LogFilters::render()`) and the
 rows (`LogTable::render()`). Each row's Details are split into diffs and other values by
-`LogDiff::split()`, from the row already read: no extra query; `ObjectLink::url()` adds the link to the object's own screen, also without a query. Repair is a nonced POST to
+`LogDiff::split()`, from the row already read: no extra query, except a deleted user's heir (`reassigned_to_id`), looked up with `get_userdata()` to show their login (#139); `ObjectLink::url()` adds the link to the object's own screen, also without a query. Repair is a nonced POST to
 `admin-post.php` handled by `LogScreen::repair()`. The CSS and JS are in `assets/` and load on this
 screen only. The Settings tab (`&tab=settings`) is printed by `SettingsScreen::render()`; its form
 posts to `admin-post.php`, handled by `SettingsScreen::save()`, which saves through `Settings::update()`.
