@@ -28,6 +28,13 @@ final class PrivacyExporter {
 	private array $sites = array();
 
 	/**
+	 * User ID => login, or null when the user no longer exists. Looked up once per user.
+	 *
+	 * @var array<int, string|null>
+	 */
+	private array $logins = array();
+
+	/**
 	 * Add the exporter. The filter runs only when an export does: no query on a page load.
 	 */
 	public function hook(): void {
@@ -77,7 +84,7 @@ final class PrivacyExporter {
 		)['rows'];
 
 		return array(
-			'data' => array_map( array( $this, 'item' ), $rows ),
+			'data' => array_map( fn( array $row ): array => $this->item( $row, $user->ID ), $rows ),
 			'done' => count( $rows ) < self::PER_PAGE,
 		);
 	}
@@ -85,10 +92,11 @@ final class PrivacyExporter {
 	/**
 	 * One event as an export item.
 	 *
-	 * @param array<string, mixed> $row Event row, as Store::query() gives it.
+	 * @param array<string, mixed> $row         Event row, as Store::query() gives it.
+	 * @param int                  $exported_id The exported user's ID.
 	 * @return array<string, mixed>
 	 */
-	private function item( array $row ): array {
+	private function item( array $row, int $exported_id ): array {
 		$fields = array( __( 'When (UTC)', 'performant-activity-log' ) => (string) $row['ts'] );
 		if ( is_multisite() ) {
 			$fields[ __( 'Site', 'performant-activity-log' ) ] = $this->site( (int) $row['site_id'] );
@@ -96,7 +104,7 @@ final class PrivacyExporter {
 		$fields += array(
 			__( 'Type', 'performant-activity-log' )       => (string) $row['type'],
 			__( 'Action', 'performant-activity-log' )     => (string) $row['action'],
-			__( 'Summary', 'performant-activity-log' )    => (string) $row['summary'],
+			__( 'Summary', 'performant-activity-log' )    => $this->summary( $row, $exported_id ),
 			__( 'IP address', 'performant-activity-log' ) => (string) $row['ip'],
 			__( 'Browser', 'performant-activity-log' )    => (string) $row['ua_short'],
 		);
@@ -115,6 +123,39 @@ final class PrivacyExporter {
 			'item_id'           => 'perflog-event-' . (int) $row['id'],
 			'data'              => $data,
 		);
+	}
+
+	/**
+	 * A row's Summary for the export. Where the row is about another user, their login is replaced
+	 * as the eraser replaces it. When that user no longer exists the login can't be matched, so the
+	 * whole Summary is withheld: nothing of theirs can slip through.
+	 *
+	 * @param array<string, mixed> $row         Event row.
+	 * @param int                  $exported_id The exported user's ID.
+	 */
+	private function summary( array $row, int $exported_id ): string {
+		$summary = (string) $row['summary'];
+		if ( 'user' !== $row['object_type'] || (string) $exported_id === (string) $row['object_id'] ) {
+			return $summary;
+		}
+		$login = $this->login( (int) $row['object_id'] );
+		if ( null === $login ) {
+			return __( 'An event about another user.', 'performant-activity-log' );
+		}
+		return PrivacyEraser::replace_login( $summary, $login, __( 'another user', 'performant-activity-log' ) );
+	}
+
+	/**
+	 * A user's login, or null when the user no longer exists. Looked up once per user.
+	 *
+	 * @param int $user_id User ID.
+	 */
+	private function login( int $user_id ): ?string {
+		if ( ! array_key_exists( $user_id, $this->logins ) ) {
+			$user                     = get_userdata( $user_id );
+			$this->logins[ $user_id ] = $user ? $user->user_login : null;
+		}
+		return $this->logins[ $user_id ];
 	}
 
 	/**
