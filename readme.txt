@@ -75,6 +75,25 @@ Yes. Call `perflog_record()` (check `function_exists( 'perflog_record' )` first)
 
 The time, the user (or WP-CLI, Cron or System), the IP address and a short browser summary are filled in for you, and secrets in `data` are masked. The `perflog_ignore` filter (`false`, the event) can drop any event, or return `false` to keep one the default list would ignore. The `perflog_ip` filter changes the stored IP address, for example behind a trusted proxy: by default only the connecting address is used, never a forwarded header.
 
+= For developers: event types =
+
+The stable types, the actions each one records, its object type and the keys in its `data`. The object type is the `object_type` the event stores; `data` keys are listed where an event has them. Your own types and actions are fine too.
+
+* `auth`: actions `login`, `logout`, `login_failed`, `password_reset_requested`, `password_reset`. Object `user` (empty for a failed login on a name that matches no user). No data keys.
+* `content`: actions `created`, `edited`, `published`, `trashed`, `deleted`. Object `post`. Data: `post_type`; edits and publishes also have `changed` (the fields) and `diff` (old and new values).
+* `media`: actions `uploaded`, `edited`, `deleted`. Object `attachment`. Data: `file`, `mime`; edits also have `diff`.
+* `comment`: actions `approved`, `unapproved`, `spam`, `not_spam`, `trashed`, `restored`, `edited`, `deleted`. Object `comment`. Data: `post_id`.
+* `user`: actions `created`, `deleted`, `role_changed`, `password_changed`, `profile_updated`. Object `user`. Data: `role`, `fields` (profile changes), `reassigned_to_id` (deleted), `network` (deleted on multisite).
+* `plugin`: actions `installed`, `updated`, `activated`, `deactivated`, `deleted`. Object `plugin` (the plugin file). Data: the plugin's `name` and `version` headers, `old_version` on an update, `network_wide` on multisite.
+* `theme`: actions `installed`, `updated`, `activated`, `deleted`. Object `theme`. Data: as for `plugin`.
+* `core`: action `updated`. Object `core`. Data: `old_version`, `version`.
+* `setting`: actions `added`, `updated`, `deleted`. Object `option` (the setting's name). Data: `old` and `new` (secrets masked), `network` on multisite.
+* `woocommerce`: products, actions `created`, `edited`, `published`, `trashed`, `restored`, `deleted`, object `product`, data `product_type`; orders, actions `created`, `edited`, `trashed`, `restored`, `deleted`, object `shop_order`, data `order_number`; settings, action `settings_changed`, object `option`, data `old`, `new` and `tab`.
+* `network`: sites, actions `created`, `deleted`, `archived`, `unarchived`, `spammed`, `unspammed`, `deactivated`, `activated`, object `site`, data `url`; users, actions `added_to_site` (data `role`), `removed_from_site`, `super_admin_granted`, `super_admin_revoked`, object `user`, data `site_id` where a site is involved.
+* `system`: action `overflow`, recorded when a request records more than 100 events. Data: `not_recorded` (how many).
+
+The hooks for developers: `perflog_record()` adds an event; `perflog_ignore` (`false`, the event) drops or keeps one; `perflog_ip` changes the stored address; `perflog_sensitive_patterns` and `perflog_sensitive_options` extend the masked names; `perflog_view_capability` changes who can see the log; `perflog_loaded` runs once the plugin has loaded.
+
 = Can I read the log with WP-CLI? =
 
 Yes: `wp performant-log list` prints this site's events, newest first, 100 by default (`--limit=0` for all). Filter with `--user=<id, login or email>`, `--type=<type>` (such as `auth`, `content` or `setting`) and `--since=<date>` (such as `2026-12-01` or `"-7 days"`, in the site's timezone), and choose `--format=table`, `json` or `csv`. Times are shown in UTC. On multisite, `--url` picks the site. For example: `wp performant-log list --type=auth --since="-7 days" --format=csv`.

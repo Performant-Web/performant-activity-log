@@ -39,7 +39,7 @@ Simple History (300k+, 4.9★) is excellent and free-first; WP Activity Log (300
 - **F3 Retention:** keep 60 days or 10,000 rows (whichever first) by default; both configurable; pruning daily in batches of 500; a status line "rows, oldest, last prune".
 - **F4 Privacy:** IP storage optional (default on, since it is the point of a log; anonymised to /24 or /64 with one switch); exporter and eraser integration; a per-user "my activity" view in the profile.
 - **F5 WP-CLI:** `wp performant-log list --user= --type= --since=`, `--format=json|csv`.
-- **F6 Developer API:** `perflog_record( $event )` for other plugins; `perflog_ignore` filter; stable event types documented.
+- **F6 Developer API:** `perflog_record( $event )` for other plugins; `perflog_ignore` filter; stable event types documented in the readme's "For developers: event types" FAQ (each type's actions, object and data keys), which `tests/phpunit/EventTypesDocumentedTest.php` keeps in step with `Recorder::TYPES`.
 
 **Pro (later, candidates):** alert digests by rule (hourly/daily, email or webhook), export (CSV, JSON, scheduled), session view and forced logout, external storage (syslog, S3-compatible, Logtail), longer retention and search across archives, per-site policies on multisite.
 
