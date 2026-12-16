@@ -8,6 +8,7 @@
 namespace Performant\ActivityLog\Tests;
 
 use Performant\ActivityLog\Diagnostics;
+use Performant\ActivityLog\Pruner;
 use Performant\ActivityLog\Recorder;
 use Performant\ActivityLog\Settings;
 use Performant\ActivityLog\Store;
@@ -48,6 +49,7 @@ class DiagnosticsTest extends StoreTestCase {
 			'Rows: ' . ( count( Recorder::TYPES ) + 2 ),
 			'Oldest: 2026-11-01 08:00:00 UTC',
 			'Newest: 2026-12-02 09:00:00 UTC',
+			'Last prune: not yet',
 			'Keep events for: ',
 			'WooCommerce: ',
 			'Theme: ' . wp_get_theme()->get( 'Name' ),
@@ -182,6 +184,96 @@ class DiagnosticsTest extends StoreTestCase {
 		);
 	}
 
+	public function test_the_last_prune_is_read_from_the_pruner_status() {
+		$this->assertStringContainsString( "\nLast prune: not yet\n", Diagnostics::text() );
+
+		update_option(
+			Pruner::STATUS_OPTION,
+			array(
+				'last_run' => gmmktime( 3, 4, 5, 12, 10, 2026 ),
+				'deleted'  => 500,
+				'rows'     => 12345,
+				'oldest'   => '2026-03-03 08:00:00',
+			),
+			true
+		);
+
+		$this->assertStringContainsString( "\nLast prune: 2026-12-10 03:04:05 UTC, deleted 500, 12345 rows, oldest 2026-03-03 UTC\n", Diagnostics::text() );
+	}
+
+	public function test_a_prune_of_an_empty_table_says_oldest_none() {
+		update_option(
+			Pruner::STATUS_OPTION,
+			array(
+				'last_run' => gmmktime( 3, 4, 5, 12, 10, 2026 ),
+				'deleted'  => 0,
+				'rows'     => 0,
+				'oldest'   => '',
+			),
+			true
+		);
+
+		$this->assertStringContainsString( "\nLast prune: 2026-12-10 03:04:05 UTC, deleted 0, 0 rows, oldest none\n", Diagnostics::text() );
+	}
+
+	public function test_the_system_events_are_overflow_only() {
+		$this->insert_every_type();
+
+		$this->capture_queries();
+		$text = Diagnostics::text();
+
+		$this->assertStringContainsString( "\nSystem event: 2026-12-02 09:00:00 UTC, 3 more events in this request were not recorded.\n", $text );
+		$this->assertStringNotContainsString( 'Pruned 12 events', $text );
+		$system = array_values( preg_grep( "/'system'/", $this->queries ) );
+		$this->assertCount( 1, $system );
+		$this->assertStringNotContainsString( "'prune'", $system[0] );
+	}
+
+	public function test_the_last_prune_line_adds_no_query() {
+		$this->insert_every_type();
+		update_option(
+			Pruner::STATUS_OPTION,
+			array(
+				'last_run' => time(),
+				'deleted'  => 1,
+				'rows'     => 2,
+				'oldest'   => '2026-11-01 08:00:00',
+			),
+			true
+		);
+		wp_get_theme();
+		self::prime_core_network_options();
+		wp_load_alloptions();
+
+		global $wpdb;
+		$before = $wpdb->num_queries;
+		$this->capture_queries();
+		$text = Diagnostics::text();
+
+		$this->assertStringContainsString( "\nLast prune: ", $text );
+		$this->assertLessThanOrEqual( 4, $wpdb->num_queries - $before, implode( "\n", $this->queries ) );
+		foreach ( $this->queries as $query ) {
+			$this->assertStringNotContainsString( Pruner::STATUS_OPTION, $query );
+		}
+	}
+
+	/**
+	 * On a network's other sites the prune never runs, so the line points to the main site.
+	 *
+	 * @group ms-required
+	 */
+	public function test_on_another_site_the_last_prune_is_the_main_sites() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$site = self::factory()->blog->create();
+		switch_to_blog( $site );
+		$text = Diagnostics::text();
+		restore_current_blog();
+
+		$this->assertStringContainsString( "\nLast prune: main site only\n", $text );
+	}
+
 	public function test_a_missing_table_is_reported_and_not_queried() {
 		$this->drop_table();
 
@@ -189,6 +281,7 @@ class DiagnosticsTest extends StoreTestCase {
 		$text = Diagnostics::text();
 
 		$this->assertStringContainsString( "\nTable: missing\n", $text );
+		$this->assertStringContainsString( "\nLast prune: not yet\n", $text );
 		$this->assertStringNotContainsString( "\nRows:", $text );
 		$this->assertMatchesRegularExpression( '/### Problems\n(.*\n)*Problem: the log table is missing/', $text );
 		foreach ( $this->queries as $query ) {

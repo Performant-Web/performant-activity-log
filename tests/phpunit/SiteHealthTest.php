@@ -84,6 +84,9 @@ class SiteHealthTest extends StoreTestCase {
 		}
 		$this->assertSame( $block, $fields );
 		$this->assertContains( 'Table: exists', $fields );
+		$this->assertSame( 'Last prune', $ours['fields']['last_prune']['label'] );
+		$this->assertSame( 'not yet', $ours['fields']['last_prune']['value'] );
+		$this->assertContains( 'Last prune: not yet', $block );
 		$this->assertContains( 'System event: 2026-12-01 10:00:00 UTC, 3 more events in this request were not recorded.', $fields );
 	}
 
@@ -112,8 +115,8 @@ class SiteHealthTest extends StoreTestCase {
 					array(
 						'ts'      => '2026-12-02 09:00:00',
 						'type'    => 'system',
-						'action'  => 'prune',
-						'summary' => 'Pruned 12 events older than 90 days.',
+						'action'  => 'overflow',
+						'summary' => '5 more events in this request were not recorded.',
 					)
 				),
 			)
@@ -122,7 +125,7 @@ class SiteHealthTest extends StoreTestCase {
 		$fields = ( new SiteHealth() )->add_section( array() )[ SiteHealth::SECTION ]['fields'];
 
 		$this->assertSame( 'Object cache drop-in', $fields['object_cache_drop_in']['label'] );
-		$this->assertSame( '2026-12-02 09:00:00 UTC, Pruned 12 events older than 90 days.', $fields['system_event']['value'] );
+		$this->assertSame( '2026-12-02 09:00:00 UTC, 5 more events in this request were not recorded.', $fields['system_event']['value'] );
 		$this->assertSame( '2026-12-01 10:00:00 UTC, 3 more events in this request were not recorded.', $fields['system_event_2']['value'] );
 		$this->assertSame( 'System event', $fields['system_event_2']['label'] );
 	}

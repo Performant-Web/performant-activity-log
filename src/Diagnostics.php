@@ -10,7 +10,8 @@ namespace Performant\ActivityLog;
 /**
  * Builds the facts only when called (the block, and `SiteHealth`'s section from the same facts):
  * no hooks, at most four queries (the table check, the count with the oldest and newest `ts`,
- * our last 20 system events). Nothing personal: no user,
+ * our last 20 overflow events); the last prune comes from `Pruner::status()`, an autoloaded
+ * option, so it adds none. Nothing personal: no user,
  * email, IP, user agent, other event's summary or object, and no URL but the home URL's scheme
  * and host. English on purpose: it is read by support.
  */
@@ -96,7 +97,7 @@ final class Diagnostics {
 	}
 
 	/**
-	 * This plugin: versions, the table, settings and our recent system events.
+	 * This plugin: versions, the table, the last prune, settings and our recent system events.
 	 *
 	 * @param bool $exists Whether the table exists.
 	 * @return array<int, array{0: string, 1: string}>
@@ -110,6 +111,7 @@ final class Diagnostics {
 		if ( $exists ) {
 			array_push( $lines, ...self::table_lines() );
 		}
+		$lines[] = array( 'Last prune', self::last_prune() );
 		array_push( $lines, ...self::settings() );
 		if ( $exists ) {
 			array_push( $lines, ...self::system_events() );
@@ -187,7 +189,24 @@ final class Diagnostics {
 	}
 
 	/**
-	 * Our last 20 system events (overflow, prune), time and summary only: another plugin's
+	 * What the last good prune did, from `Pruner::status()` (no query). The prune runs on the main
+	 * site only (SPEC §7 `Pruner`), so another site of a network points there.
+	 */
+	private static function last_prune(): string {
+		if ( ! is_main_site() ) {
+			return 'main site only';
+		}
+		$status = Pruner::status();
+		if ( null === $status ) {
+			return 'not yet';
+		}
+		$oldest = '' === $status['oldest'] ? 'none' : substr( $status['oldest'], 0, 10 ) . ' UTC';
+		return sprintf( '%s UTC, deleted %d, %d rows, oldest %s', gmdate( 'Y-m-d H:i:s', $status['last_run'] ), $status['deleted'], $status['rows'], self::clean( $oldest ) );
+	}
+
+	/**
+	 * Our last 20 overflow events, time and summary only. The prune records no event (SPEC §7
+	 * `Pruner`, Must never 5): `last_prune()` reports it: another plugin's
 	 * `system` event may hold anything, so it is left out.
 	 *
 	 * @return array<int, array{0: string, 1: string}>
@@ -195,7 +214,7 @@ final class Diagnostics {
 	private static function system_events(): array {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a live read is the point.
-		$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT ts, summary FROM %i WHERE type = %s AND action IN (%s, %s) ORDER BY ts DESC, id DESC LIMIT 20', Store::table(), 'system', 'overflow', 'prune' ), ARRAY_A );
+		$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT ts, summary FROM %i WHERE type = %s AND action = %s ORDER BY ts DESC, id DESC LIMIT 20', Store::table(), 'system', 'overflow' ), ARRAY_A );
 		$lines = array();
 		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
 			$lines[] = array( 'System event', self::time( $row['ts'] ) . ', ' . self::clean( (string) $row['summary'] ) );

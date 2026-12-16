@@ -190,6 +190,7 @@ Ask on the plugin's support forum on wordpress.org. Then go to Tools → Activit
 
 = 0.1.0 =
 * In development.
+* Copy diagnostics and Tools → Site Health → Info now say when the log was last pruned, how many events that deleted, and the row count and oldest event it left ("Last prune: not yet" before the first run; on a network's other sites, "main site only").
 * Multisite: the plugin is network-activated only, so there is one log for the whole network and its daily clean-up always runs. Activated on a single subsite, the log was never pruned.
 * Copy diagnostics and Tools → Site Health → Info now list the plugin's settings by name and value, with "(default)" after each default one. The ignored settings show only how many there are.
 * The readme now describes what the plugin records, what it never does, what is free, and how to install it.
