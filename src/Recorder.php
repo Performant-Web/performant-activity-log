@@ -23,9 +23,11 @@ final class Recorder {
 	/**
 	 * Setting names that are churn or our own writes (Must never 5): exact names, prefixes, then
 	 * suffixes (locks, timestamps, schema versions). WooCommerce's own background writes are churn
-	 * too (#27). Always applied; the Settings tab shows them under the user's own list (#49).
+	 * too (#27), and so is core's `recently_activated`: the Plugins screen's own list, written by
+	 * deactivate_plugins() and pruned on plugins.php loads; the `plugin` events already say what
+	 * happened (#116). Always applied; the Settings tab shows them under the user's own list (#49).
 	 */
-	public const IGNORED_SETTINGS         = array( 'cron', 'rewrite_rules', 'woocommerce_marketplace_suggestions' );
+	public const IGNORED_SETTINGS         = array( 'cron', 'rewrite_rules', 'recently_activated', 'woocommerce_marketplace_suggestions' );
 	public const IGNORED_SETTING_PREFIXES = array( '_transient_', '_site_transient_', 'perflog_', 'action_scheduler_', 'woocommerce_admin_', 'wc_admin_', 'wc_remote_inbox_', 'woocommerce_tracker_' );
 	public const IGNORED_SETTING_SUFFIXES = array( '_lock', '_last_run', '_version' );
 

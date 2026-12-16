@@ -12,8 +12,9 @@ use Performant\ActivityLog\Recorder;
 
 /**
  * Turns WordPress's option hooks, and on multisite the network option hooks, into events (F1). Only
- * requests with a logged-in user, WP-CLI and plugin activations record: a front-end or cron request
- * without a user is a plugin's own bookkeeping, not someone changing a setting (DECISIONS row 89).
+ * a logged-in user's action (a POST other than the heartbeat, or a GET with a nonce), WP-CLI and
+ * plugin activations record: a front-end or cron request without a user, or a plain page load, is a
+ * plugin's own bookkeeping, not someone changing a setting (DECISIONS row 89, #116).
  * The values come from the hooks' arguments: no query of ours until the recorder's INSERT. While
  * WooCommerce saves a settings tab (Listeners\WooSettings), a change is a `woocommerce` event instead.
  */
@@ -214,7 +215,8 @@ final class Settings {
 	}
 
 	/**
-	 * Whether this request records option changes: a logged-in user, WP-CLI, or a plugin's activation.
+	 * Whether this request records option changes: WP-CLI, a plugin's activation, or a logged-in
+	 * user's action (#116).
 	 *
 	 * @return bool
 	 */
@@ -224,7 +226,26 @@ final class Settings {
 		}
 		// Until WordPress has settled who the user is, asking would settle it early, before other
 		// plugins' authentication runs: an option written that early is bookkeeping anyway.
-		return did_action( 'set_current_user' ) > 0 && get_current_user_id() > 0;
+		return did_action( 'set_current_user' ) > 0 && get_current_user_id() > 0 && self::is_users_action();
+	}
+
+	/**
+	 * Whether the request is someone's action rather than a page load. WordPress saves settings by
+	 * POST (forms, admin-ajax, REST, the Customizer) or a nonced action link (switching themes); the
+	 * option writes on a plain GET are plugins' own bookkeeping (SPEC §3 P3). The heartbeat polls by
+	 * POST every minute and changes nothing the user asked for. Reads only request data: no query.
+	 *
+	 * @return bool
+	 */
+	private static function is_users_action(): bool {
+		// phpcs:disable WordPress.Security.NonceVerification -- only asks whether a nonce is there; the screen that acts verifies it.
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : '';
+		if ( 'GET' === $method || 'HEAD' === $method ) {
+			return isset( $_GET['_wpnonce'] );
+		}
+		$heartbeat = wp_doing_ajax() && isset( $_REQUEST['action'] ) && 'heartbeat' === $_REQUEST['action'];
+		// phpcs:enable WordPress.Security.NonceVerification
+		return ! $heartbeat;
 	}
 
 	/**

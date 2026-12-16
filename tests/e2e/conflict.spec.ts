@@ -244,8 +244,8 @@ test.describe( 'Conflict: the common plugins active alongside', () => {
 		} );
 	} );
 
-	// #116: Elementor's and LiteSpeed's bookkeeping options, and core's recently_activated, are recorded.
-	test.fixme( 'Dashboard, Posts and Plugins, with nothing changed, record no setting event', async ( { admin } ) => {
+	// #116: plugins' own option writes on plain page loads, and core's recently_activated, are not settings changes.
+	test( 'Dashboard, Posts and Plugins, with nothing changed, record no setting event', async ( { admin } ) => {
 		test.slow();
 		contentEvents( 'reset' );
 		for ( const screen of ADMIN_SCREENS ) {
