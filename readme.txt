@@ -11,7 +11,42 @@ Who changed what, and when: a fast WordPress activity log that never slows your 
 
 == Description ==
 
-Performant Activity Log is in development and not yet released.
+Performant Activity Log answers "who changed this, and when?" after something breaks, for a client handover, or for an audit. It is built to stay out of your way: events are held in memory while a page loads and written once, in a single query, when the request ends, so a page where nothing is logged runs no extra query. The log table is always bounded by a retention period and a row cap. There are no nags, no notices outside its own screen and no emails, and retention and search are free.
+
+= What it records =
+
+* Logins, logouts, failed logins (counted together per user and IP address, so an attack does not flood the log) and password resets.
+* Posts, pages and custom post types: created, edited, published, trashed and deleted, with a before/after diff of the title, content, status and slug.
+* Media uploads, edits and deletions.
+* Comment moderation: approved, unapproved, marked as spam, trashed, edited and deleted.
+* Users created, deleted, given a new role, and profile changes.
+* Plugins and themes installed, activated, updated and deleted, and WordPress core updates.
+* Settings changes, with the old and new values and secrets masked.
+* WooCommerce products, orders and settings, when WooCommerce is active.
+* Multisite network actions: sites, users added to and removed from sites, and super admins.
+
+Each event says who did it (a user, or WP-CLI, Cron or System), what changed, when, the IP address and a short browser summary. Browse them on one screen, newest first, with search, filters and a diff view; read them with `wp performant-log list`; or add your own with `perflog_record()`.
+
+= What it never does =
+
+* Log passwords, tokens, API keys, nonces or secret settings: they are masked before anything is stored, and the list is public (see the FAQ).
+* Send email.
+* Show notices outside Tools → Activity Log, or add an admin-bar item.
+* Send anything off your site. There is no telemetry.
+
+= Free, with no limits on =
+
+* Retention: 60 days or 10,000 events by default, whichever comes first, and up to 10 years or a million events.
+* Search and filters.
+* WooCommerce events.
+
+When asking for help, paste your diagnostics (Tools → Activity Log → Support).
+
+== Installation ==
+
+1. In your WordPress admin, go to Plugins → Add New Plugin and search for "Performant Activity Log".
+2. Click Install Now, then Activate.
+3. The log is under Tools → Activity Log. Its Settings tab sets how long events are kept.
 
 == Frequently Asked Questions ==
 
@@ -114,6 +149,7 @@ Yes, with Tools → Erase Personal Data. The user's activity log entries are kep
 
 = 0.1.0 =
 * In development.
+* The readme now describes what the plugin records, what it never does, what is free, and how to install it.
 * Privacy: when a deleted user's content goes to another user, the log stores that user by ID only and shows their current name, so Tools → Erase Personal Data leaves no trace of their name.
 * Tools → Export Personal Data: where an event is about another user, that user's name is replaced by "another user" in the summary, and the summary is withheld when that user no longer exists.
 * Looking around the admin of a fresh site no longer adds a row: Action Scheduler's `as_has_wp_comment_logs` is ignored by default.
