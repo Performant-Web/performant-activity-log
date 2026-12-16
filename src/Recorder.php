@@ -207,7 +207,7 @@ final class Recorder {
 			return null;
 		}
 
-		if ( count( self::$buffer ) + count( self::$collapsed ) >= self::MAX_EVENTS ) {
+		if ( count( self::$buffer ) + count( self::$collapsed ) >= self::MAX_EVENTS && ! self::make_room( $event ) ) {
 			++self::$overflow;
 			return null;
 		}
@@ -215,6 +215,28 @@ final class Recorder {
 			add_action( 'shutdown', array( self::class, 'flush' ) );
 		}
 		return $event;
+	}
+
+	/**
+	 * On a full buffer, drop the newest `setting` event into the overflow so a non-setting event
+	 * fits (#115): another plugin's option churn must not push its own activation out of the log
+	 * (SPEC §3 P4). Collapsed events and WooCommerce settings changes never give way.
+	 *
+	 * @param array<string, mixed> $event The completed event that wants a place.
+	 * @return bool Whether a place was made.
+	 */
+	private static function make_room( array $event ): bool {
+		if ( 'setting' === $event['type'] ) {
+			return false;
+		}
+		for ( $i = count( self::$buffer ) - 1; $i >= 0; $i-- ) {
+			if ( 'setting' === self::$buffer[ $i ]['type'] ) {
+				array_splice( self::$buffer, $i, 1 );
+				++self::$overflow;
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
