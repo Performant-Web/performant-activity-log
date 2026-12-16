@@ -81,7 +81,7 @@ Yes: `wp performant-log list` prints this site's events, newest first, 100 by de
 
 = Can a user get a copy of their activity? =
 
-Yes. Tools → Export Personal Data includes an "Activity log" group: each event the user did, on every site of a network, with its time (UTC), site (on multisite), type, action, summary, IP address and browser. An event's details are left out, because they can hold other people's content. The log stores no email addresses, so an email that belongs to no user exports nothing.
+Yes. Tools → Export Personal Data includes an "Activity log" group: each event the user did, on every site of a network, with its time (UTC), site (on multisite), type, action, summary, IP address and browser. An event's details are left out, because they can hold other people's content. Where an event is about another user, that person's name is replaced in the summary by "another user". The log stores no email addresses, so an email that belongs to no user exports nothing.
 
 = Can a user's personal data be erased from the log? =
 
@@ -95,6 +95,7 @@ Yes, with Tools → Erase Personal Data. The user's activity log entries are kep
 
 = 0.1.0 =
 * In development.
+* Tools → Export Personal Data: where an event is about another user, that user's name is replaced by "another user" in the summary, and the summary is withheld when that user no longer exists.
 * Looking around the admin of a fresh site no longer adds a row: Action Scheduler's `as_has_wp_comment_logs` is ignored by default.
 * Multisite: deleting a user from Network Admin → Users is one "Deleted user" event, no longer also a "Removed from site" event for each of their sites.
 * WooCommerce: the plugin now declares compatibility with the cart and checkout blocks (as well as order tables, HPOS), and its header names the WooCommerce versions it is tested with (11.2 to 11.3).
@@ -119,7 +120,7 @@ Yes, with Tools → Erase Personal Data. The user's activity log entries are kep
 * Logins, logouts, failed logins (collapsed per IP address and user for 10 minutes, with a count) and password resets; users created, deleted, given a new role, or edited.
 * Posts, pages and custom post types created, edited, published (also by cron), moved to the trash and deleted, with the old and new title, content, status and slug of each edit (64 KB per value at most).
 * Users → Profile has a "My activity" section listing the 20 newest events of your own account on this site (when, what, IP address and browser), for every user whatever their role. Failed logins on your account are listed without the address and browser of whoever tried. Users who can see the log get a link to it filtered to themselves. No other user's activity is shown there.
-* Tools → Export Personal Data includes the user's activity log entries (time, site, type, action, summary, IP address and browser; never an event's details).
+* Tools → Export Personal Data includes the user's activity log entries (time, site, type, action, summary, IP address and browser; never an event's details; another user's name is replaced in a summary).
 * Tools → Erase Personal Data anonymises the user's activity log entries, 500 at a time: the IP address, browser and name are removed, entries about them name "an erased user", and the entries themselves are kept.
 * Media uploaded, edited (title, caption, description and alt text, with old and new values) and deleted permanently.
 * Comments approved, unapproved, marked as spam or not spam, moved to and restored from the trash, edited and deleted permanently. The comment's text and its author's details are not stored.
