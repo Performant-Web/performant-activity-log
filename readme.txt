@@ -77,6 +77,7 @@ Yes, with Tools → Erase Personal Data. The user's activity log entries are kep
 
 = 0.1.0 =
 * In development.
+* A plugin that adds over 100 options while it activates (LiteSpeed Cache, for one) no longer pushes its own activation out of the log: when a request has recorded 100 events, the newest setting change gives way to any other event and is counted in the "more events were not recorded" row.
 * Tools → Activity Log: when Repair fails, or when events could not be saved, the error now ends with "Need help? Copy diagnostics and paste them into a support request.", linking to the Support tab.
 * Privacy: Tools → Activity Log → Settings → "IP addresses" stores addresses in full (the default), anonymised to the network (/24 or /64) or not at all, for new events; the plugin suggests a paragraph for your privacy policy (Settings → Privacy → Policy Guide).
 * Tools → Activity Log: an event's Details now has an "Open this item" link to the item's own WordPress screen (the post or page editor, the user's profile, the comment, Plugins, the theme, Updates, or the network's site). Deleted items and settings have no link. It adds no database query.
