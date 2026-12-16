@@ -1,10 +1,10 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { clearDebugLog, readDebugLog, wooHpos } from './utils/debug-log';
 
-// WooCommerce HPOS compatibility (#62, STANDARDS §7.3): with WooCommerce's order tables on, WooCommerce
-// lists the plugin as compatible, and neither its Features screen nor the Plugins screen warns about it.
-// Runs on a site with WooCommerce (bin/dev up with WOOCOMMERCE=on); skips without it. HPOS is turned on
-// and back with WP-CLI (tests/e2e/fixtures/woocommerce-hpos.php).
+// WooCommerce HPOS and block-checkout compatibility (#62, #120, STANDARDS §7.3): with WooCommerce's order
+// tables on, WooCommerce lists the plugin as compatible with both, and neither its Features screen nor the
+// Plugins screen warns about it. Runs on a site with WooCommerce (bin/dev up with WOOCOMMERCE=on);
+// skips without it. HPOS is turned on and back with WP-CLI (tests/e2e/fixtures/woocommerce-hpos.php).
 const PLUGIN_FILE = 'performant-activity-log/performant-activity-log.php';
 
 type Compatible = { compatible: string[]; incompatible: string[]; uncertain: string[] };
@@ -31,6 +31,13 @@ test.describe( 'WooCommerce HPOS compatibility', () => {
 
 	test( 'WooCommerce lists the plugin as compatible with its order tables', () => {
 		const plugins = JSON.parse( wooHpos( 'compatible' ) ) as Compatible;
+		expect( plugins.compatible ).toContain( PLUGIN_FILE );
+		expect( plugins.incompatible ).not.toContain( PLUGIN_FILE );
+		expect( plugins.uncertain ).not.toContain( PLUGIN_FILE );
+	} );
+
+	test( 'WooCommerce lists the plugin as compatible with the cart and checkout blocks', () => {
+		const plugins = JSON.parse( wooHpos( 'compatible', 'cart_checkout_blocks' ) ) as Compatible;
 		expect( plugins.compatible ).toContain( PLUGIN_FILE );
 		expect( plugins.incompatible ).not.toContain( PLUGIN_FILE );
 		expect( plugins.uncertain ).not.toContain( PLUGIN_FILE );

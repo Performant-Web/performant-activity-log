@@ -3,7 +3,7 @@
  * Test-only: the events table for tests/e2e/log-screen.spec.ts. Run with
  * `wp eval-file <this file> seed|drop|dump`.
  *
- * - seed: forget any failed write, empty the table (creating it if needed), then write 55 known events
+ * - seed: forget any failed write, put the daily prune off by a day, empty the table (creating it if needed), then write 55 known events
  *   through Store::insert_many().
  * - drop: drop the table, as a broken install would.
  * - dump: print the row count, then the rows one per line, newest id first: the
@@ -17,6 +17,7 @@
  * @package Performant\ActivityLog
  */
 
+use Performant\ActivityLog\Pruner;
 use Performant\ActivityLog\Recorder;
 use Performant\ActivityLog\Store;
 
@@ -101,6 +102,11 @@ if ( 'seed' !== $perflog_action ) {
 }
 
 delete_option( Recorder::WRITE_ERROR_OPTION );
+// Put the daily prune off by a day (#87). It is due as soon as it is scheduled, and the oldest
+// event below is past the 60-day retention (or a shorter one another spec saved), so a WP-Cron
+// spawned by any page load in the spec would delete seeded rows between its assertions.
+wp_clear_scheduled_hook( Pruner::HOOK );
+wp_schedule_event( time() + DAY_IN_SECONDS, 'daily', Pruner::HOOK );
 Store::install();
 $wpdb->query( 'TRUNCATE TABLE ' . Store::table() ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
 

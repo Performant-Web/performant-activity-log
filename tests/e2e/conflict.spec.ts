@@ -17,7 +17,6 @@ import { clearDebugLog, contentEvents, loginEvents, ourLogLines, performantLogLi
 // activation from WP-CLI is still recorded; the web requests run with all of them.
 const PLUGIN = 'performant-activity-log/performant-activity-log';
 const OTHERS = [ 'query-monitor', 'litespeed-cache', 'wp-mail-smtp', 'wordfence', 'jetpack', 'elementor', 'wordpress-seo' ];
-const OVERFLOWS = [ 'litespeed-cache' ];
 const SCREEN = '/wp-admin/tools.php?page=perflog';
 const TABS = { Log: SCREEN, Settings: `${ SCREEN }&tab=settings` };
 const ADMIN_SCREENS = [ 'index.php', 'edit.php', 'plugins.php' ];
@@ -152,10 +151,9 @@ test.describe( 'Conflict: the common plugins active alongside', () => {
 	} );
 
 	for ( const slug of OTHERS ) {
-		// #115: on a fresh site LiteSpeed Cache adds over 100 options while it activates, and the
-		// per-request cap (Recorder::MAX_EVENTS) drops its activated event into the overflow row.
-		const check = OVERFLOWS.includes( slug ) ? test.fixme : test;
-		check( `activating ${ slug } recorded one plugin activated event`, () => {
+		// #115: on a fresh site LiteSpeed Cache adds over 100 options while it activates; its
+		// activated event still fits, because a full buffer's newest setting event gives way.
+		test( `activating ${ slug } recorded one plugin activated event`, () => {
 			const activated = listed( '--type=plugin' ).filter( ( row ) => row.action === 'activated' && row.object_id.startsWith( `${ slug }/` ) );
 			expect( activated, `activated events for ${ slug }` ).toHaveLength( 1 );
 		} );
@@ -246,8 +244,8 @@ test.describe( 'Conflict: the common plugins active alongside', () => {
 		} );
 	} );
 
-	// #116: Elementor's and LiteSpeed's bookkeeping options, and core's recently_activated, are recorded.
-	test.fixme( 'Dashboard, Posts and Plugins, with nothing changed, record no setting event', async ( { admin } ) => {
+	// #116: plugins' own option writes on plain page loads, and core's recently_activated, are not settings changes.
+	test( 'Dashboard, Posts and Plugins, with nothing changed, record no setting event', async ( { admin } ) => {
 		test.slow();
 		contentEvents( 'reset' );
 		for ( const screen of ADMIN_SCREENS ) {

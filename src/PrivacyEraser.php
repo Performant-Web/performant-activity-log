@@ -103,7 +103,7 @@ final class PrivacyEraser {
 			);
 		}
 		if ( 'user' === $row['object_type'] && (string) $user->ID === $row['object_id'] ) {
-			$new['summary'] = self::without_login( (string) $row['summary'], $user->user_login );
+			$new['summary'] = self::replace_login( (string) $row['summary'], $user->user_login, __( 'an erased user', 'performant-activity-log' ) );
 		}
 		$data = null === $row['data'] ? null : json_decode( $row['data'], true );
 		if ( is_array( $data ) && isset( $data['display_name'] ) ) {
@@ -115,15 +115,18 @@ final class PrivacyEraser {
 	}
 
 	/**
-	 * A summary with the login, as a whole name, replaced by "an erased user".
+	 * A summary with a login, as a whole name, replaced. Shared with PrivacyExporter, which uses
+	 * "another user" for the same job.
 	 *
 	 * @param string $summary Summary.
-	 * @param string $login   The user's login.
+	 * @param string $login   The login to replace.
+	 * @param string $with    What replaces it.
 	 */
-	private static function without_login( string $summary, string $login ): string {
+	public static function replace_login( string $summary, string $login, string $with ): string {
 		// Login characters (sanitize_user()) on neither side, so "ann" is not replaced inside "annual".
 		$pattern = '/(?<![\p{L}\p{N}_.@-])' . preg_quote( $login, '/' ) . '(?![\p{L}\p{N}_.@-])/u';
-		$result  = preg_replace( $pattern, __( 'an erased user', 'performant-activity-log' ), $summary );
+		// A callback, so that $with is inserted as it is, with no $1 or \1 read from it.
+		$result = preg_replace_callback( $pattern, static fn(): string => $with, $summary );
 		return is_string( $result ) ? $result : $summary;
 	}
 }

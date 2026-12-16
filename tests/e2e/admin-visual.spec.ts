@@ -1,8 +1,9 @@
 import { test, expect, type Page } from '@wordpress/e2e-test-utils-playwright';
 import { logEvents, testsCli } from './utils/debug-log';
 
-// Visual regression (#100, QUALITY §2, STANDARDS §7.5): the Log tab (filters, the first 10 rows, one
-// open Details row with a diff) and the Settings tab, left-to-right and right-to-left. Baselines are
+// Visual regression (#100, #148, QUALITY §2, STANDARDS §7.5): the Log tab (filters, the first 10 rows,
+// one open Details row with a diff), the Settings tab and the Support tab, left-to-right and
+// right-to-left; the Dashboard's "Recent activity" widget and the profile's "My activity". Baselines are
 // made in the dev image (chrome-linux). To accept a change on purpose, run the spec there with
 // --update-snapshots and show the before and after in the PR.
 //
@@ -12,6 +13,7 @@ import { logEvents, testsCli } from './utils/debug-log';
 const PLUGIN = 'performant-activity-log/performant-activity-log';
 const LOG = 'tools.php?page=perflog';
 const SETTINGS = 'tools.php?page=perflog&tab=settings';
+const SUPPORT = 'tools.php?page=perflog&tab=support';
 const MU_PLUGIN = 'wp-content/mu-plugins/perflog-e2e-rtl.php';
 const SHOT = { maxDiffPixelRatio: 0.01, threshold: 0.05, animations: 'disabled' } as const;
 
@@ -64,6 +66,29 @@ async function shootSettings( page: Page, name: string ): Promise< void > {
 	await expect( page.getByLabel( 'Keep events for', { exact: true } ) ).toHaveValue( '60' );
 	await steady( page );
 	await expect( page.locator( '.wrap.perflog' ) ).toHaveScreenshot( name, SHOT );
+}
+
+/** The Support tab once admin-support.js has shown the Copy button; the diagnostics change with every run. */
+async function shootSupport( page: Page, name: string ): Promise< void > {
+	await expect( page.getByRole( 'button', { name: 'Copy diagnostics' } ) ).toBeVisible();
+	await steady( page );
+	await expect( page.locator( '.wrap.perflog' ) ).toHaveScreenshot( name, {
+		...SHOT,
+		// The Copy button, the one thing the script changes, is under 1% of this shot: allow less.
+		maxDiffPixelRatio: 0.002,
+		mask: [ page.locator( '#perflog-diagnostics' ) ],
+	} );
+}
+
+/**
+ * Fixed text in these time elements: a mask covers the element's box, and "3 weeks ago" or a date
+ * changes its width (and the rest of the line moves) as the clock moves on.
+ */
+async function fixTimes( page: Page, selector: string, text: string ): Promise< void > {
+	await page.evaluate(
+		( [ css, value ] ) => document.querySelectorAll( css ).forEach( ( node ) => ( node.textContent = value ) ),
+		[ selector, text ]
+	);
 }
 
 test.describe( 'Admin screens, visual', () => {
@@ -126,5 +151,43 @@ test.describe( 'Admin screens, visual', () => {
 		await admin.visitAdminPage( SETTINGS );
 		await expect( page.locator( 'html' ) ).toHaveAttribute( 'dir', 'rtl' );
 		await shootSettings( page, 'settings-rtl.png' );
+	} );
+
+	test( 'the Support tab, left-to-right', async ( { admin, page } ) => {
+		await admin.visitAdminPage( SUPPORT );
+		await expect( page.locator( 'html' ) ).not.toHaveAttribute( 'dir', 'rtl' );
+		await shootSupport( page, 'support-ltr.png' );
+	} );
+
+	test( 'the Support tab, right-to-left', async ( { admin, page } ) => {
+		rtl( true );
+		await admin.visitAdminPage( SUPPORT );
+		await expect( page.locator( 'html' ) ).toHaveAttribute( 'dir', 'rtl' );
+		await shootSupport( page, 'support-rtl.png' );
+	} );
+
+	test( 'the Dashboard widget, left-to-right', async ( { admin, page } ) => {
+		testsCli( `wp option update perflog_settings '{"dashboard_widget":1}' --format=json >/dev/null` );
+		await admin.visitAdminPage( 'index.php' );
+		const widget = page.locator( '#perflog_recent_activity' );
+		await expect( widget.locator( 'li' ) ).toHaveCount( 5 );
+		await fixTimes( page, '#perflog_recent_activity li time', '2 days ago' );
+		await steady( page );
+		await expect( widget ).toHaveScreenshot( 'dashboard-widget-ltr.png', { ...SHOT, mask: [ widget.locator( 'li time' ) ] } );
+	} );
+
+	test( 'My activity on the profile, left-to-right', async ( { admin, page } ) => {
+		// The seed gives the admin 54 events: start from an empty table and record one. The next
+		// test's seed empties it again.
+		testsCli(
+			`wp eval 'global $wpdb; $wpdb->query( "TRUNCATE TABLE " . Performant\\ActivityLog\\Store::table() ); perflog_record( array( "user_id" => 1, "type" => "test", "action" => "visual", "summary" => "Visual check event" ) );' >/dev/null`
+		);
+		await admin.visitAdminPage( 'profile.php' );
+		const table = page.locator( 'table.perflog-profile' );
+		await expect( table.locator( 'tr.perflog-profile-event' ) ).toHaveCount( 1 );
+		await expect( table.locator( '.column-what' ).last() ).toHaveText( 'Visual check event' );
+		await fixTimes( page, 'table.perflog-profile time', 'December 1, 2026 9:00 am' );
+		await steady( page );
+		await expect( table ).toHaveScreenshot( 'profile-ltr.png', { ...SHOT, mask: [ table.locator( 'time' ) ] } );
 	} );
 } );

@@ -9,6 +9,7 @@ namespace Performant\ActivityLog\Admin;
 
 use Performant\ActivityLog\Pruner;
 use Performant\ActivityLog\Store;
+use Performant\ActivityLog\StoreSchema;
 
 /**
  * The log screen, server-rendered, with Log, Settings and Support tabs (SettingsScreen and
@@ -151,8 +152,8 @@ final class LogScreen {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-activity-log' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( self::REPAIR_ACTION );
-		if ( ! Store::install() ) {
-			$reason = Store::install_error();
+		if ( ! StoreSchema::install() ) {
+			$reason = StoreSchema::install_error();
 			wp_die(
 				esc_html(
 					sprintf(
@@ -160,7 +161,7 @@ final class LogScreen {
 						__( 'The log table could not be created. The database said: %s. Ask your host to check that the site\'s database user can create tables, then go back and press Repair.', 'performant-activity-log' ),
 						'' === $reason ? __( 'no reason given', 'performant-activity-log' ) : $reason
 					)
-				),
+				) . ' ' . wp_kses_post( self::help_link() ),
 				esc_html__( 'Activity Log', 'performant-activity-log' ),
 				array(
 					'response'  => 500,
@@ -170,6 +171,18 @@ final class LogScreen {
 		}
 		wp_safe_redirect( add_query_arg( self::REPAIRED_ARG, '1', LogFilters::url() ) );
 		exit;
+	}
+
+	/**
+	 * "Need help? Copy diagnostics and paste them into a support request.", with "Copy diagnostics"
+	 * linking to the Support tab: the fix our error messages end with (STANDARDS §8.1). Escaped HTML.
+	 */
+	public static function help_link(): string {
+		return sprintf(
+			/* translators: %s: a link, "Copy diagnostics", to the Support tab. */
+			esc_html__( 'Need help? %s and paste them into a support request.', 'performant-activity-log' ),
+			sprintf( '<a href="%s">%s</a>', esc_url( SupportScreen::url() ), esc_html__( 'Copy diagnostics', 'performant-activity-log' ) )
+		);
 	}
 
 	/**

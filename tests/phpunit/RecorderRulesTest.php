@@ -47,8 +47,12 @@ class RecorderRulesTest extends RecorderTestCase {
 			'wc remote inbox'  => array( 'wc_remote_inbox_notifications_specs' ),
 			'wc tracker'       => array( 'woocommerce_tracker_ua' ),
 			'wc suggestions'   => array( 'woocommerce_marketplace_suggestions' ),
+			// Core's Plugins-screen bookkeeping (#116).
+			'recently active'  => array( 'recently_activated' ),
 			'wc version'       => array( 'woocommerce_version' ),
 			'wc db version'    => array( 'woocommerce_db_version' ),
+			// Action Scheduler's check, written on a fresh site's first admin visit (#105).
+			'as comment logs'  => array( 'as_has_wp_comment_logs' ),
 		);
 	}
 
@@ -68,7 +72,16 @@ class RecorderRulesTest extends RecorderTestCase {
 
 	public function test_the_default_rule_keeps_other_settings_and_other_types() {
 		perflog_record( $this->setting( 'blogname' ) );
+		perflog_record( $this->setting( 'recently_activated_x' ) );
 		perflog_record( $this->recordable( 'Content', array( 'object_id' => '_transient_lookalike' ) ) );
+		Recorder::flush();
+
+		$this->assertSame( 3, Store::query()['total'] );
+	}
+
+	public function test_near_misses_of_the_admin_visit_churn_are_recorded() {
+		perflog_record( $this->setting( 'as_has_wp_comment_logs_count' ) );
+		perflog_record( $this->setting( 'my_as_has_wp_comment_logs' ) );
 		Recorder::flush();
 
 		$this->assertSame( 2, Store::query()['total'] );

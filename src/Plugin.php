@@ -29,7 +29,7 @@ final class Plugin {
 		self::$booted = true;
 
 		// Admin requests only: a front-end request never checks the schema version (SPEC §8).
-		add_action( 'admin_init', array( Store::class, 'maybe_upgrade' ) );
+		add_action( 'admin_init', array( StoreSchema::class, 'maybe_upgrade' ) );
 		// Admin requests only, as above: put the daily prune back if it went missing (F3).
 		add_action( 'admin_init', array( Pruner::class, 'schedule' ) );
 		// Every request: WP-Cron fires the prune on whichever request runs it.
@@ -127,12 +127,14 @@ final class Plugin {
 	}
 
 	/**
-	 * Tell WooCommerce the plugin works with its order tables (HPOS, STANDARDS §7.3): no listener reads
-	 * or writes orders in the posts table; the orders listener uses WooCommerce's order hooks only.
+	 * Tell WooCommerce the plugin works with its order tables (HPOS) and the cart and checkout blocks
+	 * (STANDARDS §7.3): no listener reads or writes orders in the posts table, the orders listener uses
+	 * WooCommerce's order hooks only (the Store API fires them too), and nothing is added to the checkout.
 	 */
 	public static function declare_woocommerce_compatibility(): void {
 		if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
 			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', PERFLOG_FILE, true );
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', PERFLOG_FILE, true );
 		}
 	}
 }

@@ -126,6 +126,151 @@ class PrivacyExporterTest extends StoreTestCase {
 		$this->assertContains( get_site( $other )->domain . get_site( $other )->path, $sites );
 	}
 
+	public function test_another_users_login_is_left_out_of_the_summary(): void {
+		$user  = self::factory()->user->create( array( 'user_email' => $this->email ) );
+		$login = 'bob' . wp_rand();
+		$bob   = self::factory()->user->create( array( 'user_login' => $login ) );
+		Store::insert_many(
+			array(
+				$this->event(
+					array(
+						'user_id'     => $user,
+						'type'        => 'user',
+						'action'      => 'role_changed',
+						'object_type' => 'user',
+						'object_id'   => (string) $bob,
+						'summary'     => "Changed {$login}’s role from Subscriber to Editor",
+					)
+				),
+				$this->event(
+					array(
+						'user_id'     => $user,
+						'type'        => 'user',
+						'action'      => 'password_changed',
+						'object_type' => 'user',
+						'object_id'   => (string) $bob,
+						'summary'     => "Changed {$login}’s password",
+						'ts'          => '2026-12-01 10:00:01',
+					)
+				),
+			)
+		);
+
+		$summaries = $this->summaries( $this->exporter->export( $this->email, 1 )['data'] );
+		$this->assertContains( 'Changed another user’s role from Subscriber to Editor', $summaries );
+		$this->assertContains( 'Changed another user’s password', $summaries );
+		foreach ( $summaries as $summary ) {
+			$this->assertStringNotContainsString( $login, $summary );
+		}
+	}
+
+	public function test_an_event_about_the_exported_user_keeps_their_own_login(): void {
+		$user = self::factory()->user->create( array( 'user_email' => $this->email ) );
+		$own  = get_userdata( $user )->user_login;
+		Store::insert_many(
+			array(
+				$this->event(
+					array(
+						'user_id'     => $user,
+						'type'        => 'user',
+						'action'      => 'profile_updated',
+						'object_type' => 'user',
+						'object_id'   => (string) $user,
+						'summary'     => "Updated {$own}’s profile",
+					)
+				),
+			)
+		);
+
+		$this->assertSame( array( "Updated {$own}’s profile" ), $this->summaries( $this->exporter->export( $this->email, 1 )['data'] ) );
+	}
+
+	public function test_an_event_about_a_deleted_user_says_so_and_keeps_type_and_action(): void {
+		$user = self::factory()->user->create( array( 'user_email' => $this->email ) );
+		$bob  = self::factory()->user->create();
+		Store::insert_many(
+			array(
+				$this->event(
+					array(
+						'user_id'     => $user,
+						'type'        => 'user',
+						'action'      => 'deleted',
+						'object_type' => 'user',
+						'object_id'   => (string) $bob,
+						'summary'     => 'Deleted ' . get_userdata( $bob )->user_login,
+					)
+				),
+			)
+		);
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		// On multisite wp_delete_user() only removes the user from this site: the network delete is what deletes them.
+		$deleted = is_multisite() ? wpmu_delete_user( $bob ) : wp_delete_user( $bob );
+		$this->assertTrue( $deleted );
+		$this->assertFalse( get_userdata( $bob ), 'The user must be gone before the export.' );
+
+		$items  = $this->exporter->export( $this->email, 1 )['data'];
+		$fields = array_column( $items[0]['data'], 'value', 'name' );
+		$this->assertSame( 'An event about another user.', $fields['Summary'] );
+		$this->assertSame( 'user', $fields['Type'] );
+		$this->assertSame( 'deleted', $fields['Action'] );
+	}
+
+	public function test_a_login_inside_a_longer_word_is_not_replaced(): void {
+		$user = self::factory()->user->create( array( 'user_email' => $this->email ) );
+		$al   = self::factory()->user->create( array( 'user_login' => 'al' ) );
+		Store::insert_many(
+			array(
+				$this->event(
+					array(
+						'user_id'     => $user,
+						'type'        => 'user',
+						'action'      => 'role_changed',
+						'object_type' => 'user',
+						'object_id'   => (string) $al,
+						'summary'     => 'Removed al’s access to alpha.example',
+					)
+				),
+			)
+		);
+
+		$this->assertSame(
+			array( 'Removed another user’s access to alpha.example' ),
+			$this->summaries( $this->exporter->export( $this->email, 1 )['data'] )
+		);
+	}
+
+	public function test_rows_of_other_types_export_their_summary_unchanged(): void {
+		$user  = self::factory()->user->create( array( 'user_email' => $this->email ) );
+		$bob   = self::factory()->user->create( array( 'user_login' => 'bob' . wp_rand() ) );
+		$login = get_userdata( $bob )->user_login;
+		Store::insert_many(
+			array(
+				$this->event(
+					array(
+						'user_id'     => $user,
+						'type'        => 'post',
+						'action'      => 'updated',
+						'object_type' => 'post',
+						'object_id'   => '42',
+						'summary'     => "Updated “{$login}”",
+					)
+				),
+			)
+		);
+
+		$this->assertSame( array( "Updated “{$login}”" ), $this->summaries( $this->exporter->export( $this->email, 1 )['data'] ) );
+	}
+
+	/**
+	 * The Summary of each exported item.
+	 *
+	 * @param array<int, array<string, mixed>> $items Items, as export() gives them.
+	 * @return string[]
+	 */
+	private function summaries( array $items ): array {
+		return array_map( static fn( $item ) => array_column( $item['data'], 'value', 'name' )['Summary'], $items );
+	}
+
 	/**
 	 * Write $count events for a user, one second apart.
 	 *

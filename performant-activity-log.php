@@ -5,11 +5,14 @@
  * Version:           0.1.0
  * Requires at least: 6.8
  * Requires PHP:      8.0
+ * WC requires at least: 11.2
+ * WC tested up to:     11.3
  * Author:            Performant
  * Author URI:        https://performantweb.com/
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       performant-activity-log
+ * Network:           true
  *
  * @package Performant\ActivityLog
  */

@@ -1,6 +1,6 @@
 <?php
 /**
- * The events table: create it, write a batch in one statement, read it with filters, prune it.
+ * The events table: write a batch in one statement, read it with filters.
  *
  * @package Performant\ActivityLog
  */
@@ -8,22 +8,13 @@
 namespace Performant\ActivityLog;
 
 /**
- * One table for the whole network, `{base_prefix}perflog_events` (SPEC §7). Reads build their WHERE
- * clause with StoreQuery.
+ * One table for the network, `{base_prefix}perflog_events` (SPEC §7). StoreSchema creates it, StorePrune prunes it.
  */
 final class Store {
 
-	/** Bump when the schema below or the version's storage changes (2: autoloaded on a single site); admin requests run install() when the stored value differs. */
-	public const DB_VERSION = '2';
-
-	public const VERSION_OPTION = 'perflog_db_version';
-
-	/**
-	 * The database's error from the last install() that could not create the table, for Repair.
-	 *
-	 * @var string
-	 */
-	private static string $install_error = '';
+	/** StoreSchema's names, kept so callers outside src/ need no change. */
+	public const DB_VERSION     = StoreSchema::DB_VERSION;
+	public const VERSION_OPTION = StoreSchema::VERSION_OPTION;
 
 	/**
 	 * The database's error from the last write that wrote fewer rows than it was given.
@@ -45,95 +36,23 @@ final class Store {
 		'ua_short'    => 100,
 	);
 
-	/**
-	 * The table name.
-	 */
+	/** The table name. */
 	public static function table(): string {
 		global $wpdb;
 		return $wpdb->base_prefix . 'perflog_events';
 	}
 
-	/**
-	 * Create or update the table and check that it exists; only then record the schema version, so
-	 * maybe_upgrade() tries again after a failure. Safe to run more than once. Never prints: the
-	 * database's reason is kept for install_error().
-	 *
-	 * @return bool Whether the table exists.
-	 */
+	/** Create or update the table (StoreSchema::install()); kept for the activation hook and fixtures. */
 	public static function install(): bool {
-		global $wpdb;
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-
-		$table      = self::table();
-		$charset    = $wpdb->get_charset_collate();
-		$suppressed = $wpdb->suppress_errors( true );
-		// dbDelta's format: one column per line, two spaces after PRIMARY KEY, lower-case types.
-		dbDelta(
-			"CREATE TABLE {$table} (
-id bigint(20) unsigned NOT NULL auto_increment,
-ts datetime NOT NULL,
-user_id bigint(20) unsigned NOT NULL default 0,
-user_label varchar(100) NOT NULL default '',
-type varchar(40) NOT NULL default '',
-action varchar(40) NOT NULL default '',
-object_type varchar(40) NOT NULL default '',
-object_id varchar(191) NOT NULL default '',
-summary varchar(255) NOT NULL default '',
-data longtext NULL,
-ip varchar(45) NOT NULL default '',
-ua_short varchar(100) NOT NULL default '',
-site_id bigint(20) unsigned NOT NULL default 1,
-PRIMARY KEY  (id),
-KEY ts (ts),
-KEY user_ts (user_id,ts),
-KEY type_ts (type,ts),
-KEY object (object_type,object_id)
-) {$charset};"
-		);
-		// Read before exists(): its SHOW TABLES clears it.
-		self::$install_error = (string) $wpdb->last_error;
-		$wpdb->suppress_errors( $suppressed );
-		if ( ! self::exists() ) {
-			return false;
-		}
-		self::$install_error = '';
-		if ( is_multisite() ) {
-			update_site_option( self::VERSION_OPTION, self::DB_VERSION );
-			return true;
-		}
-		// Autoloaded, so admin_init's check reads it from memory: +0 queries on admin screens (SPEC §8).
-		update_option( self::VERSION_OPTION, self::DB_VERSION, true );
-		return true;
+		return StoreSchema::install();
 	}
 
-	/**
-	 * The database's error from the last install() that could not create the table; '' when it
-	 * gave none or the table exists.
-	 */
-	public static function install_error(): string {
-		return self::$install_error;
-	}
-
-	/**
-	 * The database's error from the last failed insert_many(); '' when none failed or it gave none.
-	 */
+	/** The database's error from the last failed insert_many(); '' when none failed or it gave none. */
 	public static function write_error(): string {
 		return self::$write_error;
 	}
 
-	/**
-	 * Run install() when the stored schema version differs from the code's. Hooked on admin_init only,
-	 * so a front-end request never checks.
-	 */
-	public static function maybe_upgrade(): void {
-		if ( self::DB_VERSION !== get_site_option( self::VERSION_OPTION ) ) {
-			self::install();
-		}
-	}
-
-	/**
-	 * Whether the table exists, for the Repair button on the log screen.
-	 */
+	/** Whether the table exists, for the Repair button on the log screen. */
 	public static function exists(): bool {
 		global $wpdb;
 		$table = self::table();
@@ -154,7 +73,6 @@ KEY object (object_type,object_id)
 		if ( array() === $events ) {
 			return 0;
 		}
-
 		$placeholders = array();
 		$values       = array();
 		foreach ( $events as $event ) {
@@ -181,8 +99,8 @@ KEY object (object_type,object_id)
 	 * Our table's charset, for wpdb while we write to it (hooked on pre_get_table_charset around the
 	 * write only). A write holding non-ASCII text makes wpdb check it against the table's charset,
 	 * which it looks up with a SHOW FULL COLUMNS query once per request: a second query for every
-	 * write (SPEC §5.2). The table was created with the connection's charset (install()), and row()
-	 * already made every string valid UTF-8 that fits its column, so that charset is the answer.
+	 * write (SPEC §5.2). The table was created with the connection's charset (StoreSchema::install()),
+	 * and row() already made every string valid UTF-8 that fits its column, so that charset is the answer.
 	 *
 	 * @param mixed  $charset The charset so far, or null.
 	 * @param string $table   The table being checked.
@@ -195,10 +113,9 @@ KEY object (object_type,object_id)
 
 	/**
 	 * Fold an event into the newest row from the last $seconds that has the same values in the
-	 * $columns: add 1 to its data.count, set its ts and its summary. When there is no such
-	 * row, insert the event with a count of 1. Two queries: the lookup, then the update or insert.
-	 * The update only applies to the data it read, so a concurrent bump starts a row of its own
-	 * rather than losing a count.
+	 * $columns: add 1 to its data.count, set its ts and its summary. When there is no such row, insert
+	 * the event with a count of 1. Two queries: the lookup, then the update or insert. The update only
+	 * applies to the data it read, so a concurrent bump starts a row of its own rather than losing a count.
 	 *
 	 * @param string[]             $columns Columns to match, from those in row().
 	 * @param int                  $seconds The window.
@@ -215,7 +132,6 @@ KEY object (object_type,object_id)
 			$where[] = '%i = %s';
 			array_push( $args, $column, (string) $row[ $column ] );
 		}
-
 		$suppressed = $wpdb->suppress_errors( true );
 		add_filter( 'pre_get_table_charset', array( self::class, 'table_charset' ), 10, 2 );
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- the placeholders are built above.
@@ -232,7 +148,6 @@ KEY object (object_type,object_id)
 		// phpcs:enable
 		remove_filter( 'pre_get_table_charset', array( self::class, 'table_charset' ), 10 );
 		$wpdb->suppress_errors( $suppressed );
-
 		return 1 === $written || 1 === self::insert_many( array( $event ) );
 	}
 
@@ -248,7 +163,6 @@ KEY object (object_type,object_id)
 		$rows  = $wpdb->get_results( StoreQuery::rows_sql( self::table(), $args ), ARRAY_A );
 		$total = $wpdb->get_var( StoreQuery::count_sql( self::table(), $args ) );
 		// phpcs:enable
-
 		return array(
 			'rows'  => array_map( array( self::class, 'decode' ), is_array( $rows ) ? $rows : array() ),
 			'total' => (int) $total,
@@ -291,70 +205,6 @@ KEY object (object_type,object_id)
 		}
 		return $users;
 	}
-
-	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the prune's bounded queries.
-
-	/**
-	 * Delete at most $limit rows older than $cutoff, oldest first (the prune; SPEC §8: never a
-	 * full-table DELETE). Uses the ts index.
-	 *
-	 * @param string $cutoff UTC 'Y-m-d H:i:s'.
-	 * @param int    $limit  Most rows to delete.
-	 * @return int|null Rows deleted; null on a database error.
-	 */
-	public static function delete_older_than( string $cutoff, int $limit ): ?int {
-		global $wpdb;
-		return self::quietly( static fn() => $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE ts < %s ORDER BY ts LIMIT %d', self::table(), $cutoff, $limit ) ) );
-	}
-
-	/**
-	 * Delete at most $limit of the oldest rows beyond the newest $keep, by id (the primary key).
-	 *
-	 * @param int $keep  Rows to keep.
-	 * @param int $limit Most rows to delete.
-	 * @return int|null Rows deleted; null on a database error.
-	 */
-	public static function delete_beyond( int $keep, int $limit ): ?int {
-		global $wpdb;
-		$last = self::quietly( static fn() => $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i ORDER BY id DESC LIMIT 1 OFFSET %d', self::table(), $keep ) ) );
-		if ( null === $last || 0 === $last ) {
-			return $last;
-		}
-		return self::quietly( static fn() => $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id <= %d ORDER BY id LIMIT %d', self::table(), $last, $limit ) ) );
-	}
-
-	/**
-	 * The number of rows and the oldest ts ('' when empty), in one query.
-	 *
-	 * @return array{rows: int, oldest: string}|null Null on a database error.
-	 */
-	public static function counts(): ?array {
-		global $wpdb;
-		$suppressed = $wpdb->suppress_errors( true );
-		$row        = $wpdb->get_row( $wpdb->prepare( 'SELECT COUNT(*) AS n, MIN(ts) AS oldest FROM %i', self::table() ), ARRAY_A );
-		$wpdb->suppress_errors( $suppressed );
-		return is_array( $row ) ? array(
-			'rows'   => (int) $row['n'],
-			'oldest' => (string) $row['oldest'],
-		) : null;
-	}
-
-	/**
-	 * Run a query with errors kept out of the output and the log.
-	 *
-	 * @param callable():mixed $query Runs one query.
-	 * @return int|null Its result as a number; null when the database gave an error or false.
-	 */
-	private static function quietly( callable $query ): ?int {
-		global $wpdb;
-		$suppressed = $wpdb->suppress_errors( true );
-		$wpdb->flush();
-		$result = $query();
-		$wpdb->suppress_errors( $suppressed );
-		return false === $result || '' !== $wpdb->last_error ? null : (int) $result;
-	}
-
-	// phpcs:enable
 
 	/**
 	 * One batch of the rows a user did or that are about them (object `user`), on every site, newest
@@ -425,7 +275,6 @@ KEY object (object_type,object_id)
 		$row['user_id'] = max( 0, (int) $row['user_id'] );
 		$row['site_id'] = '' === $row['site_id'] ? get_current_blog_id() : max( 1, (int) $row['site_id'] );
 		$row['data']    = (string) wp_json_encode( is_array( $row['data'] ) ? $row['data'] : array() );
-
 		foreach ( self::STRING_COLUMNS as $column => $length ) {
 			$text           = wp_check_invalid_utf8( is_scalar( $row[ $column ] ) ? (string) $row[ $column ] : '', true );
 			$row[ $column ] = mb_substr( $text, 0, $length, 'UTF-8' );

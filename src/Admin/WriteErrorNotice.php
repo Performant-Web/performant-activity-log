@@ -41,7 +41,7 @@ final class WriteErrorNotice {
 		}
 		?>
 		<div class="notice notice-error inline perflog-write-error">
-			<p><?php echo esc_html( self::text( $error ) ); ?></p>
+			<p><?php echo esc_html( self::text( $error ) ) . ' ' . wp_kses_post( LogScreen::help_link() ); ?></p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="<?php echo esc_attr( self::DISMISS_ACTION ); ?>" />
 				<?php wp_nonce_field( self::DISMISS_ACTION ); ?>

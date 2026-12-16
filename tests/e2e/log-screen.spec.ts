@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { editorAccount, logEvents } from './utils/debug-log';
+import { editorAccount, logEvents, wpCli } from './utils/debug-log';
 import { submitLoginForm } from './utils/login';
 
 // Tools → Activity Log (#5). The events come from tests/e2e/fixtures/log-events.php: 53 content
@@ -9,7 +9,8 @@ import { submitLoginForm } from './utils/login';
 const SCREEN = 'tools.php?page=perflog';
 const PLUGIN = 'performant-activity-log/performant-activity-log';
 const MISSING = 'The log table is missing. Repair creates it again; your settings are kept.';
-const LOST = /2 events could not be saved, most recently on .+\. The database said: Unknown column 'no_such_column'/;
+const HOUR_IN_SECONDS = 3600;
+const LOST =/2 events could not be saved, most recently on .+\. The database said: Unknown column 'no_such_column'/;
 
 test.describe( 'Log screen', () => {
 	test.beforeEach( async ( { requestUtils } ) => {
@@ -28,6 +29,15 @@ test.describe( 'Log screen', () => {
 			}
 			await testInfo.attach( 'events-table', { body: rows, contentType: 'text/plain' } );
 		}
+	} );
+
+	// #87: the seed's oldest row (2026-10-01) is past the 60-day retention, and any page load may
+	// spawn WP-Cron. A prune that is due when the seed runs must wait, or it deletes rows mid-test.
+	test( 'the seed puts off a prune that is due', () => {
+		wpCli( 'cron event schedule perflog_prune now' );
+		logEvents( 'seed' );
+		const wait = Number( wpCli( `eval 'echo wp_next_scheduled( "perflog_prune" ) - time();'` ) );
+		expect( wait ).toBeGreaterThan( HOUR_IN_SECONDS );
 	} );
 
 	test( 'lists events newest first, 50 a page', async ( { admin, page } ) => {

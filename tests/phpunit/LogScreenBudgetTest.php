@@ -1,7 +1,8 @@
 <?php
 /**
- * The log screen's budget with 10,000 rows (SPEC §8): 5 queries or fewer and under 300 ms server
- * time for each view, plus the empty and missing table.
+ * The log screen's budget with 10,000 rows (SPEC §8): 5 queries or fewer for each view, plus the
+ * empty and missing table. Server time under 300 ms is checked only in the `large` group
+ * (bin/check --large), not per PR (factory DECISIONS row 109); the default run prints it.
  *
  * @package Performant\ActivityLog
  */
@@ -40,44 +41,32 @@ class LogScreenBudgetTest extends StoreTestCase {
 
 	public function test_each_view_with_ten_thousand_rows_is_within_budget(): void {
 		$this->seed();
-		$views = array(
-			'first page'  => array(),
-			'page 50'     => array( 'paged' => '50' ),
-			'search'      => array( 's' => 'Event 12' ),
-			'user'        => array( 'user_id' => '7' ),
-			'type'        => array( 'type' => 'content' ),
-			'object'      => array(
-				'object_type' => 'post',
-				'object_id'   => '42',
-			),
-			'date range'  => array(
-				'from' => '2026-11-01',
-				'to'   => '2026-11-10',
-			),
-			'all filters' => array(
-				's'           => 'Event',
-				'user_id'     => '7',
-				'type'        => 'content',
-				'object_type' => 'post',
-				'object_id'   => '42',
-				'from'        => '2026-10-02',
-				'to'          => '2026-12-01',
-			),
-		);
-
-		$report = "\nLog screen, 10,000 rows (median of " . self::RUNS . " renders):\n";
-		foreach ( $views as $name => $request ) {
+		$report = "\nLog screen, 10,000 rows (median of " . self::RUNS . " renders; time recorded, not gated per PR: factory DECISIONS row 109):\n";
+		foreach ( self::views() as $name => $request ) {
 			list( $queries, $ms, $html ) = $this->measure( $request );
 			$report                     .= sprintf( "  %-12s %6.1f ms  %d queries\n", $name, $ms, $queries );
 
 			$this->assertLessThanOrEqual( self::MAX_QUERIES, $queries, "Queries for the $name view." );
-			$this->assertLessThan( self::MAX_MS, $ms, "Server time for the $name view." );
 			// All filters at once may match nothing; it still runs the row and count queries.
 			$this->assertMatchesRegularExpression( '/class="perflog-event"|No events match these filters/', $html, "The $name view renders." );
 		}
 		fwrite( STDERR, $report ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- the numbers for the PR.
 		global $wpdb;
 		$this->assertSame( '', $wpdb->last_error );
+	}
+
+	/**
+	 * Wall-clock time is not a PR gate (factory DECISIONS row 109): this runs only with
+	 * `bin/check --large`, never in dev-check.
+	 *
+	 * @group large
+	 */
+	public function test_each_view_renders_under_300_ms(): void {
+		$this->seed();
+		foreach ( self::views() as $name => $request ) {
+			list( , $ms ) = $this->measure( $request );
+			$this->assertLessThan( self::MAX_MS, $ms, "Server time for the $name view." );
+		}
 	}
 
 	public function test_empty_table_first_page_is_within_budget(): void {
@@ -103,6 +92,38 @@ class LogScreenBudgetTest extends StoreTestCase {
 		$this->assertSame( array(), $reads );
 		$this->assertLessThanOrEqual( self::MAX_QUERIES, $queries );
 		$this->assertStringContainsString( 'The log table is missing.', $html );
+	}
+
+	/**
+	 * The views SPEC §8 budgets, as GET parameters besides `page`.
+	 *
+	 * @return array<string, array<string, string>>
+	 */
+	private static function views(): array {
+		return array(
+			'first page'  => array(),
+			'page 50'     => array( 'paged' => '50' ),
+			'search'      => array( 's' => 'Event 12' ),
+			'user'        => array( 'user_id' => '7' ),
+			'type'        => array( 'type' => 'content' ),
+			'object'      => array(
+				'object_type' => 'post',
+				'object_id'   => '42',
+			),
+			'date range'  => array(
+				'from' => '2026-11-01',
+				'to'   => '2026-11-10',
+			),
+			'all filters' => array(
+				's'           => 'Event',
+				'user_id'     => '7',
+				'type'        => 'content',
+				'object_type' => 'post',
+				'object_id'   => '42',
+				'from'        => '2026-10-02',
+				'to'          => '2026-12-01',
+			),
+		);
 	}
 
 	/**

@@ -8,6 +8,7 @@
 namespace Performant\ActivityLog\Tests;
 
 use Performant\ActivityLog\PrivacyEraser;
+use Performant\ActivityLog\Recorder;
 use Performant\ActivityLog\Store;
 
 require_once __DIR__ . '/StoreTestCase.php';
@@ -246,6 +247,22 @@ class PrivacyEraserTest extends StoreTestCase {
 			$this->assertSame( '', $row['ua_short'] );
 			$this->assertSame( 'Erased user', $row['user_label'] );
 		}
+	}
+
+	public function test_an_heir_of_a_deleted_users_content_leaves_no_login_behind(): void {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'Single site: on multisite wp_delete_user() only removes the user from the site.' );
+		}
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		$heir = $this->user();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		wp_delete_user( self::factory()->user->create(), $heir );
+		Recorder::flush();
+		$this->assertNotEmpty( $this->all_rows(), 'The deletion was recorded.' );
+
+		$this->eraser->erase( $this->email(), 1 );
+
+		$this->assertStringNotContainsString( $this->login, (string) wp_json_encode( $this->all_rows(), JSON_UNESCAPED_UNICODE ), 'No row keeps the heir\'s login (#139).' );
 	}
 
 	/**

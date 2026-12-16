@@ -1,6 +1,6 @@
 <?php
 /**
- * Store: the table, the one-statement insert, and the admin-only version check.
+ * Store: the one-statement insert, the bump and the reads.
  *
  * @package Performant\ActivityLog
  */
@@ -15,33 +15,6 @@ require_once __DIR__ . '/StoreTestCase.php';
  * Covers Store.
  */
 class StoreTest extends StoreTestCase {
-
-	public function test_install_creates_the_table_with_its_four_indexes() {
-		global $wpdb;
-		$this->assertTrue( Store::exists() );
-		$this->assertSame( Store::DB_VERSION, get_site_option( Store::VERSION_OPTION ) );
-
-		$indexes = array();
-		foreach ( $wpdb->get_results( 'SHOW INDEX FROM ' . Store::table() ) as $index ) { // phpcs:ignore WordPress.DB
-			$indexes[ $index->Key_name ][ (int) $index->Seq_in_index ] = $index->Column_name; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-		}
-		$this->assertSame(
-			array(
-				'PRIMARY' => 'id',
-				'ts'      => 'ts',
-				'user_ts' => 'user_id,ts',
-				'type_ts' => 'type,ts',
-				'object'  => 'object_type,object_id',
-			),
-			array_map( static fn ( $columns ) => implode( ',', $columns ), $indexes )
-		);
-	}
-
-	public function test_install_twice_changes_nothing() {
-		$before = $this->create_table_sql();
-		$this->without_temporary_tables( array( Store::class, 'install' ) );
-		$this->assertSame( $before, $this->create_table_sql() );
-	}
 
 	public function test_exists_is_false_without_the_table() {
 		$this->drop_table();
@@ -146,129 +119,5 @@ class StoreTest extends StoreTestCase {
 
 		$this->without_temporary_tables( array( Store::class, 'install' ) );
 		$this->assertSame( 1, Store::insert_many( array( $this->event() ) ) );
-	}
-
-	public function test_maybe_upgrade_installs_when_the_version_differs() {
-		$this->drop_table();
-		update_site_option( Store::VERSION_OPTION, '0' );
-
-		$this->without_temporary_tables( array( Store::class, 'maybe_upgrade' ) );
-
-		$this->assertTrue( Store::exists() );
-		$this->assertSame( Store::DB_VERSION, get_site_option( Store::VERSION_OPTION ) );
-	}
-
-	/**
-	 * SPEC §8, +0 queries on admin screens other than ours (#40): on a single site the version is
-	 * autoloaded, so admin_init's check reads it from memory. 0.1.0 stored it without autoload;
-	 * the version bump makes maybe_upgrade() write it again, autoloaded.
-	 */
-	public function test_the_version_is_autoloaded_on_a_single_site_after_an_upgrade() {
-		global $wpdb;
-		if ( is_multisite() ) {
-			$this->assertSame( Store::DB_VERSION, get_site_option( Store::VERSION_OPTION ) );
-			return;
-		}
-		delete_option( Store::VERSION_OPTION );
-		add_option( Store::VERSION_OPTION, '1', '', false );
-
-		$this->without_temporary_tables( array( Store::class, 'maybe_upgrade' ) );
-
-		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", Store::VERSION_OPTION ) ); // phpcs:ignore WordPress.DB
-		$this->assertContains( $autoload, wp_autoload_values_to_autoload() );
-		$this->assertSame( Store::DB_VERSION, get_option( Store::VERSION_OPTION ) );
-	}
-
-	public function test_maybe_upgrade_does_nothing_when_the_version_matches() {
-		global $wpdb;
-		get_site_option( Store::VERSION_OPTION ); // Warm the cache, as a real admin request would have.
-		$queries = $wpdb->num_queries;
-		Store::maybe_upgrade();
-		$this->assertSame( $queries, $wpdb->num_queries );
-	}
-
-	public function test_install_returns_true_and_records_the_version_when_the_table_exists() {
-		delete_site_option( Store::VERSION_OPTION );
-		delete_option( Store::VERSION_OPTION );
-		$installed = false;
-
-		$this->without_temporary_tables(
-			static function () use ( &$installed ) {
-				$installed = Store::install();
-			}
-		);
-
-		$this->assertTrue( $installed );
-		$this->assertSame( Store::DB_VERSION, get_site_option( Store::VERSION_OPTION ) );
-		$this->assertSame( '', Store::install_error() );
-	}
-
-	public function test_a_failed_install_returns_false_keeps_the_version_and_the_reason() {
-		update_site_option( Store::VERSION_OPTION, '0' );
-		$installed = true;
-
-		ob_start();
-		$this->with_create_table_failing(
-			static function () use ( &$installed ) {
-				$installed = Store::install();
-			}
-		);
-		$this->assertSame( '', ob_get_clean(), 'install() never prints.' );
-
-		$this->assertFalse( $installed );
-		$this->assertFalse( Store::exists() );
-		$this->assertSame( '0', get_site_option( Store::VERSION_OPTION ) );
-		$this->assertStringContainsString( 'SQL syntax', Store::install_error() );
-	}
-
-	public function test_maybe_upgrade_tries_again_after_a_failed_install() {
-		update_site_option( Store::VERSION_OPTION, '0' );
-		$this->with_create_table_failing( array( Store::class, 'maybe_upgrade' ) );
-		$this->assertFalse( Store::exists() );
-
-		$this->without_temporary_tables( array( Store::class, 'maybe_upgrade' ) );
-
-		$this->assertTrue( Store::exists() );
-		$this->assertSame( Store::DB_VERSION, get_site_option( Store::VERSION_OPTION ) );
-	}
-
-	public function test_the_version_check_runs_on_admin_requests_only() {
-		$this->assertSame( 10, has_action( 'admin_init', array( Store::class, 'maybe_upgrade' ) ) );
-		foreach ( array( 'init', 'wp_loaded', 'wp', 'template_redirect', 'shutdown' ) as $hook ) {
-			$this->assertFalse( has_action( $hook, array( Store::class, 'maybe_upgrade' ) ), $hook );
-		}
-	}
-
-	public function test_a_front_end_request_touches_neither_the_table_nor_the_version() {
-		$checked = 0;
-		$count   = static function ( $value ) use ( &$checked ) {
-			++$checked;
-			return $value;
-		};
-		add_filter( 'pre_site_option_' . Store::VERSION_OPTION, $count );
-		add_filter( 'pre_option_' . Store::VERSION_OPTION, $count );
-		$ours = array();
-		add_filter(
-			'query',
-			static function ( $sql ) use ( &$ours ) {
-				if ( str_contains( $sql, 'perflog' ) ) {
-					$ours[] = $sql;
-				}
-				return $sql;
-			}
-		);
-
-		$this->go_to( home_url( '/' ) );
-
-		$this->assertSame( array(), $ours );
-		$this->assertSame( 0, $checked );
-	}
-
-	/**
-	 * The table's definition as MySQL reports it.
-	 */
-	private function create_table_sql(): string {
-		global $wpdb;
-		return (string) $wpdb->get_var( 'SHOW CREATE TABLE ' . Store::table(), 1 ); // phpcs:ignore WordPress.DB
 	}
 }

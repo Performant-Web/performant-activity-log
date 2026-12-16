@@ -11,7 +11,60 @@ Who changed what, and when: a fast WordPress activity log that never slows your 
 
 == Description ==
 
-Performant Activity Log is in development and not yet released.
+Performant Activity Log answers "who changed this, and when?" after something breaks, for a client handover, or for an audit. It is built to stay out of your way: events are held in memory while a page loads and written once, in a single query, when the request ends, so a page where nothing is logged runs no extra query. The log table is always bounded by a retention period and a row cap. There are no nags, no notices outside its own screen and no emails, and retention and search are free.
+
+= What it records =
+
+* Logins, logouts, failed logins (counted together per user and IP address, so an attack does not flood the log) and password resets.
+* Posts, pages and custom post types: created, edited, published, trashed and deleted, with a before/after diff of the title, content, status and slug.
+* Media uploads, edits and deletions.
+* Comment moderation: approved, unapproved, marked as spam, trashed, edited and deleted.
+* Users created, deleted, given a new role, and profile changes.
+* Plugins and themes installed, activated, updated and deleted, and WordPress core updates.
+* Settings changes, with the old and new values and secrets masked.
+* WooCommerce products, orders and settings, when WooCommerce is active.
+* Multisite network actions: sites, users added to and removed from sites, and super admins.
+
+Each event says who did it (a user, or WP-CLI, Cron or System), what changed, when, the IP address and a short browser summary. Browse them on one screen, newest first, with search, filters and a diff view; read them with `wp performant-log list`; or add your own with `perflog_record()`.
+
+= What it never does =
+
+* Log passwords, tokens, API keys, nonces or secret settings: they are masked before anything is stored, and the list is public (see the FAQ).
+* Send email.
+* Show notices outside Tools → Activity Log, or add an admin-bar item.
+* Send anything off your site. There is no telemetry.
+
+= Free, with no limits on =
+
+* Retention: 60 days or 10,000 events by default, whichever comes first, and up to 10 years or a million events.
+* Search and filters.
+* WooCommerce events.
+
+When asking for help, paste your diagnostics (Tools → Activity Log → Support).
+
+== Installation ==
+
+1. In your WordPress admin, go to Plugins → Add New Plugin and search for "Performant Activity Log".
+2. Click Install Now, then Activate.
+3. The log is under Tools → Activity Log. Its Settings tab sets how long events are kept.
+4. On multisite, network-activate it in Network Admin → Plugins: there is one log for the whole network.
+
+== Privacy ==
+
+The log holds personal data about the people who use your site. This is what it keeps, and what you can change:
+
+* **Who:** each event stores the user who made the change: their user ID and display name. Changes made by WP-CLI, Cron or the System have no user.
+* **What and when:** what changed, and when, in UTC.
+* **IP address:** stored in full by default. Under Tools → Activity Log → Settings → "IP addresses", you can instead anonymise it to its network (/24 for IPv4, /64 for IPv6) or not store it at all. This applies to new events.
+* **Browser:** a short summary, such as "Firefox on Windows". The full browser string is never stored.
+* **Secrets:** passwords, tokens, API keys, nonces and secret settings are masked before anything is stored.
+* **Failed logins:** a failed login for a name that matches no user stores no trace of that name.
+* **How long:** 60 days or 10,000 events by default, whichever comes first. Change "Keep events for" and "Keep at most" under Tools → Activity Log → Settings.
+* **Who can see it:** administrators (users with the `manage_options` capability). Each user can see their own most recent events under "My activity" on their profile.
+* **Export and erase:** Tools → Export Personal Data includes the user's activity log entries. Tools → Erase Personal Data anonymises them: the IP address, browser and name are removed, and the entries are kept.
+* **Nothing leaves your site:** there are no outside connections, no telemetry and no email.
+
+The Policy Guide under Settings → Privacy suggests a paragraph for your privacy policy.
 
 == Frequently Asked Questions ==
 
@@ -36,13 +89,31 @@ No. Events are held in memory during the request and written once, in a single q
 
 = What is ignored? =
 
-Changes to transients, the `cron` and `rewrite_rules` options, Action Scheduler's options, WooCommerce's own background bookkeeping (settings starting `woocommerce_admin_`, `wc_admin_`, `wc_remote_inbox_` or `woocommerce_tracker_`, and `woocommerce_marketplace_suggestions`), settings whose names end in `_lock`, `_last_run`, `_version` or `_db_version`, and this plugin's own settings: they change all the time and say nothing about who did what.
+Changes to transients, the `cron`, `rewrite_rules` and `recently_activated` options, Action Scheduler's options (including `as_has_wp_comment_logs`), WooCommerce's own background bookkeeping (settings starting `woocommerce_admin_`, `wc_admin_`, `wc_remote_inbox_` or `woocommerce_tracker_`, and `woocommerce_marketplace_suggestions`), settings whose names end in `_lock`, `_last_run`, `_version` or `_db_version`, and this plugin's own settings: they change all the time and say nothing about who did what.
 
-Settings changes are recorded when someone is logged in (the admin screens, the block editor), in WP-CLI, and while a plugin is being activated. Settings that change during a visit by someone who is not logged in, or during a scheduled (cron) task with no user, are a plugin's own bookkeeping and are not recorded. To skip other settings, add their names to Ignored settings on Tools → Activity Log → Settings, one per line; `*` matches any characters, as in `my_plugin_cache_*`. The built-in list above always applies and is shown under the field. Developers can use the `perflog_ignore` filter to drop any other event, or to keep one either list would skip.
+Settings changes are recorded when someone who is logged in saves or does something (a form on the admin screens, the block editor, the Customizer, a link such as Activate on Appearance → Themes), in WP-CLI, and while a plugin is being activated. Settings that change while someone merely opens a page, during a visit by someone who is not logged in, or during a scheduled (cron) task with no user, are a plugin's own bookkeeping and are not recorded. To skip other settings, add their names to Ignored settings on Tools → Activity Log → Settings, one per line; `*` matches any characters, as in `my_plugin_cache_*`. The built-in list above always applies and is shown under the field. Developers can use the `perflog_ignore` filter to drop any other event, or to keep one either list would skip.
 
 = What is recorded? =
 
-WooCommerce products, when WooCommerce is active: created, edited, published, moved to and restored from the trash, and deleted, with the old and new name, descriptions, status, slug, SKU, prices, stock and catalog visibility; stock that orders change is left out. WooCommerce orders, on the order tables (HPOS) or the posts storage: status changes with the old and new status, orders created in the admin, over the REST API or with WP-CLI (a customer's checkout shows as its first status change instead), edits with the names of the changed fields (items, totals, address fields, payment method), refunds with the amount and currency, and orders moved to and restored from the trash or deleted; the customer's name, email, phone and address are never stored. WooCommerce settings saved on WooCommerce → Settings, including payment gateways, with the tab and the old and new values, secrets such as gateway keys masked. Settings changes: the setting's name and its old and new values, with secrets masked (a setting whose name looks secret, such as `mailserver_pass`, has both values masked). A value larger than 64 KB is kept as its size and a fingerprint (SHA-256). Logins, logouts, failed logins, password reset requests and resets; users created, deleted, given a new role, and profile changes (which fields changed; the display name's old and new values). A changed email address or password is noted without either value. Failed logins for the same user from the same IP address within 10 minutes are one entry with a count, so a brute-force attack does not flood the log; a name that matches no user is never stored, since people sometimes type their password into that field. On multisite: sites created, deleted, archived, marked as spam and deactivated (and the reverse), users added to and removed from a site (with their role), and super admin granted and revoked; Network Admin actions appear in the main site's log.
+Logins, logouts, failed logins, password reset requests and resets are recorded. Failed logins for the same user from the same IP address within 10 minutes are one entry with a count, so a brute-force attack does not flood the log; a name that matches no user is never stored, since people sometimes type their password into that field.
+
+Posts, pages and custom post types with an admin screen: created, edited, published, moved to the trash and deleted. For changed fields, edits and publishes include the old and new title, content, status and slug; values over 64 KB keep their first 64 KB with SHA-256 fingerprints of the full values. Revisions, autosaves and auto-drafts are not recorded. A post password is noted as changed, never stored.
+
+Media uploads and deletions, and edits to an attachment's title, caption, description or alt text, with old and new values for the changed fields. Image edits made in the media editor are not recorded.
+
+Comment moderation: comments approved, unapproved, marked as spam or not spam, trashed, restored, edited and deleted, with the post each comment is on. New comments and replies are not recorded; comment text and the author's name, email, website and IP address are never stored.
+
+Users created, deleted, given a new role, and profile changes (which fields changed; the display name's old and new values). A changed email address or password is noted without either value.
+
+Plugins and themes installed, activated, updated and deleted; plugins can also be deactivated. Updates include the old and new version. Failed installs, updates and deletions, and translation updates, are not recorded.
+
+WordPress core updates, with the old and new version. Failed updates are not recorded.
+
+Settings changes: the setting's name and its old and new values, with secrets masked (a setting whose name looks secret, such as `mailserver_pass`, has both values masked). A value larger than 64 KB is kept as its size and a fingerprint (SHA-256).
+
+WooCommerce products, when WooCommerce is active: created, edited, published, moved to and restored from the trash, and deleted, with the old and new name, descriptions, status, slug, SKU, prices, stock and catalog visibility; stock that orders change is left out. WooCommerce orders, on the order tables (HPOS) or the posts storage: status changes with the old and new status, orders created in the admin, over the REST API or with WP-CLI (a customer's checkout shows as its first status change instead), edits with the names of the changed fields (items, totals, address fields, payment method), refunds with the amount and currency, and orders moved to and restored from the trash or deleted; the customer's name, email, phone and address are never stored. WooCommerce settings saved on WooCommerce → Settings, including payment gateways, with the tab and the old and new values, secrets such as gateway keys masked.
+
+On multisite: sites created, deleted, archived, marked as spam and deactivated (and the reverse), users added to and removed from a site (with their role), and super admin granted and revoked; Network Admin actions appear in the main site's log.
 
 = What does the log store about people? Can I anonymise IP addresses? =
 
@@ -57,38 +128,92 @@ Yes. Call `perflog_record()` (check `function_exists( 'perflog_record' )` first)
 
 The time, the user (or WP-CLI, Cron or System), the IP address and a short browser summary are filled in for you, and secrets in `data` are masked. The `perflog_ignore` filter (`false`, the event) can drop any event, or return `false` to keep one the default list would ignore. The `perflog_ip` filter changes the stored IP address, for example behind a trusted proxy: by default only the connecting address is used, never a forwarded header.
 
+= For developers: event types =
+
+The stable types, the actions each one records, its object type and the keys in its `data`. The object type is the `object_type` the event stores; `data` keys are listed where an event has them. Your own types and actions are fine too.
+
+* `auth`: actions `login`, `logout`, `login_failed`, `password_reset_requested`, `password_reset`. Object `user` (empty for a failed login on a name that matches no user). No data keys.
+* `content`: actions `created`, `edited`, `published`, `trashed`, `deleted`. Object `post`. Data: `post_type`; edits and publishes also have `changed` (the fields) and `diff` (old and new values).
+* `media`: actions `uploaded`, `edited`, `deleted`. Object `attachment`. Data: `file`, `mime`; edits also have `diff`.
+* `comment`: actions `approved`, `unapproved`, `spam`, `not_spam`, `trashed`, `restored`, `edited`, `deleted`. Object `comment`. Data: `post_id`.
+* `user`: actions `created`, `deleted`, `role_changed`, `password_changed`, `profile_updated`. Object `user`. Data: `role`, `fields` (profile changes), `reassigned_to_id` (deleted), `network` (deleted on multisite).
+* `plugin`: actions `installed`, `updated`, `activated`, `deactivated`, `deleted`. Object `plugin` (the plugin file). Data: the plugin's `name` and `version` headers, `old_version` on an update, `network_wide` on multisite.
+* `theme`: actions `installed`, `updated`, `activated`, `deleted`. Object `theme`. Data: as for `plugin`.
+* `core`: action `updated`. Object `core`. Data: `old_version`, `version`.
+* `setting`: actions `added`, `updated`, `deleted`. Object `option` (the setting's name). Data: `old` and `new` (secrets masked), `network` on multisite.
+* `woocommerce`: products, actions `created`, `edited`, `published`, `trashed`, `restored`, `deleted`, object `product`, data `product_type`; orders, actions `created`, `edited`, `trashed`, `restored`, `deleted`, object `shop_order`, data `order_number`; settings, action `settings_changed`, object `option`, data `old`, `new` and `tab`.
+* `network`: sites, actions `created`, `deleted`, `archived`, `unarchived`, `spammed`, `unspammed`, `deactivated`, `activated`, object `site`, data `url`; users, actions `added_to_site` (data `role`), `removed_from_site`, `super_admin_granted`, `super_admin_revoked`, object `user`, data `site_id` where a site is involved.
+* `system`: action `overflow`, recorded when a request records more than 100 events. Data: `not_recorded` (how many).
+
+The hooks for developers: `perflog_record()` adds an event; `perflog_ignore` (`false`, the event) drops or keeps one; `perflog_ip` changes the stored address; `perflog_sensitive_patterns` and `perflog_sensitive_options` extend the masked names; `perflog_view_capability` changes who can see the log; `perflog_loaded` runs once the plugin has loaded.
+
 = Can I read the log with WP-CLI? =
 
 Yes: `wp performant-log list` prints this site's events, newest first, 100 by default (`--limit=0` for all). Filter with `--user=<id, login or email>`, `--type=<type>` (such as `auth`, `content` or `setting`) and `--since=<date>` (such as `2026-12-01` or `"-7 days"`, in the site's timezone), and choose `--format=table`, `json` or `csv`. Times are shown in UTC. On multisite, `--url` picks the site. For example: `wp performant-log list --type=auth --since="-7 days" --format=csv`.
 
 = Can a user get a copy of their activity? =
 
-Yes. Tools → Export Personal Data includes an "Activity log" group: each event the user did, on every site of a network, with its time (UTC), site (on multisite), type, action, summary, IP address and browser. An event's details are left out, because they can hold other people's content. The log stores no email addresses, so an email that belongs to no user exports nothing.
+Yes. Tools → Export Personal Data includes an "Activity log" group: each event the user did, on every site of a network, with its time (UTC), site (on multisite), type, action, summary, IP address and browser. An event's details are left out, because they can hold other people's content. Where an event is about another user, that person's name is replaced in the summary by "another user". The log stores no email addresses, so an email that belongs to no user exports nothing.
 
 = Can a user's personal data be erased from the log? =
 
 Yes, with Tools → Erase Personal Data. The user's activity log entries are kept for the site's records, but anonymised: their IP address and browser are removed and their name becomes "Erased user". Entries about them by others, such as an administrator changing their role, name "an erased user" instead of their login, and a display name recorded in a profile change becomes `[erased]`. It works in batches of 500, so a long history never slows the site down.
 
+= What happens to a site's log when the site is deleted? =
+
+Its entries stay in the network's log until retention removes them, like any other entry; the deletion itself is recorded in the main site's log.
+
 = How long is the log kept? =
 
 60 days or 10,000 events, whichever comes first; change both on Tools → Activity Log → Settings. Once a day the plugin removes older events, and the oldest events beyond the limit, 500 at a time. WP-Cron runs it in its own background request (or your server's cron), not in a visitor's page load, and each small batch keeps the table free for new events; if there are many to remove it finishes over a few runs, five minutes apart. The Log tab shows how many events there are, the oldest, and when the last clean-up ran.
 
+= The log table is missing =
+
+The plugin's table was not created, or was removed, so nothing is being recorded. Go to Tools → Activity Log and press Repair; it creates the table again and your settings are kept. Copy diagnostics on the Support tab and paste them into a support request.
+
+= The log table could not be created =
+
+The database refused to create the table, and the page shows the database's own reason. Ask your host to let the site's database user create tables (the CREATE privilege), then go back and press Repair again. Copy diagnostics on the Support tab and paste them into a support request.
+
+= How do I get help? =
+
+Ask on the plugin's support forum on wordpress.org. Then go to Tools → Activity Log → Support, press Copy diagnostics, and paste the block into your post. It describes WordPress, the server, the log table, your plugin settings and any problems found. It has no email addresses, no passwords, no user data, no IP addresses and no web addresses beyond your site's domain.
+
 = What happens when I delete the plugin? =
 
 Deleting it from the Plugins screen removes the activity log, its settings and its daily clean-up: nothing of the plugin is left in your database. To keep the log, tick "Keep the activity log when the plugin is deleted" on Tools → Activity Log → Settings first; the log and its settings then stay, and reinstalling the plugin shows the same log. Deactivating the plugin never deletes anything.
+
+== Screenshots ==
+
+1. Who changed what, and when? The log filtered to one user: logins, page and post edits, a setting and a plugin change, with a burst of failed logins counted in one row.
+2. What exactly changed? A page edit's before and after, field by field.
+3. Secrets never reach the log: a settings change with its secret value shown as [masked].
+4. Settings: how long to keep events and how many at most, the Dashboard widget switch, and settings you don't want logged.
 
 == Changelog ==
 
 = 0.1.0 =
 * In development.
 * Deleting the plugin removes the log, its settings and its scheduled clean-up, unless "Keep the activity log when the plugin is deleted" is ticked on the Settings tab.
+* Copy diagnostics and Tools → Site Health → Info now say when the log was last pruned, how many events that deleted, and the row count and oldest event it left ("Last prune: not yet" before the first run; on a network's other sites, "main site only").
+* Multisite: the plugin is network-activated only, so there is one log for the whole network and its daily clean-up always runs. Activated on a single subsite, the log was never pruned.
+* Copy diagnostics and Tools → Site Health → Info now list the plugin's settings by name and value, with "(default)" after each default one. The ignored settings show only how many there are.
+* The readme now describes what the plugin records, what it never does, what is free, and how to install it.
+* Privacy: when a deleted user's content goes to another user, the log stores that user by ID only and shows their current name, so Tools → Erase Personal Data leaves no trace of their name.
+* Tools → Export Personal Data: where an event is about another user, that user's name is replaced by "another user" in the summary, and the summary is withheld when that user no longer exists.
+* Looking around the admin of a fresh site no longer adds a row: Action Scheduler's `as_has_wp_comment_logs` is ignored by default.
+* Multisite: deleting a user from Network Admin → Users is one "Deleted user" event, no longer also a "Removed from site" event for each of their sites.
+* WooCommerce: the plugin now declares compatibility with the cart and checkout blocks (as well as order tables, HPOS), and its header names the WooCommerce versions it is tested with (11.2 to 11.3).
+* Settings: options that plugins (or WordPress itself, such as `recently_activated`) write on their own while an administrator only opens a page are no longer logged as settings changes; settings someone saves still are.
+* A plugin that adds over 100 options while it activates (LiteSpeed Cache, for one) no longer pushes its own activation out of the log: when a request has recorded 100 events, the newest setting change gives way to any other event and is counted in the "more events were not recorded" row.
+* Tools → Activity Log: when Repair fails, or when events could not be saved, the error now ends with "Need help? Copy diagnostics and paste them into a support request.", linking to the Support tab.
 * Privacy: Tools → Activity Log → Settings → "IP addresses" stores addresses in full (the default), anonymised to the network (/24 or /64) or not at all, for new events; the plugin suggests a paragraph for your privacy policy (Settings → Privacy → Policy Guide).
 * Tools → Activity Log: an event's Details now has an "Open this item" link to the item's own WordPress screen (the post or page editor, the user's profile, the comment, Plugins, the theme, Updates, or the network's site). Deleted items and settings have no link. It adds no database query.
 * Settings: an Ignored settings field, so changes to the options you name (`*` as a wildcard) are not logged, with the built-in list shown under it.
 * Retention: a daily clean-up removes events older than the retention period and beyond the row cap, 500 rows at a time; the log screen shows its status.
 * The events table: created on activation (and repaired from the admin when its version changes), written in one query per request, read newest first with filters.
 * A request that records events adds exactly one query, the write at its end, also when an event holds non-ASCII text (an edited post's title, say): WordPress no longer looks up the table's character set first. Failed logins keep their two.
-* Admin screens other than Tools → Activity Log make no extra database query: on a single site the table's version is autoloaded.
+* Admin screens other than Tools → Activity Log make no extra database query: the table's version is autoloaded, and on multisite each site keeps an autoloaded copy of the network's version.
 * Secrets are masked before anything is logged; the list is in the FAQ.
 * Tools → Activity Log: every event, newest first, 50 a page, with a search box, User, Type and date filters, and a Details button per event. When the log table is missing, a Repair button there creates it again. The `perflog_view_capability` filter changes who can see the log (default `manage_options`).
 * Tools → Activity Log → Settings: how long to keep events (default 60 days, 1 to 3,650) and how many at most (default 10,000, 1,000 to 1,000,000), whichever limit comes first. On multisite the settings are network-wide and only a network administrator can change them. Old events are not removed yet; the daily clean-up that uses these settings comes next.
@@ -100,12 +225,12 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 * Logins, logouts, failed logins (collapsed per IP address and user for 10 minutes, with a count) and password resets; users created, deleted, given a new role, or edited.
 * Posts, pages and custom post types created, edited, published (also by cron), moved to the trash and deleted, with the old and new title, content, status and slug of each edit (64 KB per value at most).
 * Users → Profile has a "My activity" section listing the 20 newest events of your own account on this site (when, what, IP address and browser), for every user whatever their role. Failed logins on your account are listed without the address and browser of whoever tried. Users who can see the log get a link to it filtered to themselves. No other user's activity is shown there.
-* Tools → Export Personal Data includes the user's activity log entries (time, site, type, action, summary, IP address and browser; never an event's details).
+* Tools → Export Personal Data includes the user's activity log entries (time, site, type, action, summary, IP address and browser; never an event's details; another user's name is replaced in a summary).
 * Tools → Erase Personal Data anonymises the user's activity log entries, 500 at a time: the IP address, browser and name are removed, entries about them name "an erased user", and the entries themselves are kept.
 * Media uploaded, edited (title, caption, description and alt text, with old and new values) and deleted permanently.
 * Comments approved, unapproved, marked as spam or not spam, moved to and restored from the trash, edited and deleted permanently. The comment's text and its author's details are not stored.
 * Plugins and themes installed, activated, deactivated, updated (with the old and new version) and deleted, and WordPress core updates; automatic updates are shown as Cron.
-* Settings added, changed and deleted, with the old and new values and secrets masked; on multisite, network settings too. Recorded for logged-in users, WP-CLI and plugin activation; settings whose names end in `_lock`, `_last_run`, `_version` or `_db_version` are ignored.
+* Settings added, changed and deleted, with the old and new values and secrets masked; on multisite, network settings too. Recorded when a logged-in user saves or acts (not when they only open a page), in WP-CLI and on plugin activation; settings whose names end in `_lock`, `_last_run`, `_version` or `_db_version` are ignored.
 * WooCommerce products created, edited, published, moved to and restored from the trash, and deleted, with the old and new name, descriptions, status, slug, SKU, prices, stock and catalog visibility of each edit; a variation's changes are shown on its product. Stock changed by orders is not recorded.
 * WooCommerce orders, on the order tables (HPOS) and on the posts storage: status changes (old and new status), orders created in the admin, over the REST API or with WP-CLI, edits (the names of the changed items, totals, address fields and payment method), refunds (amount and currency), trash, restore and permanent deletion. A customer's checkout shows as its first status change. No customer details are stored: no names, email addresses, phone numbers, addresses or refund reasons.
 * Copy diagnostics, part 1: a plain-text summary of WordPress, the server, the log table, active plugins and detected problems, for pasting into a support request. It holds nothing personal and is never sent anywhere.

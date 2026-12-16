@@ -174,6 +174,41 @@ class LogDiffTest extends WP_UnitTestCase {
 		$this->assertSame( array( '', $data ), LogDiff::split( self::row( 'setting', $data ) ) );
 	}
 
+	public function test_a_deleted_users_heir_is_shown_by_their_current_login(): void {
+		$heir = self::factory()->user->create( array( 'user_login' => 'heir_now' ) );
+
+		list( , $rest ) = LogDiff::split( self::deleted( array( 'reassigned_to_id' => $heir ) ) );
+
+		$this->assertSame( array( 'reassigned_to' => 'heir_now' ), $rest );
+	}
+
+	public function test_an_heir_who_no_longer_exists_is_a_deleted_user(): void {
+		list( , $rest ) = LogDiff::split( self::deleted( array( 'reassigned_to_id' => PHP_INT_MAX ) ) );
+
+		$this->assertSame( array( 'reassigned_to' => 'a deleted user' ), $rest );
+	}
+
+	public function test_content_deleted_with_its_user_has_no_heir(): void {
+		list( , $rest ) = LogDiff::split( self::deleted( array( 'reassigned_to_id' => 0 ) ) );
+
+		$this->assertSame( array(), $rest );
+	}
+
+	/**
+	 * A user's `deleted` event.
+	 *
+	 * @param array<string, mixed> $data Data.
+	 * @return array<string, mixed>
+	 */
+	private static function deleted( array $data ): array {
+		return array(
+			'type'      => 'user',
+			'action'    => 'deleted',
+			'object_id' => '42',
+			'data'      => $data,
+		);
+	}
+
 	/**
 	 * An event row as Store::query() returns it.
 	 *
