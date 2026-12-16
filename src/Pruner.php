@@ -92,9 +92,9 @@ final class Pruner {
 		$settings = Settings::all();
 		$cutoff   = gmdate( 'Y-m-d H:i:s', time() - $settings['retention_days'] * DAY_IN_SECONDS );
 		$deleted  = 0;
-		$full     = self::batches( static fn() => Store::delete_older_than( $cutoff, self::BATCH ), $deadline, $deleted );
+		$full     = self::batches( static fn() => StorePrune::delete_older_than( $cutoff, self::BATCH ), $deadline, $deleted );
 		if ( false === $full ) {
-			$full = self::batches( static fn() => Store::delete_beyond( $settings['max_rows'], self::BATCH ), $deadline, $deleted );
+			$full = self::batches( static fn() => StorePrune::delete_beyond( $settings['max_rows'], self::BATCH ), $deadline, $deleted );
 		}
 		if ( null === $full ) {
 			return;
@@ -104,7 +104,7 @@ final class Pruner {
 			// after this one, overdue ones included (wp_schedule_single_event()).
 			wp_schedule_single_event( time() + self::RETRY_AFTER, self::HOOK );
 		}
-		$counts = Store::counts();
+		$counts = StorePrune::counts();
 		if ( null === $counts ) {
 			return;
 		}

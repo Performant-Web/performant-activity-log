@@ -29,7 +29,7 @@ final class Plugin {
 		self::$booted = true;
 
 		// Admin requests only: a front-end request never checks the schema version (SPEC §8).
-		add_action( 'admin_init', array( Store::class, 'maybe_upgrade' ) );
+		add_action( 'admin_init', array( StoreSchema::class, 'maybe_upgrade' ) );
 		// Admin requests only, as above: put the daily prune back if it went missing (F3).
 		add_action( 'admin_init', array( Pruner::class, 'schedule' ) );
 		// Every request: WP-Cron fires the prune on whichever request runs it.

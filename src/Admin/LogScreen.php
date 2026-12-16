@@ -9,6 +9,7 @@ namespace Performant\ActivityLog\Admin;
 
 use Performant\ActivityLog\Pruner;
 use Performant\ActivityLog\Store;
+use Performant\ActivityLog\StoreSchema;
 
 /**
  * The log screen, server-rendered, with Log, Settings and Support tabs (SettingsScreen and
@@ -151,8 +152,8 @@ final class LogScreen {
 			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-activity-log' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( self::REPAIR_ACTION );
-		if ( ! Store::install() ) {
-			$reason = Store::install_error();
+		if ( ! StoreSchema::install() ) {
+			$reason = StoreSchema::install_error();
 			wp_die(
 				esc_html(
 					sprintf(
