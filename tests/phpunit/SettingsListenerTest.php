@@ -39,7 +39,15 @@ class SettingsListenerTest extends RecorderTestCase {
 		}
 		( new Settings() )->hook();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		// A user's action: saving a form (#116). Tests of other requests set their own.
+		$_SERVER['REQUEST_METHOD'] = 'POST';
 		$this->forget_buffer();
+	}
+
+	public function tear_down() {
+		unset( $_SERVER['REQUEST_METHOD'], $_GET['_wpnonce'], $_REQUEST['action'] );
+		remove_all_filters( 'wp_doing_ajax' );
+		parent::tear_down();
 	}
 
 	public function test_plugin_boot_hooks_the_listener() {
@@ -155,7 +163,7 @@ class SettingsListenerTest extends RecorderTestCase {
 		);
 	}
 
-	public function test_a_front_end_request_without_a_user_records_nothing_and_an_administrator_does() {
+	public function test_a_front_end_request_without_a_user_records_nothing_and_an_administrator_saving_does() {
 		$admin = get_current_user_id();
 		wp_set_current_user( 0 );
 		update_option( 'my_plugin_mode', 'visitor' );
@@ -164,6 +172,72 @@ class SettingsListenerTest extends RecorderTestCase {
 		wp_set_current_user( $admin );
 		update_option( 'my_plugin_mode', 'admin' );
 		$this->assertCount( 1, $this->flushed_rows() );
+	}
+
+	/**
+	 * A plain page load (an admin screen, a front-end page while logged in) is no one's action (#116).
+	 *
+	 * @dataProvider page_loads
+	 *
+	 * @param string $method The request method.
+	 */
+	public function test_an_administrator_loading_a_page_records_nothing( string $method ) {
+		$_SERVER['REQUEST_METHOD'] = $method;
+		update_option( 'elementor_plugins_page_assets_data', array( 'x' => 1 ) );
+		update_option( 'litespeed.gui._summary', array( 'y' => 2 ) );
+		delete_option( 'my_plugin_mode' );
+
+		$this->assertSame( array(), $this->flushed_rows() );
+	}
+
+	/**
+	 * The page loads that record nothing.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function page_loads(): array {
+		return array(
+			'GET'  => array( 'GET' ),
+			'HEAD' => array( 'HEAD' ),
+		);
+	}
+
+	public function test_an_action_link_with_a_nonce_records_one_event() {
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$_GET['_wpnonce']          = 'abc123';
+		update_option( 'template', 'twentytwentyfive-child' );
+
+		$rows = $this->flushed_rows();
+		$this->assertCount( 1, $rows );
+		$this->assertSame( array( 'setting', 'template' ), array( $rows[0]['type'], $rows[0]['object_id'] ) );
+	}
+
+	public function test_a_post_records_one_event() {
+		update_option( 'my_plugin_mode', 'saved' );
+
+		$rows = $this->flushed_rows();
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 'my_plugin_mode', $rows[0]['object_id'] );
+	}
+
+	public function test_the_heartbeat_records_nothing_and_another_ajax_post_does() {
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		$_REQUEST['action'] = 'heartbeat';
+		update_option( 'my_plugin_mode', 'heartbeat' );
+		$this->assertSame( array(), $this->flushed_rows() );
+
+		$_REQUEST['action'] = 'my_plugin_save';
+		update_option( 'my_plugin_mode', 'ajax' );
+		$this->assertCount( 1, $this->flushed_rows() );
+	}
+
+	public function test_a_plugin_activation_on_a_get_records() {
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		do_action( 'activate_plugin', 'my-plugin/my-plugin.php', false );
+		add_option( 'my_plugin_settings', array( 'mode' => 'test' ) );
+		do_action( 'activated_plugin', 'my-plugin/my-plugin.php', false );
+
+		$this->assertSame( array( 'added' ), array_column( $this->flushed_rows(), 'action' ) );
 	}
 
 	public function test_a_plugin_activation_without_a_user_records() {
