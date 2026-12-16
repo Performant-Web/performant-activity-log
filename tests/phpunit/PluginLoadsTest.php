@@ -30,6 +30,14 @@ class PluginLoadsTest extends WP_UnitTestCase {
 		$this->assertSame( $data['Version'], PERFLOG_VERSION );
 	}
 
+	/**
+	 * Multisite (#153): network activation only, so the main site's prune always runs.
+	 */
+	public function test_the_header_makes_the_plugin_network_only() {
+		$data = get_plugin_data( PERFLOG_FILE, false, false );
+		$this->assertTrue( $data['Network'] );
+	}
+
 	public function test_classes_autoload() {
 		$this->assertTrue( class_exists( Plugin::class ) );
 	}
