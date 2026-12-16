@@ -141,6 +141,10 @@ Yes. Tools → Export Personal Data includes an "Activity log" group: each event
 
 Yes, with Tools → Erase Personal Data. The user's activity log entries are kept for the site's records, but anonymised: their IP address and browser are removed and their name becomes "Erased user". Entries about them by others, such as an administrator changing their role, name "an erased user" instead of their login, and a display name recorded in a profile change becomes `[erased]`. It works in batches of 500, so a long history never slows the site down.
 
+= What happens to a site's log when the site is deleted? =
+
+Its entries stay in the network's log until retention removes them, like any other entry; the deletion itself is recorded in the main site's log.
+
 = How long is the log kept? =
 
 60 days or 10,000 events, whichever comes first; change both on Tools → Activity Log → Settings. Once a day the plugin removes older events, and the oldest events beyond the limit, 500 at a time. WP-Cron runs it in its own background request (or your server's cron), not in a visitor's page load, and each small batch keeps the table free for new events; if there are many to remove it finishes over a few runs, five minutes apart. The Log tab shows how many events there are, the oldest, and when the last clean-up ran.

@@ -8,6 +8,7 @@
 namespace Performant\ActivityLog\Tests;
 
 use Performant\ActivityLog\Listeners\Network;
+use Performant\ActivityLog\Store;
 
 require_once __DIR__ . '/RecorderTestCase.php';
 
@@ -66,6 +67,33 @@ class NetworkListenerTest extends RecorderTestCase {
 		$this->assertCount( 1, $rows, 'Adding the first administrator is part of created.' );
 		$this->assertSame( array( 'created', 'Created site ' . $site->domain . '/three/', 'site', (string) $site->blog_id, $this->admin, 1 ), $this->shape( $rows[0] ) );
 		$this->assertSame( array( 'url' => $site->domain . '/three/' ), $rows[0]['data'] );
+	}
+
+	/**
+	 * Multisite only (issue #66): a deleted site's events stay in the network table, age out like
+	 * any other row, and show on no other site's log. Only the `deleted` event is added.
+	 *
+	 * @group ms-required
+	 */
+	public function test_a_deleted_sites_events_stay_in_the_network_table() {
+		$this->multisite_only();
+		$site = $this->site();
+		switch_to_blog( $site->blog_id );
+		$this->record_one( $this->recordable( 'Updated a post on the site about to be deleted' ) );
+		restore_current_blog();
+		$before = Store::query( array( 'network' => true ) )['total'];
+
+		$this->assertTrue( (bool) wp_delete_site( $site->blog_id ) );
+		$rows = $this->network_rows();
+		$all  = Store::query( array( 'network' => true ) );
+		global $wpdb;
+
+		$this->assertSame( '', $wpdb->last_error, 'Deleting the site raises no database error.' );
+		$this->assertSame( $before + 1, $all['total'], 'Only the deleted event is added; nothing is removed.' );
+		$this->assertContains( (int) $site->blog_id, array_column( $all['rows'], 'site_id' ), 'The deleted site\'s row is still there.' );
+		$this->assertCount( 1, $rows );
+		$this->assertSame( array( 'deleted', 'Deleted site ' . $site->domain . $site->path, 'site', (string) $site->blog_id, $this->admin, 1 ), $this->shape( $rows[0] ) );
+		$this->assertSame( array(), array_filter( Store::query()['rows'], static fn( $row ) => (int) $site->blog_id === (int) $row['site_id'] ), 'The main site\'s log does not show the deleted site\'s events.' );
 	}
 
 	/**
