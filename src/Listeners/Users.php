@@ -147,9 +147,9 @@ final class Users {
 		if ( ! $user ) {
 			return;
 		}
-		$heir = null === $reassign ? false : get_userdata( (int) $reassign );
+		// The heir by ID only: their row is not theirs, so erasing them could not find a login here (#139).
 		/* translators: %s: user login. */
-		self::record( 'deleted', sprintf( __( 'Deleted user %s', 'performant-activity-log' ), $user->user_login ), $user, array( 'reassigned_to' => $heir ? $heir->user_login : '' ) );
+		self::record( 'deleted', sprintf( __( 'Deleted user %s', 'performant-activity-log' ), $user->user_login ), $user, array( 'reassigned_to_id' => (int) $reassign ) );
 	}
 
 	/**

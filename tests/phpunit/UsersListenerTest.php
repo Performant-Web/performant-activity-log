@@ -55,17 +55,30 @@ class UsersListenerTest extends RecorderTestCase {
 		$this->assertSame( array( 'role' => array( 'editor', 'author' ) ), $row['data'] );
 	}
 
-	public function test_deleting_a_user_names_who_got_the_content() {
+	public function test_deleting_a_user_stores_who_got_the_content_by_id() {
 		if ( is_multisite() ) {
 			$this->markTestSkipped( 'Single site: on multisite wp_delete_user() only removes the user from the site.' );
 		}
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 		$user = $this->carol();
-		wp_delete_user( $user->ID, $this->admin );
+		$heir = self::factory()->user->create( array( 'user_login' => 'heir_dave' ) );
+		$this->forget_buffer();
+		wp_delete_user( $user->ID, $heir );
 		$row = $this->flushed_rows()[0];
 
 		$this->assertSame( array( 'user', 'deleted', 'Deleted user carol', 'user', (string) $user->ID, $this->admin ), $this->shape( $row ) );
-		$this->assertSame( array( 'reassigned_to' => get_userdata( $this->admin )->user_login ), $row['data'] );
+		$this->assertSame( array( 'reassigned_to_id' => $heir ), $row['data'] );
+		$this->assertStringNotContainsString( 'heir_dave', (string) wp_json_encode( $row ), 'The heir is stored as an ID only (#139).' );
+	}
+
+	public function test_deleting_a_user_with_their_content_stores_no_heir() {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'Single site: on multisite wp_delete_user() only removes the user from the site.' );
+		}
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		wp_delete_user( $this->carol()->ID );
+
+		$this->assertSame( array( 'reassigned_to_id' => 0 ), $this->flushed_rows()[0]['data'] );
 	}
 
 	public function test_a_profile_update_names_the_changed_fields_and_keeps_only_the_display_names() {

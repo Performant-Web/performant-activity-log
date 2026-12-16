@@ -11,7 +11,7 @@ namespace Performant\ActivityLog\Admin;
  * Turns an event's stored old/new values into diff markup (F2): each pair in `data.diff` (content,
  * media) and the `old`/`new` pair at the top of `data` (settings). Text is diffed with core's
  * wp_text_diff(), which escapes it; arrays are diffed as pretty JSON. Built from the row already
- * read: no query.
+ * read: no query, except that a deleted user's heir, stored as an ID (#139), is shown by login.
  */
 final class LogDiff {
 
@@ -35,7 +35,27 @@ final class LogDiff {
 			$html .= self::field( (string) ( $row['object_id'] ?? '' ), $data );
 			unset( $data['old'], $data['new'] );
 		}
+		if ( array_key_exists( 'reassigned_to_id', $data ) ) {
+			$data = self::heir( $data );
+		}
 		return array( '' === $html ? '' : '<div class="perflog-diff">' . $html . '</div>', $data );
+	}
+
+	/**
+	 * A deleted user's heir as their current login, or "a deleted user"; nothing when the content
+	 * was deleted too. One lookup, cached by WordPress, and only for this rare event.
+	 *
+	 * @param array<string, mixed> $data Data with `reassigned_to_id`.
+	 * @return array<string, mixed>
+	 */
+	private static function heir( array $data ): array {
+		$id = (int) $data['reassigned_to_id'];
+		unset( $data['reassigned_to_id'] );
+		if ( $id > 0 ) {
+			$user                  = get_userdata( $id );
+			$data['reassigned_to'] = $user ? $user->user_login : __( 'a deleted user', 'performant-activity-log' );
+		}
+		return $data;
 	}
 
 	/**
