@@ -13,7 +13,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `security.spec.ts` | every entry point of ours (the log screen, Repair, the settings save) refuses anonymous users, subscribers and missing or wrong nonces, with nothing changed; we register no REST route and no admin-ajax action, and a new one fails the spec until it is added | present |
 | `textdomain.spec.ts` | no early text-domain loading notices in a non-English locale; our screen's heading translated (untranslatable strings: PHPCS's i18n sniffs) | present |
 | `autoload.spec.ts` | autoloaded options grow by at most 2 KB from before a first activation to after the main flow | present |
-| `frontend-zero.spec.ts` | no added front-end queries or time beyond SPEC §8 | present |
+| `frontend-zero.spec.ts` | no added front-end queries beyond SPEC §8; time recorded, not gated (row 109) | present |
 | `write-once.spec.ts` | a request that records an event adds exactly one query, the INSERT at shutdown: a front-end, a REST and a WP-Cron request (SPEC §5 Must never 2, §8 "+1 INSERT at shutdown when something did") | present |
 | `a11y.spec.ts` | axe-core (WCAG 2.x A and AA rules) on the log screen with filters set and a Details row open, the Settings tab and the Support tab: no serious or critical violations inside `#wpbody-content` (core's admin bar, menu and footer aren't ours); every violation is attached to the report | present |
 | `upgrade.spec.ts` | upgrading from every released version keeps data and settings | not yet |

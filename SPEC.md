@@ -77,9 +77,9 @@ Simple History (300k+, 4.9★) is excellent and free-first; WP Activity Log (300
 - Login brute-force noise: failed logins collapsed per IP/user per 10 minutes with a count (`Recorder::collapse()`, written at shutdown by `Store::bump()`: a lookup of the newest matching row, then an update of its `data.count`, `ts` and summary, or an insert; the one event that costs two queries).
 
 ## 8. Performance budget
-- Front-end page load: +0 queries when nothing changed; +1 INSERT at shutdown when something did (on multisite, without a persistent object cache, also one `sitemeta` read of the network settings when an event holds an IP address: §7 `Settings`); under 2 ms added.
+- Front-end page load: +0 queries when nothing changed; +1 INSERT at shutdown when something did (on multisite, without a persistent object cache, also one `sitemeta` read of the network settings when an event holds an IP address: §7 `Settings`); the time added is recorded on every run and read as a nightly trend and before a release, not gated per PR (factory DECISIONS row 109; budget: under 2 ms).
 - Admin screens: +0 queries on screens other than ours. Users → Profile (the user's own): two, "My activity"'s rows and count. The Dashboard with the widget off (the default): no query against the log table; +0 queries on a single site, one `sitemeta` read of the network settings on multisite (§7 `Settings`). With the widget on: one more query, the widget's rows.
-- The log screen with 10,000 rows: under 300 ms server time, 5 queries or fewer; with 200k rows (large fixture) under 600 ms.
+- The log screen with 10,000 rows: 5 queries or fewer (gated on every PR); server time under 300 ms, and with 200k rows (large fixture) under 600 ms, checked by `bin/check --large`, not per PR (row 109).
 - Daily prune: batched; never a full-table DELETE.
 
 ## 9. Compatibility and tests
