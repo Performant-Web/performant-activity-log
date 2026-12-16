@@ -36,7 +36,7 @@ No. Events are held in memory during the request and written once, in a single q
 
 = What is ignored? =
 
-Changes to transients, the `cron`, `rewrite_rules` and `recently_activated` options, Action Scheduler's options, WooCommerce's own background bookkeeping (settings starting `woocommerce_admin_`, `wc_admin_`, `wc_remote_inbox_` or `woocommerce_tracker_`, and `woocommerce_marketplace_suggestions`), settings whose names end in `_lock`, `_last_run`, `_version` or `_db_version`, and this plugin's own settings: they change all the time and say nothing about who did what.
+Changes to transients, the `cron`, `rewrite_rules` and `recently_activated` options, Action Scheduler's options (including `as_has_wp_comment_logs`), WooCommerce's own background bookkeeping (settings starting `woocommerce_admin_`, `wc_admin_`, `wc_remote_inbox_` or `woocommerce_tracker_`, and `woocommerce_marketplace_suggestions`), settings whose names end in `_lock`, `_last_run`, `_version` or `_db_version`, and this plugin's own settings: they change all the time and say nothing about who did what.
 
 Settings changes are recorded when someone who is logged in saves or does something (a form on the admin screens, the block editor, the Customizer, a link such as Activate on Appearance → Themes), in WP-CLI, and while a plugin is being activated. Settings that change while someone merely opens a page, during a visit by someone who is not logged in, or during a scheduled (cron) task with no user, are a plugin's own bookkeeping and are not recorded. To skip other settings, add their names to Ignored settings on Tools → Activity Log → Settings, one per line; `*` matches any characters, as in `my_plugin_cache_*`. The built-in list above always applies and is shown under the field. Developers can use the `perflog_ignore` filter to drop any other event, or to keep one either list would skip.
 
@@ -95,6 +95,7 @@ Yes, with Tools → Erase Personal Data. The user's activity log entries are kep
 
 = 0.1.0 =
 * In development.
+* Looking around the admin of a fresh site no longer adds a row: Action Scheduler's `as_has_wp_comment_logs` is ignored by default.
 * Multisite: deleting a user from Network Admin → Users is one "Deleted user" event, no longer also a "Removed from site" event for each of their sites.
 * WooCommerce: the plugin now declares compatibility with the cart and checkout blocks (as well as order tables, HPOS), and its header names the WooCommerce versions it is tested with (11.2 to 11.3).
 * Settings: options that plugins (or WordPress itself, such as `recently_activated`) write on their own while an administrator only opens a page are no longer logged as settings changes; settings someone saves still are.

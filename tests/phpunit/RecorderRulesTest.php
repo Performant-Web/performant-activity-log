@@ -51,6 +51,8 @@ class RecorderRulesTest extends RecorderTestCase {
 			'recently active'  => array( 'recently_activated' ),
 			'wc version'       => array( 'woocommerce_version' ),
 			'wc db version'    => array( 'woocommerce_db_version' ),
+			// Action Scheduler's check, written on a fresh site's first admin visit (#105).
+			'as comment logs'  => array( 'as_has_wp_comment_logs' ),
 		);
 	}
 
@@ -75,6 +77,14 @@ class RecorderRulesTest extends RecorderTestCase {
 		Recorder::flush();
 
 		$this->assertSame( 3, Store::query()['total'] );
+	}
+
+	public function test_near_misses_of_the_admin_visit_churn_are_recorded() {
+		perflog_record( $this->setting( 'as_has_wp_comment_logs_count' ) );
+		perflog_record( $this->setting( 'my_as_has_wp_comment_logs' ) );
+		Recorder::flush();
+
+		$this->assertSame( 2, Store::query()['total'] );
 	}
 
 	public function test_perflog_ignore_can_drop_any_event_and_sees_it_masked() {
