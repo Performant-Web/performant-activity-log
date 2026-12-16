@@ -9,6 +9,7 @@ namespace Performant\ActivityLog\Tests;
 
 use Performant\ActivityLog\Diagnostics;
 use Performant\ActivityLog\Plugin;
+use Performant\ActivityLog\Settings;
 use Performant\ActivityLog\SiteHealth;
 use Performant\ActivityLog\Store;
 use ReflectionProperty;
@@ -84,6 +85,24 @@ class SiteHealthTest extends StoreTestCase {
 		$this->assertSame( $block, $fields );
 		$this->assertContains( 'Table: exists', $fields );
 		$this->assertContains( 'System event: 2026-12-01 10:00:00 UTC, 3 more events in this request were not recorded.', $fields );
+	}
+
+	public function test_the_settings_are_fields_with_snake_case_keys() {
+		Settings::update( array( 'ignored_options' => "one_name\ntwo_name" ) );
+
+		$fields = ( new SiteHealth() )->add_section( array() )[ SiteHealth::SECTION ]['fields'];
+
+		$expected = array(
+			'keep_events_for'                       => array( 'Keep events for', '60 days (default)' ),
+			'keep_at_most'                          => array( 'Keep at most', '10000 events (default)' ),
+			'show_recent_activity_on_the_dashboard' => array( 'Show recent activity on the Dashboard', 'no (default)' ),
+			'ip_addresses'                          => array( 'IP addresses', 'stored in full (default)' ),
+			'ignored_settings'                      => array( 'Ignored settings', '2 names' ),
+		);
+		foreach ( $expected as $key => [ $label, $value ] ) {
+			$this->assertSame( $label, $fields[ $key ]['label'] ?? null, $key );
+			$this->assertSame( $value, $fields[ $key ]['value'] ?? null, $key );
+		}
 	}
 
 	public function test_a_repeated_fact_gets_a_numbered_key() {
