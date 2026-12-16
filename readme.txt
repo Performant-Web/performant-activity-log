@@ -42,7 +42,25 @@ Settings changes are recorded when someone who is logged in saves or does someth
 
 = What is recorded? =
 
-WooCommerce products, when WooCommerce is active: created, edited, published, moved to and restored from the trash, and deleted, with the old and new name, descriptions, status, slug, SKU, prices, stock and catalog visibility; stock that orders change is left out. WooCommerce orders, on the order tables (HPOS) or the posts storage: status changes with the old and new status, orders created in the admin, over the REST API or with WP-CLI (a customer's checkout shows as its first status change instead), edits with the names of the changed fields (items, totals, address fields, payment method), refunds with the amount and currency, and orders moved to and restored from the trash or deleted; the customer's name, email, phone and address are never stored. WooCommerce settings saved on WooCommerce → Settings, including payment gateways, with the tab and the old and new values, secrets such as gateway keys masked. Settings changes: the setting's name and its old and new values, with secrets masked (a setting whose name looks secret, such as `mailserver_pass`, has both values masked). A value larger than 64 KB is kept as its size and a fingerprint (SHA-256). Logins, logouts, failed logins, password reset requests and resets; users created, deleted, given a new role, and profile changes (which fields changed; the display name's old and new values). A changed email address or password is noted without either value. Failed logins for the same user from the same IP address within 10 minutes are one entry with a count, so a brute-force attack does not flood the log; a name that matches no user is never stored, since people sometimes type their password into that field. On multisite: sites created, deleted, archived, marked as spam and deactivated (and the reverse), users added to and removed from a site (with their role), and super admin granted and revoked; Network Admin actions appear in the main site's log.
+Logins, logouts, failed logins, password reset requests and resets are recorded. Failed logins for the same user from the same IP address within 10 minutes are one entry with a count, so a brute-force attack does not flood the log; a name that matches no user is never stored, since people sometimes type their password into that field.
+
+Posts, pages and custom post types with an admin screen: created, edited, published, moved to the trash and deleted. For changed fields, edits and publishes include the old and new title, content, status and slug; values over 64 KB keep their first 64 KB with SHA-256 fingerprints of the full values. Revisions, autosaves and auto-drafts are not recorded. A post password is noted as changed, never stored.
+
+Media uploads and deletions, and edits to an attachment's title, caption, description or alt text, with old and new values for the changed fields. Image edits made in the media editor are not recorded.
+
+Comment moderation: comments approved, unapproved, marked as spam or not spam, trashed, restored, edited and deleted, with the post each comment is on. New comments and replies are not recorded; comment text and the author's name, email, website and IP address are never stored.
+
+Users created, deleted, given a new role, and profile changes (which fields changed; the display name's old and new values). A changed email address or password is noted without either value.
+
+Plugins and themes installed, activated, updated and deleted; plugins can also be deactivated. Updates include the old and new version. Failed installs, updates and deletions, and translation updates, are not recorded.
+
+WordPress core updates, with the old and new version. Failed updates are not recorded.
+
+Settings changes: the setting's name and its old and new values, with secrets masked (a setting whose name looks secret, such as `mailserver_pass`, has both values masked). A value larger than 64 KB is kept as its size and a fingerprint (SHA-256).
+
+WooCommerce products, when WooCommerce is active: created, edited, published, moved to and restored from the trash, and deleted, with the old and new name, descriptions, status, slug, SKU, prices, stock and catalog visibility; stock that orders change is left out. WooCommerce orders, on the order tables (HPOS) or the posts storage: status changes with the old and new status, orders created in the admin, over the REST API or with WP-CLI (a customer's checkout shows as its first status change instead), edits with the names of the changed fields (items, totals, address fields, payment method), refunds with the amount and currency, and orders moved to and restored from the trash or deleted; the customer's name, email, phone and address are never stored. WooCommerce settings saved on WooCommerce → Settings, including payment gateways, with the tab and the old and new values, secrets such as gateway keys masked.
+
+On multisite: sites created, deleted, archived, marked as spam and deactivated (and the reverse), users added to and removed from a site (with their role), and super admin granted and revoked; Network Admin actions appear in the main site's log.
 
 = What does the log store about people? Can I anonymise IP addresses? =
 
