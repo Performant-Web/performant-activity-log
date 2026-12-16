@@ -233,9 +233,9 @@ export function siteLanguage( locale: 'de_DE' | 'en_US' ): void {
 	);
 }
 
-/** Test-only: HPOS turned on (prints the setting before), HPOS's compatible plugins, or the setting put back (tests/e2e/fixtures/woocommerce-hpos.php). */
-export function wooHpos( action: 'setup' | 'compatible' | 'cleanup', before: 'yes' | 'no' = 'no' ): string {
-	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/woocommerce-hpos.php ${ action } ${ action === 'cleanup' ? before : '' }` );
+/** Test-only: HPOS turned on (prints the setting before), the compatible plugins for HPOS (or, with `cart_checkout_blocks`, the cart and checkout blocks), or the setting put back (tests/e2e/fixtures/woocommerce-hpos.php). */
+export function wooHpos( action: 'setup' | 'compatible' | 'cleanup', arg: 'yes' | 'no' | 'cart_checkout_blocks' | '' = '' ): string {
+	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/woocommerce-hpos.php ${ action } ${ arg }` );
 }
 
 /**

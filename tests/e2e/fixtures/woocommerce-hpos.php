@@ -5,7 +5,8 @@
  *
  * - setup: without WooCommerce, print `{"woocommerce":false}`. Otherwise create the order tables if
  *   needed, turn HPOS on and print `{"woocommerce":true,"before":<the setting before>}`.
- * - compatible: print FeaturesUtil's compatible, incompatible and uncertain plugins for HPOS, as JSON.
+ * - compatible [cart_checkout_blocks]: print FeaturesUtil's compatible, incompatible and uncertain plugins
+ *   for HPOS (or the cart and checkout blocks), as JSON.
  * - cleanup <yes|no>: put the setting back.
  *
  * `wp wc hpos enable` would do what setup does, but it runs out of memory on the dev stack (128M), and
@@ -48,7 +49,8 @@ if ( 'cleanup' === $perflog_action ) {
 }
 
 if ( 'compatible' !== $perflog_action ) {
-	WP_CLI::error( 'Usage: wp eval-file woocommerce-hpos.php setup|compatible|cleanup <yes|no>' );
+	WP_CLI::error( 'Usage: wp eval-file woocommerce-hpos.php setup|compatible [cart_checkout_blocks]|cleanup <yes|no>' );
 }
 
-WP_CLI::line( (string) wp_json_encode( FeaturesUtil::get_compatible_plugins_for_feature( 'custom_order_tables' ) ) );
+$perflog_feature = 'cart_checkout_blocks' === ( $args[1] ?? '' ) ? 'cart_checkout_blocks' : 'custom_order_tables';
+WP_CLI::line( (string) wp_json_encode( FeaturesUtil::get_compatible_plugins_for_feature( $perflog_feature ) ) );

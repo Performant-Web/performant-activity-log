@@ -83,7 +83,7 @@ Simple History (300k+, 4.9★) is excellent and free-first; WP Activity Log (300
 - Daily prune: batched; never a full-table DELETE.
 
 ## 9. Compatibility and tests
-- WordPress oldest-supported/most-common/newest; multisite; WooCommerce current and one back; object cache on and off.
+- WordPress oldest-supported/most-common/newest; multisite; WooCommerce current and one back (HPOS and block checkout declared compatible; header `WC requires at least` / `WC tested up to`); object cache on and off.
 - PHPUnit: masking (a settings change containing a key never reaches the table), buffering and single write, retention/prune, ignore list, exporter/eraser, every recorded event type.
 - Playwright: edit a page → the event with a diff; a failed login burst → one collapsed row; filters; the org pain suite reproduces P1–P3 (a page load with the plugin active adds no queries).
 - Large fixture: 200k rows, screen and prune within budget (§8).

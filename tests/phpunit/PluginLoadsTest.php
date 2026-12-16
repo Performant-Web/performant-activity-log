@@ -96,4 +96,25 @@ class PluginLoadsTest extends WP_UnitTestCase {
 		$plugins = FeaturesUtil::get_compatible_plugins_for_feature( 'custom_order_tables' );
 		$this->assertContains( plugin_basename( PERFLOG_FILE ), $plugins['compatible'] );
 	}
+
+	public function test_woocommerce_lists_the_plugin_as_compatible_with_block_checkout() {
+		if ( ! class_exists( FeaturesUtil::class ) ) {
+			$this->markTestSkipped( 'WooCommerce is not active on this site.' );
+		}
+		$plugins = FeaturesUtil::get_compatible_plugins_for_feature( 'cart_checkout_blocks' );
+		$this->assertContains( plugin_basename( PERFLOG_FILE ), $plugins['compatible'] );
+	}
+
+	public function test_the_header_declares_the_woocommerce_versions() {
+		// WooCommerce adds these two headers the same way; the test adds them itself so it runs without WooCommerce too.
+		$headers = static function ( array $headers ): array {
+			return array_merge( $headers, array( 'WC requires at least', 'WC tested up to' ) );
+		};
+		add_filter( 'extra_plugin_headers', $headers );
+		$data = get_plugin_data( PERFLOG_FILE, false, false );
+		remove_filter( 'extra_plugin_headers', $headers );
+		$this->assertMatchesRegularExpression( '/^\d+\.\d+$/', $data['WC requires at least'] ?? '' );
+		$this->assertMatchesRegularExpression( '/^\d+\.\d+$/', $data['WC tested up to'] ?? '' );
+		$this->assertTrue( version_compare( $data['WC requires at least'], $data['WC tested up to'], '<' ) );
+	}
 }

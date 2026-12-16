@@ -127,12 +127,14 @@ final class Plugin {
 	}
 
 	/**
-	 * Tell WooCommerce the plugin works with its order tables (HPOS, STANDARDS §7.3): no listener reads
-	 * or writes orders in the posts table; the orders listener uses WooCommerce's order hooks only.
+	 * Tell WooCommerce the plugin works with its order tables (HPOS) and the cart and checkout blocks
+	 * (STANDARDS §7.3): no listener reads or writes orders in the posts table, the orders listener uses
+	 * WooCommerce's order hooks only (the Store API fires them too), and nothing is added to the checkout.
 	 */
 	public static function declare_woocommerce_compatibility(): void {
 		if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
 			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', PERFLOG_FILE, true );
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', PERFLOG_FILE, true );
 		}
 	}
 }

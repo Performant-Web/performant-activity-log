@@ -77,6 +77,7 @@ Yes, with Tools → Erase Personal Data. The user's activity log entries are kep
 
 = 0.1.0 =
 * In development.
+* WooCommerce: the plugin now declares compatibility with the cart and checkout blocks (as well as order tables, HPOS), and its header names the WooCommerce versions it is tested with (11.2 to 11.3).
 * Settings: options that plugins (or WordPress itself, such as `recently_activated`) write on their own while an administrator only opens a page are no longer logged as settings changes; settings someone saves still are.
 * A plugin that adds over 100 options while it activates (LiteSpeed Cache, for one) no longer pushes its own activation out of the log: when a request has recorded 100 events, the newest setting change gives way to any other event and is counted in the "more events were not recorded" row.
 * Tools → Activity Log: when Repair fails, or when events could not be saved, the error now ends with "Need help? Copy diagnostics and paste them into a support request.", linking to the Support tab.
