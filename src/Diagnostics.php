@@ -17,6 +17,31 @@ namespace Performant\ActivityLog;
 final class Diagnostics {
 
 	/**
+	 * Each setting's label as on the settings screen, in English. A setting missing here is
+	 * listed by its key, so a new one is never left out.
+	 */
+	private const SETTING_LABELS = array(
+		'retention_days'   => 'Keep events for',
+		'max_rows'         => 'Keep at most',
+		'dashboard_widget' => 'Show recent activity on the Dashboard',
+		'ip_addresses'     => 'IP addresses',
+		'ignored_options'  => 'Ignored settings',
+	);
+
+	/** The unit after a number setting, as on the settings screen. */
+	private const SETTING_UNITS = array(
+		'retention_days' => 'days',
+		'max_rows'       => 'events',
+	);
+
+	/** The "IP addresses" choices. */
+	private const IP_CHOICES = array(
+		Settings::IP_FULL       => 'stored in full',
+		Settings::IP_ANONYMISED => 'anonymised',
+		Settings::IP_NONE       => 'not stored',
+	);
+
+	/**
 	 * The block: each section's facts as `Label: value` lines under `### Section`.
 	 */
 	public static function text(): string {
@@ -85,12 +110,62 @@ final class Diagnostics {
 		if ( $exists ) {
 			array_push( $lines, ...self::table_lines() );
 		}
-		// No settings exist yet; each one is listed here by name and value once it does.
-		$lines[] = array( 'Settings', 'defaults' );
+		array_push( $lines, ...self::settings() );
 		if ( $exists ) {
 			array_push( $lines, ...self::system_events() );
 		}
 		return $lines;
+	}
+
+	/**
+	 * Every setting `Settings` defines, in its order, by its label on the settings screen and its
+	 * effective value, "(default)" after a default one. A list shows only its count: an ignored
+	 * option name can identify another plugin's data.
+	 *
+	 * @return array<int, array{0: string, 1: string}>
+	 */
+	private static function settings(): array {
+		$lines = array();
+		foreach ( self::setting_values() as $key => $value ) {
+			$default = Settings::DEFAULTS[ $key ] ?? null;
+			$label   = self::SETTING_LABELS[ $key ] ?? ucfirst( str_replace( '_', ' ', (string) $key ) );
+			$lines[] = array( $label, self::setting_value( (string) $key, $value ) . ( $value === $default ? ' (default)' : '' ) );
+		}
+		return $lines;
+	}
+
+	/**
+	 * The effective settings. On a single site, settings never saved are not among the autoloaded
+	 * options, and get_option() would spend a query finding that out: they are the defaults.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function setting_values(): array {
+		if ( ! is_multisite() && ! array_key_exists( Settings::OPTION, wp_load_alloptions() ) ) {
+			return Settings::DEFAULTS;
+		}
+		return Settings::all();
+	}
+
+	/**
+	 * One setting's value as text: a number with its unit, a switch as yes or no, the IP choice by
+	 * name, a list by its count.
+	 *
+	 * @param string $key   A key of Settings::DEFAULTS.
+	 * @param mixed  $value Its value.
+	 */
+	private static function setting_value( string $key, $value ): string {
+		if ( is_array( $value ) ) {
+			return count( $value ) . ( 1 === count( $value ) ? ' name' : ' names' );
+		}
+		if ( 'ip_addresses' === $key ) {
+			return self::IP_CHOICES[ $value ] ?? 'unknown';
+		}
+		if ( array( 0, 1 ) === ( Settings::BOUNDS[ $key ] ?? null ) ) {
+			return self::yes_no( 1 === $value );
+		}
+		$unit = self::SETTING_UNITS[ $key ] ?? '';
+		return is_scalar( $value ) ? trim( $value . ' ' . $unit ) : 'unknown';
 	}
 
 	/**

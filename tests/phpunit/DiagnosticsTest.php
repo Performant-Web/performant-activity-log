@@ -9,6 +9,7 @@ namespace Performant\ActivityLog\Tests;
 
 use Performant\ActivityLog\Diagnostics;
 use Performant\ActivityLog\Recorder;
+use Performant\ActivityLog\Settings;
 use Performant\ActivityLog\Store;
 
 require_once __DIR__ . '/StoreTestCase.php';
@@ -47,7 +48,7 @@ class DiagnosticsTest extends StoreTestCase {
 			'Rows: ' . ( count( Recorder::TYPES ) + 2 ),
 			'Oldest: 2026-11-01 08:00:00 UTC',
 			'Newest: 2026-12-02 09:00:00 UTC',
-			'Settings: ',
+			'Keep events for: ',
 			'WooCommerce: ',
 			'Theme: ' . wp_get_theme()->get( 'Name' ),
 			'System event: 2026-12-02 09:00:00 UTC, 3 more events in this request were not recorded.',
@@ -91,11 +92,94 @@ class DiagnosticsTest extends StoreTestCase {
 		// Core's theme-root lookup: a query only when more than one theme directory is registered,
 		// as the test suite does; a site with one (the usual case) makes none.
 		wp_get_theme();
+		self::prime_core_network_options();
 
 		$this->capture_queries();
 		Diagnostics::text();
 
 		$this->assertLessThanOrEqual( 4, count( $this->queries ), implode( "\n", $this->queries ) );
+	}
+
+	public function test_with_no_option_saved_every_setting_is_its_default() {
+		delete_option( Settings::OPTION );
+		delete_site_option( Settings::OPTION );
+
+		$text = Diagnostics::text();
+
+		$lines = array(
+			'Keep events for: 60 days (default)',
+			'Keep at most: 10000 events (default)',
+			'Show recent activity on the Dashboard: no (default)',
+			'Ignored settings: 0 names (default)',
+			'IP addresses: stored in full (default)',
+		);
+		$this->assertStringContainsString( "\n" . implode( "\n", $lines ) . "\n", $text );
+		$this->assertStringNotContainsString( 'Settings: defaults', $text );
+		$this->assertSame( count( Settings::DEFAULTS ), substr_count( $text, ' (default)' ) );
+	}
+
+	public function test_saved_settings_are_listed_by_value_and_a_list_only_by_its_count() {
+		Settings::update(
+			array(
+				'retention_days'   => '30',
+				'max_rows'         => '10000',
+				'dashboard_widget' => '1',
+				'ip_addresses'     => (string) Settings::IP_ANONYMISED,
+				'ignored_options'  => "acme_secret_cache\nother_plugin_*\nthird_name",
+			)
+		);
+
+		$text = Diagnostics::text();
+
+		$lines = array(
+			'Keep events for: 30 days',
+			'Keep at most: 10000 events (default)',
+			'Show recent activity on the Dashboard: yes',
+			'Ignored settings: 3 names',
+			'IP addresses: anonymised',
+		);
+		$this->assertStringContainsString( "\n" . implode( "\n", $lines ) . "\n", $text );
+		$this->assertStringNotContainsString( 'acme_secret_cache', $text );
+		$this->assertStringNotContainsString( 'other_plugin_', $text );
+	}
+
+	/**
+	 * The block stays within four queries, saved settings or not; on a single site the settings
+	 * add none (the option is autoloaded, or known absent from the autoloaded options).
+	 *
+	 * @dataProvider saved_or_not
+	 *
+	 * @param bool $saved Whether the settings were saved.
+	 */
+	public function test_the_settings_add_no_query( bool $saved ) {
+		$this->insert_every_type();
+		if ( $saved ) {
+			Settings::update( array( 'retention_days' => '30' ) );
+		}
+		wp_cache_delete( 'notoptions', 'options' );
+		wp_cache_delete( Settings::OPTION, 'options' );
+		wp_get_theme();
+		self::prime_core_network_options();
+
+		$this->capture_queries();
+		Diagnostics::text();
+
+		$this->assertLessThanOrEqual( 4, count( $this->queries ), implode( "\n", $this->queries ) );
+		foreach ( is_multisite() ? array() : $this->queries as $query ) {
+			$this->assertStringNotContainsString( Settings::OPTION, $query );
+		}
+	}
+
+	/**
+	 * Settings saved, and not.
+	 *
+	 * @return array<string, array{0: bool}>
+	 */
+	public static function saved_or_not(): array {
+		return array(
+			'never saved' => array( false ),
+			'saved'       => array( true ),
+		);
 	}
 
 	public function test_a_missing_table_is_reported_and_not_queried() {
@@ -122,6 +206,17 @@ class DiagnosticsTest extends StoreTestCase {
 		$this->assertStringContainsString( "\nDB version: 1 (code " . Store::DB_VERSION . ")\n", $text );
 		$this->assertMatchesRegularExpression( '/### Problems\n(.*\n)*Problem: the database version 1 is behind ' . Store::DB_VERSION . '/', $text );
 		$this->assertStringNotContainsString( 'Problems: none found', $text );
+	}
+
+	/**
+	 * Load the network options WordPress loads on every multisite request (wp_load_core_site_options()),
+	 * which the suite's cache flush between tests drops: `active_sitewide_plugins` is not a query in a
+	 * real request.
+	 */
+	private static function prime_core_network_options(): void {
+		if ( is_multisite() ) {
+			wp_load_core_site_options();
+		}
 	}
 
 	/**
