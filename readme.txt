@@ -178,6 +178,13 @@ The database refused to create the table, and the page shows the database's own 
 
 Ask on the plugin's support forum on wordpress.org. Then go to Tools → Activity Log → Support, press Copy diagnostics, and paste the block into your post. It describes WordPress, the server, the log table, your plugin settings and any problems found. It has no email addresses, no passwords, no user data, no IP addresses and no web addresses beyond your site's domain.
 
+== Screenshots ==
+
+1. Who changed what, and when? The log filtered to one user: logins, page and post edits, a setting and a plugin change, with a burst of failed logins counted in one row.
+2. What exactly changed? A page edit's before and after, field by field.
+3. Secrets never reach the log: a settings change with its secret value shown as [masked].
+4. Settings: how long to keep events and how many at most, the Dashboard widget switch, and settings you don't want logged.
+
 == Changelog ==
 
 = 0.1.0 =
