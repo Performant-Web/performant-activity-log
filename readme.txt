@@ -149,6 +149,14 @@ Its entries stay in the network's log until retention removes them, like any oth
 
 60 days or 10,000 events, whichever comes first; change both on Tools → Activity Log → Settings. Once a day the plugin removes older events, and the oldest events beyond the limit, 500 at a time. WP-Cron runs it in its own background request (or your server's cron), not in a visitor's page load, and each small batch keeps the table free for new events; if there are many to remove it finishes over a few runs, five minutes apart. The Log tab shows how many events there are, the oldest, and when the last clean-up ran.
 
+= The log table is missing =
+
+The plugin's table was not created, or was removed, so nothing is being recorded. Go to Tools → Activity Log and press Repair; it creates the table again and your settings are kept. Copy diagnostics on the Support tab and paste them into a support request.
+
+= The log table could not be created =
+
+The database refused to create the table, and the page shows the database's own reason. Ask your host to let the site's database user create tables (the CREATE privilege), then go back and press Repair again. Copy diagnostics on the Support tab and paste them into a support request.
+
 == Changelog ==
 
 = 0.1.0 =
