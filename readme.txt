@@ -48,6 +48,23 @@ When asking for help, paste your diagnostics (Tools → Activity Log → Support
 2. Click Install Now, then Activate.
 3. The log is under Tools → Activity Log. Its Settings tab sets how long events are kept.
 
+== Privacy ==
+
+The log holds personal data about the people who use your site. This is what it keeps, and what you can change:
+
+* **Who:** each event stores the user who made the change: their user ID and display name. Changes made by WP-CLI, Cron or the System have no user.
+* **What and when:** what changed, and when, in UTC.
+* **IP address:** stored in full by default. Under Tools → Activity Log → Settings → "IP addresses", you can instead anonymise it to its network (/24 for IPv4, /64 for IPv6) or not store it at all. This applies to new events.
+* **Browser:** a short summary, such as "Firefox on Windows". The full browser string is never stored.
+* **Secrets:** passwords, tokens, API keys, nonces and secret settings are masked before anything is stored.
+* **Failed logins:** a failed login for a name that matches no user stores no trace of that name.
+* **How long:** 60 days or 10,000 events by default, whichever comes first. Change "Keep events for" and "Keep at most" under Tools → Activity Log → Settings.
+* **Who can see it:** administrators (users with the `manage_options` capability). Each user can see their own most recent events under "My activity" on their profile.
+* **Export and erase:** Tools → Export Personal Data includes the user's activity log entries. Tools → Erase Personal Data anonymises them: the IP address, browser and name are removed, and the entries are kept.
+* **Nothing leaves your site:** there are no outside connections, no telemetry and no email.
+
+The Policy Guide under Settings → Privacy suggests a paragraph for your privacy policy.
+
 == Frequently Asked Questions ==
 
 = What is never logged? =
@@ -156,6 +173,10 @@ The plugin's table was not created, or was removed, so nothing is being recorded
 = The log table could not be created =
 
 The database refused to create the table, and the page shows the database's own reason. Ask your host to let the site's database user create tables (the CREATE privilege), then go back and press Repair again. Copy diagnostics on the Support tab and paste them into a support request.
+
+= How do I get help? =
+
+Ask on the plugin's support forum on wordpress.org. Then go to Tools → Activity Log → Support, press Copy diagnostics, and paste the block into your post. It describes WordPress, the server, the log table, your plugin settings and any problems found. It has no email addresses, no passwords, no user data, no IP addresses and no web addresses beyond your site's domain.
 
 == Changelog ==
 
