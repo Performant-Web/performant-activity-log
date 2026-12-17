@@ -115,6 +115,7 @@ class DiagnosticsTest extends StoreTestCase {
 			'Ignored settings: 0 names (default)',
 			'IP addresses: stored in full (default)',
 		);
+		$this->assertStringContainsString( "\nWeekly summary: no (default)\nWeekly summary address: admin email (default)\n", $text );
 		$this->assertStringContainsString( "\n" . implode( "\n", $lines ) . "\n", $text );
 		$this->assertStringNotContainsString( 'Settings: defaults', $text );
 		$this->assertSame( count( Settings::DEFAULTS ), substr_count( $text, ' (default)' ) );
@@ -143,6 +144,20 @@ class DiagnosticsTest extends StoreTestCase {
 		$this->assertStringContainsString( "\n" . implode( "\n", $lines ) . "\n", $text );
 		$this->assertStringNotContainsString( 'acme_secret_cache', $text );
 		$this->assertStringNotContainsString( 'other_plugin_', $text );
+	}
+
+	public function test_a_custom_summary_address_is_listed_as_custom_and_never_printed() {
+		Settings::update(
+			array(
+				'weekly_summary' => '1',
+				'summary_email'  => 'owner.private@example.org',
+			)
+		);
+
+		$text = Diagnostics::text();
+
+		$this->assertStringContainsString( "\nWeekly summary: yes\nWeekly summary address: custom\n", $text );
+		$this->assertStringNotContainsString( 'owner.private', $text );
 	}
 
 	/**

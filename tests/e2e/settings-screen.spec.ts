@@ -34,6 +34,18 @@ test.describe( 'Settings screen', () => {
 		await page.reload();
 		await expect( page.getByLabel( 'Keep events for', { exact: true } ) ).toHaveValue( '30' );
 		await expect( page.locator( '.notice-success' ) ).toHaveCount( 0 );
+
+		// The weekly summary (F8): off with no address until the owner turns it on.
+		const summary = page.getByLabel( 'Email a weekly summary of the log' );
+		const sendTo = page.getByLabel( 'Send to', { exact: true } );
+		await expect( summary ).not.toBeChecked();
+		await expect( sendTo ).toHaveValue( '' );
+		await summary.check();
+		await sendTo.fill( 'owner@example.org' );
+		await page.getByRole( 'button', { name: 'Save Changes' } ).click();
+		await expect( page.locator( '.notice-success' ) ).toContainText( 'Settings saved.' );
+		await expect( summary ).toBeChecked();
+		await expect( sendTo ).toHaveValue( 'owner@example.org' );
 	} );
 
 	test( 'Tab reaches each field and the button, in order', async ( { admin, page } ) => {
@@ -54,6 +66,10 @@ test.describe( 'Settings screen', () => {
 		await expect( page.getByRole( 'radio', { name: 'Store in full (default)' } ) ).toBeFocused();
 		await page.keyboard.press( 'Tab' );
 		await expect( page.getByLabel( 'Ignored settings', { exact: true } ) ).toBeFocused();
+		await page.keyboard.press( 'Tab' );
+		await expect( page.getByLabel( 'Email a weekly summary of the log' ) ).toBeFocused();
+		await page.keyboard.press( 'Tab' );
+		await expect( page.getByLabel( 'Send to', { exact: true } ) ).toBeFocused();
 		await page.keyboard.press( 'Tab' );
 		await expect( page.getByLabel( 'Keep the activity log when the plugin is deleted' ) ).toBeFocused();
 		await page.keyboard.press( 'Tab' );

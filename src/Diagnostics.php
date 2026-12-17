@@ -27,6 +27,8 @@ final class Diagnostics {
 		'dashboard_widget' => 'Show recent activity on the Dashboard',
 		'ip_addresses'     => 'IP addresses',
 		'ignored_options'  => 'Ignored settings',
+		'weekly_summary'   => 'Weekly summary',
+		'summary_email'    => 'Weekly summary address',
 	);
 
 	/** The unit after a number setting, as on the settings screen. */
@@ -151,7 +153,7 @@ final class Diagnostics {
 
 	/**
 	 * One setting's value as text: a number with its unit, a switch as yes or no, the IP choice by
-	 * name, a list by its count.
+	 * name, a list by its count, the summary address only as whether one is set (it is personal).
 	 *
 	 * @param string $key   A key of Settings::DEFAULTS.
 	 * @param mixed  $value Its value.
@@ -159,6 +161,9 @@ final class Diagnostics {
 	private static function setting_value( string $key, $value ): string {
 		if ( is_array( $value ) ) {
 			return count( $value ) . ( 1 === count( $value ) ? ' name' : ' names' );
+		}
+		if ( 'summary_email' === $key ) {
+			return '' === $value ? 'admin email' : 'custom';
 		}
 		if ( 'ip_addresses' === $key ) {
 			return self::IP_CHOICES[ $value ] ?? 'unknown';
