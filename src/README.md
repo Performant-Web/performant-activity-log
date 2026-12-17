@@ -30,6 +30,7 @@ Details of each class are in [SPEC §7](../SPEC.md#7-design); this file is only 
 | `UserAgent` | Turns a user agent into "Browser on System". | `summarise()`: a string in, a string out. | `tests/phpunit/UserAgentTest.php` |
 | `Diagnostics` | The Copy diagnostics block for support. | `facts()`: sections of label/value pairs; `text()`: the same as plain text. | `tests/phpunit/DiagnosticsTest.php` |
 | `SiteHealth` | Adds our section to Tools → Site Health → Info. | `hook()`; `add_section()` on `debug_information`. | `tests/phpunit/SiteHealthTest.php`, `tests/e2e/site-health.spec.ts` |
+| `Export` | Writes every event a set of filters matches to a stream as CSV or JSON, 50 a batch (F7). | `write()`: filters, format, stream in; events written out. `csv_cell()`: the formula guard. | `tests/phpunit/ExportTest.php` |
 | `PrivacyExporter` | Adds a user's events to Tools → Export Personal Data. | `hook()`; `register()` on `wp_privacy_personal_data_exporters`; `export()`: one page of items. | `tests/phpunit/PrivacyExporterTest.php` |
 | `PrivacyEraser` | Anonymises a user's events in Tools → Erase Personal Data, keeping the rows. | `hook()`; `register()` on `wp_privacy_personal_data_erasers`; `erase()`: one batch of 500. | `tests/phpunit/PrivacyEraserTest.php` |
 | `Requirements` | Checks PHP and WordPress versions before anything else loads. | `are_met()`, `unmet()`, `render_notice()` on `admin_notices`. | `tests/phpunit/RequirementsTest.php` |
