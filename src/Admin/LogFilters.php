@@ -90,6 +90,15 @@ final class LogFilters {
 	}
 
 	/**
+	 * The validated filter values, '' when not set: s, user_id, type, object_type, object_id, from, to.
+	 *
+	 * @return array<string, string>
+	 */
+	public function values(): array {
+		return $this->values;
+	}
+
+	/**
 	 * The page asked for.
 	 */
 	public function page(): int {

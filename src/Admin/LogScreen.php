@@ -44,6 +44,7 @@ final class LogScreen {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'admin_post_' . self::REPAIR_ACTION, array( $this, 'repair' ) );
 		add_action( 'admin_post_' . WriteErrorNotice::DISMISS_ACTION, array( WriteErrorNotice::class, 'dismiss' ) );
+		add_action( 'admin_post_' . ExportHandler::ACTION, array( ExportHandler::class, 'download' ) );
 	}
 
 	/**
@@ -197,6 +198,7 @@ final class LogScreen {
 		$filters = LogFilters::from_request();
 		$result  = Store::query( $filters->query_args() );
 		$filters->render( Store::users() );
+		ExportHandler::render_buttons( $filters, $result['total'] );
 		LogTable::render( $result['rows'], $filters->is_filtered() );
 		$this->render_pages( $result['total'], $filters );
 	}

@@ -3,7 +3,8 @@
 Tools → Activity Log. `Plugin::boot()` calls `LogScreen::hook()` in the admin only. A view flows
 like this: `LogScreen::render()` checks the capability and the table, reads the filters from the
 request with `LogFilters::from_request()`, asks `Store::query()` for one page of rows and
-`Store::users()` for the user list, then prints the filter form (`LogFilters::render()`) and the
+`Store::users()` for the user list, then prints the filter form (`LogFilters::render()`), the Export CSV and Export JSON buttons
+(`ExportHandler::render_buttons()`, nonced GET links to `admin-post.php` handled by `ExportHandler::download()`) and the
 rows (`LogTable::render()`). Each row's Details are split into diffs and other values by
 `LogDiff::split()`, from the row already read: no extra query, except a deleted user's heir (`reassigned_to_id`), looked up with `get_userdata()` to show their login (#139); `ObjectLink::url()` adds the link to the object's own screen, also without a query. Repair is a nonced POST to
 `admin-post.php` handled by `LogScreen::repair()`. The CSS and JS are in `assets/` and load on this
@@ -24,6 +25,7 @@ Details, including the four-query budget, are in [SPEC §7](../../SPEC.md#7-desi
 | `WriteErrorNotice` | The failed-write notice on the log screen, and its Dismiss. | `render()`; `dismiss()` on `admin_post_perflog_dismiss_write_error` (hooked by `LogScreen`). | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `SettingsScreen` | The Settings tab: the retention fields, the Dashboard switch and their save. | `hook()`; `save()` on `admin_post_perflog_save_settings`; `render()`, `url()`, `is_current()`, `can_save()`. | `tests/phpunit/SettingsTest.php`, `tests/e2e/settings-screen.spec.ts` |
 | `SupportScreen` | The Support tab: Copy diagnostics in a read-only textarea, and its copy button. | `hook()`; `enqueue()` on `admin_enqueue_scripts` (this tab only); `render()`, `markup()`, `url()`, `is_current()`. | `tests/phpunit/SupportScreenTest.php`, `tests/e2e/support.spec.ts` |
+| `ExportHandler` | Export CSV and Export JSON on the Log tab, and their download. | `render_buttons()` with the filters and total; `url()`; `download()` on `admin_post_perflog_export` (hooked by `LogScreen`), `send()`, `headers()`. | `tests/phpunit/ExportHandlerTest.php`, `tests/e2e/export.spec.ts` |
 | `LogFilters` | The GET filter form and the query arguments it stands for. | `from_request()`, `query_args()`, `is_filtered()`, `page()`, `url()`, `render()`. | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `LogTable` | Prints the rows, with a Details row each. | `render()` with the rows; prints HTML. | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `ObjectLink` | The "Open this item" link in a Details row: the object's own WordPress screen. | `url()`: a row in, an admin URL or `''` out; no query. | `tests/phpunit/ObjectLinkTest.php`, `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
