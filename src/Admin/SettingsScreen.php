@@ -11,6 +11,7 @@ namespace Performant\ActivityLog\Admin;
 
 use Performant\ActivityLog\Recorder;
 use Performant\ActivityLog\Settings;
+use Performant\ActivityLog\WeeklySummary;
 
 /**
  * The Settings tab of the log screen, which LogScreen prints, and its save handler: a nonced POST to
@@ -69,6 +70,8 @@ final class SettingsScreen {
 			}
 		}
 		$errors = Settings::update( $input );
+		// The weekly summary's event follows its switch (F8), on the main site.
+		WeeklySummary::sync();
 		foreach ( $errors as $key => $message ) {
 			add_settings_error( Settings::OPTION, $key, $message, 'error' );
 		}

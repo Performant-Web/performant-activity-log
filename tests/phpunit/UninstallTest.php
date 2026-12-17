@@ -9,9 +9,9 @@
 namespace Performant\ActivityLog\Tests;
 
 use Performant\ActivityLog\Lifecycle;
-use Performant\ActivityLog\Pruner;
 use Performant\ActivityLog\Settings;
 use Performant\ActivityLog\Store;
+use Performant\ActivityLog\WeeklySummary;
 
 /**
  * Covers uninstall.php and Lifecycle.
@@ -48,7 +48,9 @@ class UninstallTest extends StoreTestCase {
 				foreach ( Lifecycle::OPTIONS as $option ) {
 					delete_option( $option );
 				}
-				wp_clear_scheduled_hook( Pruner::HOOK );
+				foreach ( Lifecycle::CRON_HOOKS as $hook ) {
+					wp_clear_scheduled_hook( $hook );
+				}
 			}
 		);
 		foreach ( Lifecycle::OPTIONS as $option ) {
@@ -83,12 +85,20 @@ class UninstallTest extends StoreTestCase {
 				foreach ( $removed as $option ) {
 					$this->assertFalse( get_option( $option ), "{$option} is removed" );
 				}
-				$this->assertFalse( wp_next_scheduled( Pruner::HOOK ), 'the cron event is removed' );
+				foreach ( Lifecycle::CRON_HOOKS as $hook ) {
+					$this->assertFalse( wp_next_scheduled( $hook ), "{$hook} is removed" );
+				}
 			}
 		);
 		foreach ( $removed as $option ) {
 			$this->assertFalse( get_site_option( $option ), "network option {$option} is removed" );
 		}
+	}
+
+	public function test_the_weekly_summary_is_registered_for_uninstall(): void {
+		$this->assertContains( WeeklySummary::LAST_OPTION, Lifecycle::OPTIONS );
+		$this->assertNotContains( WeeklySummary::LAST_OPTION, Lifecycle::KEPT_OPTIONS, 'it goes whatever the keep switch says' );
+		$this->assertContains( WeeklySummary::HOOK, Lifecycle::CRON_HOOKS );
 	}
 
 	public function test_a_missing_table_finishes_without_a_notice(): void {

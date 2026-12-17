@@ -34,6 +34,8 @@ final class Plugin {
 		add_action( 'admin_init', array( Pruner::class, 'schedule' ) );
 		// Every request: WP-Cron fires the prune on whichever request runs it.
 		Pruner::hook();
+		// Every request, as above: the weekly summary (F8) is sent on whichever request runs WP-Cron.
+		WeeklySummary::hook();
 		// Core's suggested privacy-policy text (CORE C13): built from constants, no query.
 		add_action( 'admin_init', array( self::class, 'add_privacy_policy_content' ) );
 
