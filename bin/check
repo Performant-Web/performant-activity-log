@@ -18,6 +18,11 @@
 #                        2 minutes each), empties the table again, then runs
 #                        PHPUnit's `large` group (the log screen and the prune
 #                        on 200,000 rows, SPEC §8, §9)
+#   bin/check --baselines
+#                        writes the screenshot baselines that no longer match, or
+#                        are missing, then runs those specs again to prove them
+#                        (visual-baselines.yml runs this and opens the PR; look at
+#                        every changed image before you accept it)
 #   bin/check --base REF compare against REF instead of origin/main
 #
 # All end with the debug.log check: no notice, warning or deprecation from our
@@ -53,7 +58,7 @@ die() {
 }
 
 usage() {
-	sed -n '2,27p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+	sed -n '2,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
@@ -61,6 +66,7 @@ while [ $# -gt 0 ]; do
 	--fast) MODE=fast ;;
 	--gate) MODE=gate ;;
 	--full) MODE=full ;;
+	--baselines) MODE=baselines ;;
 	--large) MODE=large ;;
 	--base)
 		[ $# -ge 2 ] || die "--base needs a git ref"
@@ -257,7 +263,7 @@ check_e2e() {
 	step playwright playwright.log "rm -rf /tmp/perfcron-e2e && mkdir -p /tmp/perfcron-e2e && chown www-data /tmp/perfcron-e2e &&
 		runuser -u www-data -- env HOME=/tmp/perfcron-e2e WP_ARTIFACTS_PATH=/tmp/perfcron-e2e \
 			WP_BASE_URL=\"\$(runuser -u www-data -- wp option get home)\" PERFLOG_WP_ROOT=/var/www/html PERFCRON_BROWSER_CHANNEL=chromium \
-			node_modules/.bin/playwright test --reporter=list ${CI:+--retries=1} $specs"
+			node_modules/.bin/playwright test --reporter=list ${CI:+--retries=1} ${E2E_OPTIONS:-} $specs"
 	counts="$(grep -E '^ *[0-9]+ (passed|failed|flaky|skipped)' "$LOGS/playwright.log" | sed 's/^ *//; s/ (.*//' | paste -sd, - | sed 's/,/, /g' || true)"
 	e2e_ci_details
 	if [ "$STATUS" = 0 ]; then
@@ -395,6 +401,19 @@ check_e2e_changed() {
 	fi
 }
 
+# --baselines: every spec that compares a screenshot, writing the images that
+# don't match. The stack's Playwright runs as www-data, so the folders are opened
+# to it first. Then the same specs, writing nothing.
+check_baselines() {
+	local -a specs
+	mapfile -t specs < <(grep -lE 'toHaveScreenshot|toMatchSnapshot' tests/e2e/*.spec.ts tests/e2e/org/*.spec.ts 2>/dev/null || true)
+	[ ${#specs[@]} -gt 0 ] || die "no spec compares a screenshot"
+	chmod a+rwx tests/e2e tests/e2e/org
+	find tests/e2e -path '*-snapshots*' -exec chmod a+rwX {} +
+	E2E_OPTIONS="--update-snapshots=changed" check_e2e "${specs[@]}"
+	if [ "$FAILED" = 0 ]; then check_e2e "${specs[@]}"; fi
+}
+
 # --- Run -------------------------------------------------------------------------
 
 main() {
@@ -408,7 +427,9 @@ main() {
 	mkdir -p "$LOGS"
 	offset="$(debug_log_size)"
 
-	if [ "$MODE" = full ] || [ "$MODE" = gate ]; then
+	if [ "$MODE" = baselines ]; then
+		check_baselines
+	elif [ "$MODE" = full ] || [ "$MODE" = gate ]; then
 		check_phpcs
 		check_phpstan
 		check_eslint assets/js/
