@@ -38,6 +38,7 @@ Each event says who did it (a user, or WP-CLI, Cron or System), what changed, wh
 
 * Retention: 60 days or 10,000 events by default, whichever comes first, and up to 10 years or a million events.
 * Search and filters.
+* Export the current view as CSV or JSON.
 * WooCommerce events.
 
 When asking for help, paste your diagnostics (Tools → Activity Log → Support).
@@ -151,6 +152,10 @@ The hooks for developers: `perflog_record()` adds an event; `perflog_ignore` (`f
 
 Yes: `wp performant-log list` prints this site's events, newest first, 100 by default (`--limit=0` for all). Filter with `--user=<id, login or email>`, `--type=<type>` (such as `auth`, `content` or `setting`) and `--since=<date>` (such as `2026-12-01` or `"-7 days"`, in the site's timezone), and choose `--format=table`, `json` or `csv`. Times are shown in UTC. On multisite, `--url` picks the site. For example: `wp performant-log list --type=auth --since="-7 days" --format=csv`.
 
+= Can I export the log? =
+
+Yes. On Tools → Activity Log, filter the log as you like, then press "Export CSV" or "Export JSON". The file holds every event the current filters show, not only the page on screen, newest first, with times in UTC. Values are masked as they are in the log, and the CSV is safe to open in a spreadsheet: a cell that would run as a formula starts with `'`. The buttons show when the view has events.
+
 = Can a user get a copy of their activity? =
 
 Yes. Tools → Export Personal Data includes an "Activity log" group: each event the user did, on every site of a network, with its time (UTC), site (on multisite), type, action, summary, IP address and browser. An event's details are left out, because they can hold other people's content. Where an event is about another user, that person's name is replaced in the summary by "another user". The log stores no email addresses, so an email that belongs to no user exports nothing.
@@ -194,6 +199,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 
 = 0.1.0 =
 * In development.
+* Export: "Export CSV" and "Export JSON" on the Log tab download every event the current filters show.
 * Deleting the plugin removes the log, its settings and its scheduled clean-up, unless "Keep the activity log when the plugin is deleted" is ticked on the Settings tab.
 * Copy diagnostics and Tools → Site Health → Info now say when the log was last pruned, how many events that deleted, and the row count and oldest event it left ("Last prune: not yet" before the first run; on a network's other sites, "main site only").
 * Multisite: the plugin is network-activated only, so there is one log for the whole network and its daily clean-up always runs. Activated on a single subsite, the log was never pruned.
