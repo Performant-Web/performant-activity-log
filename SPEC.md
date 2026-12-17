@@ -4,7 +4,7 @@
 | --- | --- |
 | Slug | `performant-activity-log` |
 | Status | approved (Mike, 12-12, factory#344) |
-| Last updated | 2026-12-12 |
+| Last updated | 2026-12-16 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (as cm; factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-activity-log.md`; data in Performant-Web/plugin-scout |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -22,12 +22,41 @@ Site owners and agencies who need to answer "who changed this page / setting / p
 - **P4 Trust:** an activity log that misses events, or that logs secrets, is worse than none.
 
 ## 4. Competitors and our angle
-Simple History (300k+, 4.9★) is excellent and free-first; WP Activity Log (300k+) is the enterprise one with a heavy Pro. The market is large (978k+ installs across 13 plugins). **Our angle:** Simple History's honesty with a performance promise competitors can't make (zero added work on page loads, write-once at shutdown, bounded tables), no nags, retention and search free, and Pro only for alerts, export and external storage.
+Simple History (300k+, 4.9★) is excellent and free-first; WP Activity Log (300k+) is the enterprise one with a heavy Pro. The market is large (978k+ installs across 13 plugins). **Our angle:** Simple History's honesty with a performance promise competitors can't make (zero added work on page loads, write-once at shutdown, bounded tables), no nags, retention and search free, and Pro only for alerts, scheduled export and external storage.
+
+### Parity with the closest competitor's free version
+
+Read from its wordpress.org page on 2026-12-16 (the description only; the plugin was not installed). **v0.1** rows must each be covered by an issue; **later** rows are not built before the first release; **decide** rows are Mike's (design-guidance 1 and 2: parity where people expect it, and a free version more generous than theirs). Mike's answers are from the planning chat, 2026-12-16 19:09 Toronto (factory#486).
+
+Against **Simple History**, free:
+
+| Their free version | Ours | Where |
+| --- | --- | --- |
+| Posts, pages, custom post types, media, comments, users, logins and failed logins, plugins, themes, core updates, settings | built | F1 |
+| WooCommerce orders, products and settings (their paid add-on) | built, free: ahead | F1 |
+| Taxonomies, menus, widgets, translation updates, privacy export and erasure requests | later (Mike, 12-16) | F1 |
+| Site Editor changes (templates, styles, patterns, fonts), notes, Site Health status changes, access-denied pages | later | F1, from requests |
+| Core file integrity checks | later | a security scan, another job |
+| Failed emails (experimental there) | later | from requests |
+| Other plugins' events (Two Factor, Wordfence, ACF, Redirection and others) | later | they can call `perflog_record()` today (F6) |
+| Search and filters by user, type and date; details with a before/after diff | built | F2 |
+| Filter by role or IP address; "similar events" | later | F2 |
+| Dashboard widget | built, off by default | F2 |
+| Export as CSV or JSON (an export of a filtered search is in their Premium list) | v0.1: the current view, filters included (Mike, 12-16) | F7 |
+| Weekly email report | v0.1, off by default (Mike, 12-16) | F8 |
+| Password-protected RSS feed | later | from requests |
+| Activity statistics and charts | later | from requests |
+| Retention 30 days (a custom period is paid) | built: 60 days / 10,000 rows, both settings free: ahead | F3 |
+| IP address masked by default | no: the full address by default, with a switch (Mike, 12-12; asked again 12-16, unchanged) | F4, §11 decision 2 |
+| WP-CLI list, search and export | built | F5 |
+| REST API to read and add events | later | `perflog_record()` covers adding (F6) |
+| Admin-bar quick view | never | Must never 6 |
+| AI agent access, logging of AI plugins | never | no AI features (factory DECISIONS row 112) |
 
 ## 5. Must never
 1. Log passwords, tokens, API keys, nonces or secret option values. Mask by key pattern (`*password*`, `*secret*`, `*token*`, `*key*`) and by WordPress's known sensitive options; the masking list is public and extensible.
 2. Add work to a front-end page load beyond buffering events in memory; write once at `shutdown`, in one query. On cron-time and REST requests the same.
-3. Flood the inbox: free sends no email; Pro alerts are digests with per-rule rate limits, never one email per event.
+3. Flood the inbox: free sends at most one email a week, the summary (F8), and only after the owner turns it on; Pro alerts are digests with per-rule rate limits, never one email per event.
 4. Let the table grow without bound: a row cap and a retention period are always on (defaults below), pruned by a daily event in small batches.
 5. Log transient and cache churn, cron ticks, or our own writes. The ignore list is on by default and editable.
 6. Show a notice outside the plugin's own screen, or an admin-bar item.
@@ -40,8 +69,12 @@ Simple History (300k+, 4.9★) is excellent and free-first; WP Activity Log (300
 - **F4 Privacy:** IP storage optional (default on, since it is the point of a log; anonymised to /24 or /64 with one switch); exporter and eraser integration; a per-user "my activity" view in the profile.
 - **F5 WP-CLI:** `wp performant-log list --user= --type= --since=`, `--format=json|csv`.
 - **F6 Developer API:** `perflog_record( $event )` for other plugins; `perflog_ignore` filter; stable event types documented in the readme's "For developers: event types" FAQ (each type's actions, object and data keys), which `tests/phpunit/EventTypesDocumentedTest.php` keeps in step with `Recorder::TYPES`.
+- **F7 Export** (Mike, 2026-12-16, factory#486): "Export CSV" and "Export JSON" on the log screen give every event the current filters show, not only the page, newest first, read in batches through `Store::query()` so the row cap (§7 `Settings`) never needs more memory than a page of the screen. Needs the log's view capability and a nonce; on multisite, the same rows the screen shows that user. UTF-8, times in UTC. In CSV, a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is prefixed with `'`, so a spreadsheet never runs it as a formula. Values are masked as they are in the log (Must never 1).
+- **F8 Weekly summary email** (Mike, 2026-12-16, factory#486): **off** by default; a checkbox and an address on the Settings tab (default `admin_email`). Once a week, through the site's own `wp_mail`, plain text: events by type, failed logins, the most active users, plugins and themes changed, and a link to the log screen. No event details, no IP addresses, no links off-site, no marketing. A week with no events sends nothing. A failed send is logged once and not retried until the next week.
 
-**Pro (later, candidates):** alert digests by rule (hourly/daily, email or webhook), export (CSV, JSON, scheduled), session view and forced logout, external storage (syslog, S3-compatible, Logtail), longer retention and search across archives, per-site policies on multisite.
+**After v0.1** (Mike, 2026-12-16, factory#486): F1 also records taxonomies (with a diff of name, slug, description and parent), menus, widgets, translation updates, and privacy export and erasure requests (that a request was made and its state, never the person's email).
+
+**Pro (later, candidates):** alert digests by rule (hourly/daily, email or webhook), scheduled export, session view and forced logout, external storage (syslog, S3-compatible, Logtail), longer retention and search across archives, per-site policies on multisite.
 
 ## 7. Design
 - One custom table `perflog_events` (id, ts, user_id, user_label, type, action, object_type, object_id, summary, data JSON, ip, ua_short, site_id), indexed on (ts), (user_id, ts), (type, ts), (object_type, object_id). No `wp_options` writes per event.
@@ -101,6 +134,7 @@ Approved with every recommendation accepted.
 
 1. **Default retention:** 60 days or 10,000 rows, whichever comes first (F3); Pro extends.
 2. **IP storage default:** on, full IP, with the anonymise switch on the settings screen and in the readme's privacy section (F4).
-3. **WooCommerce events:** free (F1). Pro is alerts, export and external storage.
+3. **WooCommerce events:** free (F1). Pro is alerts, scheduled export and external storage (export of the current view is free since 2026-12-16, decision 6).
 4. **Diff storage cap:** 64 KB per field (§7).
 5. **Name and slug:** "Performant Activity Log", `performant-activity-log`.
+6. **Free and Pro, re-checked against Simple History** (Mike, 2026-12-16 19:09 Toronto, factory#486): yes to a free export of the current view (F7), a weekly summary email, off by default (F8), and more event types after v0.1 (F1); no to shortening IP addresses by default.
