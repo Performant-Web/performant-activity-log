@@ -133,6 +133,8 @@ class SettingsTest extends WP_UnitTestCase {
 				'dashboard_widget' => 0,
 				'ignored_options'  => array(),
 				'ip_addresses'     => 0,
+				'weekly_summary'   => 0,
+				'summary_email'    => '',
 				'keep_log'         => 0,
 			),
 			Settings::all()
@@ -314,6 +316,109 @@ class SettingsTest extends WP_UnitTestCase {
 
 		$this->assertSame( 1, Settings::get( 'keep_log' ) );
 		$this->assertStringContainsString( 'It stays on.', $errors['keep_log'] ?? '' );
+	}
+
+	public function test_the_weekly_summary_is_off_by_default_with_no_address(): void {
+		$this->assertSame( 0, Settings::get( 'weekly_summary' ) );
+		$this->assertSame( '', Settings::all()['summary_email'] );
+	}
+
+	public function test_the_weekly_summary_switch_and_a_valid_address_are_saved(): void {
+		$errors = Settings::update(
+			array(
+				'weekly_summary' => '1',
+				'summary_email'  => ' owner@example.org ',
+			)
+		);
+
+		$this->assertSame( array(), $errors );
+		$this->assertSame( 1, Settings::get( 'weekly_summary' ) );
+		$this->assertSame( 'owner@example.org', Settings::all()['summary_email'] );
+		$this->assertSame( 'owner@example.org', Settings::summary_address() );
+	}
+
+	public function test_an_empty_address_means_the_admin_email(): void {
+		Settings::update( array( 'summary_email' => 'owner@example.org' ) );
+		if ( is_multisite() ) {
+			update_site_option( 'admin_email', 'network@example.org' );
+			update_option( 'admin_email', 'site@example.org' );
+		} else {
+			update_option( 'admin_email', 'site@example.org' );
+		}
+
+		$this->assertSame( array(), Settings::update( array( 'summary_email' => '' ) ) );
+
+		$this->assertSame( '', Settings::all()['summary_email'] );
+		$this->assertSame( is_multisite() ? 'network@example.org' : 'site@example.org', Settings::summary_address() );
+	}
+
+	public function test_a_bad_address_keeps_the_saved_one_with_an_error(): void {
+		Settings::update( array( 'summary_email' => 'owner@example.org' ) );
+
+		$errors = Settings::update( array( 'summary_email' => 'not-an-email' ) );
+
+		$this->assertSame( "Weekly summary address: enter one email address, or leave it empty to use the site's admin email. It stays as it was.", $errors['summary_email'] ?? '' );
+		$this->assertSame( 'owner@example.org', Settings::all()['summary_email'] );
+
+		$long   = str_repeat( 'a', 90 ) . '@example.org';
+		$errors = Settings::update( array( 'summary_email' => $long ) );
+		$this->assertArrayHasKey( 'summary_email', $errors, 'At most 100 characters.' );
+		$this->assertSame( 'owner@example.org', Settings::all()['summary_email'] );
+	}
+
+	public function test_a_bad_weekly_summary_value_keeps_the_old_one_with_an_error(): void {
+		$errors = Settings::update( array( 'weekly_summary' => '2' ) );
+		$this->assertSame( 0, Settings::get( 'weekly_summary' ) );
+		$this->assertSame( 'Email a weekly summary: the value was not understood. It stays off.', $errors['weekly_summary'] ?? '' );
+
+		Settings::update( array( 'weekly_summary' => '1' ) );
+		$errors = Settings::update( array( 'weekly_summary' => '2' ) );
+		$this->assertSame( 1, Settings::get( 'weekly_summary' ) );
+		$this->assertSame( 'Email a weekly summary: the value was not understood. It stays on.', $errors['weekly_summary'] ?? '' );
+	}
+
+	public function test_broken_stored_weekly_summary_values_read_as_the_defaults(): void {
+		$this->store(
+			array(
+				'weekly_summary' => 'yes',
+				'summary_email'  => 'not-an-email',
+			)
+		);
+		$this->assertSame( 0, Settings::get( 'weekly_summary' ) );
+		$this->assertSame( '', Settings::all()['summary_email'] );
+
+		$this->store( array( 'summary_email' => array( 'owner@example.org' ) ) );
+		$this->assertSame( '', Settings::all()['summary_email'] );
+	}
+
+	public function test_the_tab_shows_the_weekly_summary_row_and_saves_it(): void {
+		update_option( 'admin_email', 'site@example.org' );
+		if ( is_multisite() ) {
+			update_site_option( 'admin_email', 'site@example.org' );
+		}
+		$_GET = array(
+			'page' => LogScreen::SLUG,
+			'tab'  => 'settings',
+		);
+
+		$html = $this->render();
+
+		$this->assertStringContainsString( '<th scope="row">Weekly summary</th>', $html );
+		$this->assertMatchesRegularExpression( '/<input type="checkbox" id="perflog-weekly-summary" name="weekly_summary" value="1" \/> Email a weekly summary of the log<\/label>/', $html );
+		$this->assertMatchesRegularExpression( '/<label for="perflog-summary-email">Send to<\/label>/', $html );
+		$this->assertMatchesRegularExpression( '/<input type="email" class="regular-text" id="perflog-summary-email" name="summary_email" value="" placeholder="site@example.org" maxlength="100" aria-describedby="perflog-summary-email-help" \/>/', $html );
+		$this->assertStringContainsString( 'A week with no events sends nothing. Empty: the site&#039;s admin email.', $html );
+		$this->assertLessThan( strpos( $html, 'name="keep_log"' ), strpos( $html, 'name="summary_email"' ) );
+		$this->assertGreaterThan( strpos( $html, 'name="ignored_options"' ), strpos( $html, 'name="weekly_summary"' ) );
+
+		$_POST    = array(
+			'weekly_summary' => '1',
+			'summary_email'  => 'owner@example.org',
+		);
+		$_REQUEST = array( '_wpnonce' => wp_create_nonce( SettingsScreen::SAVE_ACTION ) );
+		$this->redirect_after( array( $this->screen, 'save' ) );
+		$this->assertSame( 1, Settings::get( 'weekly_summary' ) );
+		$this->assertSame( 'owner@example.org', Settings::summary_address() );
 	}
 
 	public function test_the_log_tab_is_the_default(): void {

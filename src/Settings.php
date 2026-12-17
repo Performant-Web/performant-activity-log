@@ -31,8 +31,13 @@ final class Settings {
 		'dashboard_widget' => 0,
 		'ignored_options'  => array(),
 		'ip_addresses'     => self::IP_FULL,
+		'weekly_summary'   => 0,
+		'summary_email'    => '',
 		'keep_log'         => 0,
 	);
+
+	/** The weekly summary's address is at most this long (F8). */
+	public const MAX_EMAIL = 100;
 
 	/** At most this many ignored option names are kept (#49). */
 	public const MAX_IGNORED = 200;
@@ -48,13 +53,14 @@ final class Settings {
 		'max_rows'         => array( 1000, 1000000 ),
 		'dashboard_widget' => array( 0, 1 ),
 		'ip_addresses'     => array( self::IP_FULL, self::IP_NONE ),
+		'weekly_summary'   => array( 0, 1 ),
 		'keep_log'         => array( 0, 1 ),
 	);
 
 	/**
 	 * Every setting, valid, with the defaults filling in what is missing or broken.
 	 *
-	 * @return array{retention_days: int, max_rows: int, dashboard_widget: int, ignored_options: list<string>, ip_addresses: int, keep_log: int}
+	 * @return array{retention_days: int, max_rows: int, dashboard_widget: int, ignored_options: list<string>, ip_addresses: int, weekly_summary: int, summary_email: string, keep_log: int}
 	 */
 	public static function all(): array {
 		$stored = is_multisite() ? get_site_option( self::OPTION, array() ) : get_option( self::OPTION, array() );
@@ -64,6 +70,7 @@ final class Settings {
 			$values[ $key ] = self::parse( $key, $stored[ $key ] ?? null ) ?? self::DEFAULTS[ $key ];
 		}
 		$values['ignored_options'] = self::names( is_array( $stored['ignored_options'] ?? null ) ? $stored['ignored_options'] : array() )[0];
+		$values['summary_email']   = self::email( $stored['summary_email'] ?? null ) ?? '';
 		return $values;
 	}
 
@@ -84,6 +91,19 @@ final class Settings {
 	 */
 	public static function ignored_options(): array {
 		return self::all()['ignored_options'];
+	}
+
+	/**
+	 * Where the weekly summary goes: the saved address, or the admin email when none is saved. On
+	 * multisite the settings are network-wide, so that is the network's admin email.
+	 */
+	public static function summary_address(): string {
+		$saved = self::all()['summary_email'];
+		if ( '' !== $saved ) {
+			return $saved;
+		}
+		$admin = is_multisite() ? get_site_option( 'admin_email' ) : get_option( 'admin_email' );
+		return is_string( $admin ) ? $admin : '';
 	}
 
 	/**
@@ -133,6 +153,14 @@ final class Settings {
 				$errors['ignored_options'] = self::names_error( $dropped, $cut );
 			}
 		}
+		if ( array_key_exists( 'summary_email', $input ) ) {
+			$email = self::email( $input['summary_email'] );
+			if ( null === $email ) {
+				$errors['summary_email'] = __( "Weekly summary address: enter one email address, or leave it empty to use the site's admin email. It stays as it was.", 'performant-activity-log' );
+			} else {
+				$values['summary_email'] = $email;
+			}
+		}
 		foreach ( array_keys( self::BOUNDS ) as $key ) {
 			if ( ! array_key_exists( $key, $input ) ) {
 				continue;
@@ -168,6 +196,24 @@ final class Settings {
 		[ $min, $max ] = self::BOUNDS[ $key ];
 		$number        = (int) trim( $value );
 		return $number >= $min && $number <= $max ? $number : null;
+	}
+
+	/**
+	 * A value as one email address of at most MAX_EMAIL characters, trimmed, or '' for none; null
+	 * when it is neither.
+	 *
+	 * @param mixed $value A stored or submitted value.
+	 */
+	private static function email( $value ): ?string {
+		if ( ! is_string( $value ) ) {
+			return null;
+		}
+		$value = trim( $value );
+		if ( '' === $value ) {
+			return '';
+		}
+		$email = sanitize_email( $value );
+		return strlen( $email ) <= self::MAX_EMAIL && is_email( $email ) ? $email : null;
 	}
 
 	/**
@@ -231,6 +277,11 @@ final class Settings {
 			return $kept
 				? __( 'Keep the activity log when the plugin is deleted: the value was not understood. It stays on.', 'performant-activity-log' )
 				: __( 'Keep the activity log when the plugin is deleted: the value was not understood. It stays off.', 'performant-activity-log' );
+		}
+		if ( 'weekly_summary' === $key ) {
+			return $kept
+				? __( 'Email a weekly summary: the value was not understood. It stays on.', 'performant-activity-log' )
+				: __( 'Email a weekly summary: the value was not understood. It stays off.', 'performant-activity-log' );
 		}
 		if ( 'dashboard_widget' === $key ) {
 			return $kept

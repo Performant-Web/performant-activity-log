@@ -1,7 +1,8 @@
 <?php
 /**
  * Tools → Activity Log → Settings: the retention fields (F3), the Dashboard widget switch (F2), the
- * IP addresses choice (F4), the ignored settings (Must never 5) and the keep-on-uninstall switch (§10).
+ * IP addresses choice (F4), the ignored settings (Must never 5), the weekly summary (F8) and the
+ * keep-on-uninstall switch (§10).
  *
  * @package Performant\ActivityLog
  */
@@ -106,6 +107,7 @@ final class SettingsScreen {
 				$this->switch_field( 'dashboard_widget', __( 'Dashboard', 'performant-activity-log' ), __( 'Show recent activity on the Dashboard', 'performant-activity-log' ), $values['dashboard_widget'], $editable );
 				$this->ip_field( $values['ip_addresses'], $editable );
 				$this->ignored_field( $values['ignored_options'], $editable );
+				$this->summary_field( $values['weekly_summary'], $values['summary_email'], $editable );
 				$this->switch_field(
 					'keep_log',
 					__( 'When the plugin is deleted', 'performant-activity-log' ),
@@ -210,6 +212,30 @@ final class SettingsScreen {
 			'' === $help ? '' : ' aria-describedby="' . esc_attr( $id . '-help' ) . '"',
 			esc_html( $label ),
 			'' === $help ? '' : '<p class="description" id="' . esc_attr( $id . '-help' ) . '">' . esc_html( $help ) . '</p>'
+		);
+	}
+
+	/**
+	 * Print the weekly summary (F8) as one form-table row: the switch, then the address, which
+	 * shows the effective admin email as its placeholder when empty.
+	 *
+	 * @param int    $on       The switch, 0 or 1.
+	 * @param string $email    The saved address, or ''.
+	 * @param bool   $editable False to print it read-only.
+	 */
+	private function summary_field( int $on, string $email, bool $editable ): void {
+		printf(
+			'<tr><th scope="row">%1$s</th><td><input type="hidden" name="weekly_summary" value="0" /><label for="perflog-weekly-summary"><input type="checkbox" id="perflog-weekly-summary" name="weekly_summary" value="1"%2$s%3$s /> %4$s</label><p><label for="perflog-summary-email">%5$s</label><br /><input type="email" class="regular-text" id="perflog-summary-email" name="summary_email" value="%6$s" placeholder="%7$s" maxlength="%8$d" aria-describedby="perflog-summary-email-help"%9$s /></p><p class="description" id="perflog-summary-email-help">%10$s</p></td></tr>',
+			esc_html__( 'Weekly summary', 'performant-activity-log' ),
+			checked( 1, $on, false ),
+			$editable ? '' : ' disabled',
+			esc_html__( 'Email a weekly summary of the log', 'performant-activity-log' ),
+			esc_html__( 'Send to', 'performant-activity-log' ),
+			esc_attr( $email ),
+			esc_attr( '' === $email ? Settings::summary_address() : '' ),
+			(int) Settings::MAX_EMAIL,
+			$editable ? '' : ' readonly',
+			esc_html__( "Once a week, in plain text: events by type, failed logins, the most active users, and plugins and themes changed. A week with no events sends nothing. Empty: the site's admin email.", 'performant-activity-log' )
 		);
 	}
 
