@@ -24,10 +24,11 @@ final class Lifecycle {
 		Store::VERSION_OPTION,
 		Pruner::STATUS_OPTION,
 		Recorder::WRITE_ERROR_OPTION,
+		WeeklySummary::LAST_OPTION,
 	);
 
 	/** The cron hooks the plugin schedules. */
-	public const CRON_HOOKS = array( Pruner::HOOK );
+	public const CRON_HOOKS = array( Pruner::HOOK, WeeklySummary::HOOK );
 
 	/** What "Keep the activity log when the plugin is deleted" keeps, besides the tables: the same log with the same retention on reinstall. */
 	public const KEPT_OPTIONS = array( Settings::OPTION, Store::VERSION_OPTION );

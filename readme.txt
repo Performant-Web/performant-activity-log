@@ -11,7 +11,7 @@ Who changed what, and when: a fast WordPress activity log that never slows your 
 
 == Description ==
 
-Performant Activity Log answers "who changed this, and when?" after something breaks, for a client handover, or for an audit. It is built to stay out of your way: events are held in memory while a page loads and written once, in a single query, when the request ends, so a page where nothing is logged runs no extra query. The log table is always bounded by a retention period and a row cap. There are no nags, no notices outside its own screen and no emails, and retention and search are free.
+Performant Activity Log answers "who changed this, and when?" after something breaks, for a client handover, or for an audit. It is built to stay out of your way: events are held in memory while a page loads and written once, in a single query, when the request ends, so a page where nothing is logged runs no extra query. The log table is always bounded by a retention period and a row cap. There are no nags, no notices outside its own screen and no email unless you turn on the weekly summary, and retention and search are free.
 
 = What it records =
 
@@ -30,7 +30,7 @@ Each event says who did it (a user, or WP-CLI, Cron or System), what changed, wh
 = What it never does =
 
 * Log passwords, tokens, API keys, nonces or secret settings: they are masked before anything is stored, and the list is public (see the FAQ).
-* Send email.
+* Send email, unless you turn on the weekly summary: then one email a week, through your site's own mail.
 * Show notices outside Tools → Activity Log, or add an admin-bar item.
 * Send anything off your site. There is no telemetry.
 
@@ -63,7 +63,8 @@ The log holds personal data about the people who use your site. This is what it 
 * **How long:** 60 days or 10,000 events by default, whichever comes first. Change "Keep events for" and "Keep at most" under Tools → Activity Log → Settings.
 * **Who can see it:** administrators (users with the `manage_options` capability). Each user can see their own most recent events under "My activity" on their profile.
 * **Export and erase:** Tools → Export Personal Data includes the user's activity log entries. Tools → Erase Personal Data anonymises them: the IP address, browser and name are removed, and the entries are kept.
-* **Nothing leaves your site:** there are no outside connections, no telemetry and no email.
+* **Weekly summary:** off by default. Turned on, it goes once a week only to the address set under Tools → Activity Log → Settings (the admin email by default), through your site's own mail. It holds counts, user display names and plugin and theme names, but no IP addresses and no event details.
+* **Nothing leaves your site:** there are no outside connections and no telemetry. The only email is the weekly summary, when you turn it on.
 
 The Policy Guide under Settings → Privacy suggests a paragraph for your privacy policy.
 
@@ -144,7 +145,7 @@ The stable types, the actions each one records, its object type and the keys in 
 * `setting`: actions `added`, `updated`, `deleted`. Object `option` (the setting's name). Data: `old` and `new` (secrets masked), `network` on multisite.
 * `woocommerce`: products, actions `created`, `edited`, `published`, `trashed`, `restored`, `deleted`, object `product`, data `product_type`; orders, actions `created`, `edited`, `trashed`, `restored`, `deleted`, object `shop_order`, data `order_number`; settings, action `settings_changed`, object `option`, data `old`, `new` and `tab`.
 * `network`: sites, actions `created`, `deleted`, `archived`, `unarchived`, `spammed`, `unspammed`, `deactivated`, `activated`, object `site`, data `url`; users, actions `added_to_site` (data `role`), `removed_from_site`, `super_admin_granted`, `super_admin_revoked`, object `user`, data `site_id` where a site is involved.
-* `system`: action `overflow`, recorded when a request records more than 100 events. Data: `not_recorded` (how many).
+* `system`: action `overflow`, recorded when a request records more than 100 events. Data: `not_recorded` (how many). Action `summary_failed`, recorded when the weekly summary email could not be sent. Data: `reason` (the mailer's message, without the address).
 
 The hooks for developers: `perflog_record()` adds an event; `perflog_ignore` (`false`, the event) drops or keeps one; `perflog_ip` changes the stored address; `perflog_sensitive_patterns` and `perflog_sensitive_options` extend the masked names; `perflog_view_capability` changes who can see the log; `perflog_loaded` runs once the plugin has loaded.
 
@@ -180,6 +181,10 @@ The plugin's table was not created, or was removed, so nothing is being recorded
 
 The database refused to create the table, and the page shows the database's own reason. Ask your host to let the site's database user create tables (the CREATE privilege), then go back and press Repair again. Copy diagnostics on the Support tab and paste them into a support request.
 
+= Can I get a weekly summary by email? =
+
+Yes. Under Tools → Activity Log → Settings, tick "Email a weekly summary of the log" and, if you like, set the address (the admin email by default; on multisite, the network's). Once a week, starting a week after you turn it on, your site's own mail sends a plain-text email: events by type, failed logins, the most active users, plugins and themes changed, and a link to the log. A week with no events sends nothing. If the email can't be sent, that is noted once in the log as a `system` event and tried again the next week. On multisite it covers the whole network and is sent from the main site.
+
 = How do I get help? =
 
 Ask on the plugin's support forum on wordpress.org. Then go to Tools → Activity Log → Support, press Copy diagnostics, and paste the block into your post. It describes WordPress, the server, the log table, your plugin settings and any problems found. It has no email addresses, no passwords, no user data, no IP addresses and no web addresses beyond your site's domain.
@@ -199,6 +204,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 
 = 0.1.0 =
 * In development.
+* Weekly summary email, off by default: once a week, through your site's own mail, to the address on the Settings tab. A week with no events sends nothing; a failed send is logged once.
 * Export: "Export CSV" and "Export JSON" on the Log tab download every event the current filters show.
 * Deleting the plugin removes the log, its settings and its scheduled clean-up, unless "Keep the activity log when the plugin is deleted" is ticked on the Settings tab.
 * Copy diagnostics and Tools → Site Health → Info now say when the log was last pruned, how many events that deleted, and the row count and oldest event it left ("Last prune: not yet" before the first run; on a network's other sites, "main site only").
