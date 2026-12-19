@@ -46,8 +46,27 @@ class SummaryEmailTest extends WP_UnitTestCase {
 		$this->assertSame( '[My Site] Activity log: 1 December 2026 to 7 December 2026', SummaryEmail::subject( $this->week(), 'My Site', '1 December 2026', '7 December 2026' ) );
 	}
 
+	/**
+	 * Runs $build with the site at http://example.org. A filter, as the test
+	 * environment may pin the address with WP_HOME, which update_option() can't change.
+	 *
+	 * @param callable $build What to run.
+	 * @return mixed What $build returns.
+	 */
+	private function on_example_org( callable $build ) {
+		$home = static fn( string $url, string $path ): string => 'http://example.org' . ( '' === $path ? '' : '/' . ltrim( $path, '/' ) );
+		add_filter( 'home_url', $home, 10, 2 );
+		try {
+			return $build();
+		} finally {
+			remove_filter( 'home_url', $home, 10 );
+		}
+	}
+
 	public function test_the_body_line_for_line(): void {
-		$lines = explode( "\n", SummaryEmail::body( $this->week(), self::LOG_URL, '1 December 2026', '7 December 2026' ) );
+		$lines = $this->on_example_org(
+			fn() => explode( "\n", SummaryEmail::body( $this->week(), self::LOG_URL, '1 December 2026', '7 December 2026' ) )
+		);
 
 		$expected = array(
 			'Activity on example.org from 1 December 2026 to 7 December 2026.',

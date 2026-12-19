@@ -227,7 +227,10 @@ class PrunerTest extends StoreTestCase {
 	 */
 	private function status_line(): string {
 		$method = new \ReflectionMethod( LogScreen::class, 'render_status' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			// PHP 8.0 needs it; since 8.1 it does nothing, and 8.5 deprecates it.
+			$method->setAccessible( true );
+		}
 		ob_start();
 		$method->invoke( new LogScreen() );
 		$html = (string) ob_get_clean();

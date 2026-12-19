@@ -23,11 +23,6 @@ require_once __DIR__ . '/StoreTestCase.php';
 class LogScreenTest extends StoreTestCase {
 
 	/**
-	 * The sentence our errors end with: "Copy diagnostics" links to the Support tab (`&` in any entity form).
-	 */
-	private const HELP_LINK = '#Need help\? <a href="http://example\.org/wp-admin/tools\.php\?page=perflog&(?:\#0?38|amp);tab=support">Copy diagnostics</a> and paste them into a support request\.#';
-
-	/**
 	 * The screen under test.
 	 *
 	 * @var LogScreen
@@ -46,6 +41,15 @@ class LogScreenTest extends StoreTestCase {
 		wp_dequeue_style( LogScreen::HANDLE );
 		wp_dequeue_script( LogScreen::HANDLE );
 		parent::tear_down();
+	}
+
+	/**
+	 * The sentence our errors end with: "Copy diagnostics" links to the Support tab (`&` in any entity form).
+	 * Built from admin_url(), as the test site's address is the environment's, not ours.
+	 */
+	private static function help_link(): string {
+		$tools = preg_quote( admin_url( 'tools.php?page=perflog' ), '#' );
+		return '#Need help\? <a href="' . $tools . '&(?:\#0?38|amp);tab=support">Copy diagnostics</a> and paste them into a support request\.#';
 	}
 
 	/**
@@ -295,7 +299,7 @@ class LogScreenTest extends StoreTestCase {
 		$this->assertStringContainsString( 'The log table could not be created. The database said: ', $died->getMessage() );
 		$this->assertStringContainsString( 'SQL syntax', $died->getMessage() );
 		$this->assertStringContainsString( 'can create tables, then go back and press Repair.', $died->getMessage() );
-		$this->assertMatchesRegularExpression( self::HELP_LINK, $died->getMessage() );
+		$this->assertMatchesRegularExpression( self::help_link(), $died->getMessage() );
 		$this->assertFalse( Store::exists() );
 	}
 
@@ -346,7 +350,7 @@ class LogScreenTest extends StoreTestCase {
 		$this->assertStringContainsString( '3 events could not be saved, most recently on 2026-12-01 11:00. The database said: Data too long for column &#039;summary&#039; at row 1.', $html );
 		$this->assertStringContainsString( 'name="action" value="perflog_dismiss_write_error"', $html );
 		$this->assertStringContainsString( 'Dismiss', $html );
-		$this->assertMatchesRegularExpression( self::HELP_LINK, $html );
+		$this->assertMatchesRegularExpression( self::help_link(), $html );
 	}
 
 	public function test_no_write_error_notice_without_a_failed_write(): void {
