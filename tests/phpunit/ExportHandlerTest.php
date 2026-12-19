@@ -108,10 +108,15 @@ class ExportHandlerTest extends StoreTestCase {
 	}
 
 	public function test_headers(): void {
-		update_option( 'home', 'https://shop.example.com' );
-
-		$csv  = ExportHandler::headers( 'csv' );
-		$json = ExportHandler::headers( 'json' );
+		// A filter, not update_option( 'home' ): the test environment may pin the address with WP_HOME.
+		$home = static fn(): string => 'https://shop.example.com';
+		add_filter( 'home_url', $home );
+		try {
+			$csv  = ExportHandler::headers( 'csv' );
+			$json = ExportHandler::headers( 'json' );
+		} finally {
+			remove_filter( 'home_url', $home );
+		}
 
 		$this->assertSame( 'text/csv; charset=utf-8', $csv['Content-Type'] );
 		$this->assertSame( 'application/json; charset=utf-8', $json['Content-Type'] );

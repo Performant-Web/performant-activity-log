@@ -119,7 +119,10 @@ class RecorderIpSettingTest extends RecorderTestCase {
 
 		set_current_screen( 'front' );
 		$property = new \ReflectionProperty( \WP_Privacy_Policy_Content::class, 'policy_content' );
-		$property->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			// PHP 8.0 needs it; since 8.1 it does nothing, and 8.5 deprecates it.
+			$property->setAccessible( true );
+		}
 		$registered = array_column( (array) $property->getValue(), 'policy_text', 'plugin_name' );
 		$this->assertArrayHasKey( 'Performant Activity Log', $registered );
 		$text = $registered['Performant Activity Log'];

@@ -33,7 +33,10 @@ class RecorderOverflowTest extends RecorderTestCase {
 		$this->record_settings( Recorder::MAX_EVENTS );
 		perflog_record( $this->activated() );
 		$buffer = new \ReflectionProperty( Recorder::class, 'buffer' );
-		$buffer->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			// PHP 8.0 needs it; since 8.1 it does nothing, and 8.5 deprecates it.
+			$buffer->setAccessible( true );
+		}
 		$events = $buffer->getValue();
 
 		$this->assertCount( Recorder::MAX_EVENTS, $events );
