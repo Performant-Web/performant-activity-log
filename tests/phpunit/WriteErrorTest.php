@@ -53,4 +53,16 @@ class WriteErrorTest extends RecorderTestCase {
 		$this->assertStringContainsString( '[masked]', $message );
 		$this->assertLessThanOrEqual( 255, mb_strlen( $message, 'UTF-8' ) );
 	}
+
+	public function test_the_note_is_kept_in_utc_and_not_autoloaded() {
+		WriteError::note( 1, 'refused' );
+
+		$error = get_option( WriteError::OPTION );
+		$this->assertMatchesRegularExpression( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $error['ts'] );
+		$this->assertLessThan( 120, abs( time() - strtotime( $error['ts'] . ' UTC' ) ) );
+
+		global $wpdb;
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", WriteError::OPTION ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertNotContains( $autoload, array( 'yes', 'on', 'auto', 'auto-on' ) );
+	}
 }
