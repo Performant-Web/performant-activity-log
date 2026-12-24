@@ -260,7 +260,7 @@ class ExportTest extends StoreTestCase {
 			if ( ! $added && str_starts_with( (string) $sql, 'SELECT * FROM ' . Store::table() ) ) {
 				$added = true;
 				$event = array(
-					'ts'      => gmdate( 'Y-m-d H:i:s', time() + 5 ),
+					'ts'      => gmdate( 'Y-m-d H:i:s', time() + 3600 ),
 					'summary' => 'Late',
 				);
 				Store::insert_many( array( $this->event( $event ) ) );
