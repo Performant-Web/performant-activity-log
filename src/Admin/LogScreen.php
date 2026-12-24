@@ -194,9 +194,9 @@ final class LogScreen {
 		if ( isset( $_GET[ self::REPAIRED_ARG ] ) ) {
 			printf( '<div class="notice notice-success inline"><p>%s</p></div>', esc_html__( 'The log table is back.', 'performant-activity-log' ) );
 		}
-		$this->render_status();
 		$filters = LogFilters::from_request();
 		$result  = Store::query( $filters->query_args() );
+		$this->render_status( $result, $filters->is_filtered() );
 		$filters->render( Store::users() );
 		ExportHandler::render_buttons( $filters, $result['total'] );
 		LogTable::render( $result['rows'], $filters->is_filtered() );
@@ -204,27 +204,41 @@ final class LogScreen {
 	}
 
 	/**
-	 * Print the prune's status line from its autoloaded option: no query (SPEC §8). On a network,
-	 * the main site only, where the prune runs for every site.
+	 * Print the status line: the events in the log and the oldest, then the last prune. The count and
+	 * the oldest come from the table's own query (no extra one, SPEC §8): the oldest only when the
+	 * whole log is on this page, since the rows run newest first. A filtered view says nothing of the
+	 * log's size. On a network, the main site only, where the prune runs for every site.
+	 *
+	 * @param array{rows: array<int, array<string, mixed>>, total: int} $result   The table's query.
+	 * @param bool                                                      $filtered Whether a filter is set.
 	 */
-	private function render_status(): void {
+	private function render_status( array $result, bool $filtered ): void {
 		if ( ! is_main_site() ) {
 			return;
 		}
+		$parts = array();
+		if ( ! $filtered ) {
+			/* translators: %s: number of events, already formatted. */
+			$parts[] = sprintf( _n( '%s event', '%s events', $result['total'], 'performant-activity-log' ), number_format_i18n( $result['total'] ) );
+			$last    = end( $result['rows'] );
+			if ( is_array( $last ) && $result['total'] <= self::PER_PAGE && is_string( $last['ts'] ?? null ) ) {
+				/* translators: %s: date of the oldest event. */
+				$parts[] = sprintf( __( 'oldest %s', 'performant-activity-log' ), wp_date( 'j F Y', (int) strtotime( $last['ts'] . ' UTC' ) ) );
+			}
+		}
 		$status = Pruner::status();
 		if ( null === $status ) {
-			$text = __( 'Not pruned yet.', 'performant-activity-log' );
+			$parts[] = __( 'not pruned yet', 'performant-activity-log' );
 		} else {
-			$text = sprintf(
-				/* translators: 1: number of events, 2: date of the oldest event, 3: how long ago, such as "2 hours", 4: number of events deleted. */
-				_n( '%1$s event, oldest %2$s, last pruned %3$s ago (deleted %4$s)', '%1$s events, oldest %2$s, last pruned %3$s ago (deleted %4$s)', $status['rows'], 'performant-activity-log' ),
-				number_format_i18n( $status['rows'] ),
-				'' === $status['oldest'] ? __( 'none', 'performant-activity-log' ) : wp_date( 'j F Y', (int) strtotime( $status['oldest'] . ' UTC' ) ),
+			$parts[] = sprintf(
+				/* translators: 1: how long ago, such as "2 hours", 2: number of events deleted. */
+				__( 'last pruned %1$s ago (deleted %2$s)', 'performant-activity-log' ),
 				human_time_diff( $status['last_run'] ),
 				number_format_i18n( $status['deleted'] )
 			);
 		}
-		printf( '<p class="perflog-prune-status">%s</p>', esc_html( $text ) );
+		$text = implode( ', ', $parts );
+		printf( '<p class="perflog-prune-status">%s</p>', esc_html( ucfirst( $text ) ) );
 	}
 
 	/**
