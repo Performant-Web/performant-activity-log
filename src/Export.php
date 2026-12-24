@@ -83,7 +83,9 @@ final class Export {
 
 	/**
 	 * The filters with no paging, and `until` no later than now, so events recorded while the
-	 * export runs do not shift the pages.
+	 * export runs do not shift the pages. `until` is the current second and Store::query() uses
+	 * `ts <= until`, so an event stamped in that same second can still shift a page: the same
+	 * accepted risk as the failed-login bump.
 	 *
 	 * @param array<string, mixed> $args Filters.
 	 * @return array<string, mixed>
