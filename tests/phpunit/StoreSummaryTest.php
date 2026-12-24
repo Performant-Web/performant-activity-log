@@ -104,7 +104,7 @@ class StoreSummaryTest extends StoreTestCase {
 				array(
 					'type'   => 0 === $i % 5 ? 'theme' : 'plugin',
 					'action' => 'updated',
-					'ts'     => sprintf( '2026-12-02 10:00:%02d', min( $i, 24 ) ),
+					'ts'     => '2026-12-02 10:00:00',
 					'data'   => array(
 						'name'    => "Ext {$i}",
 						'version' => "1.{$i}",
@@ -117,10 +117,10 @@ class StoreSummaryTest extends StoreTestCase {
 		$extensions = StoreSummary::week( self::SINCE, self::UNTIL )['extensions'];
 
 		$this->assertCount( 20, $extensions );
-		// 24 and 25 share a ts: the higher id first.
+		// All share one ts: the higher id first, so the order is the insert order reversed.
 		$this->assertSame( array( 'theme', 'updated', 'Ext 25', '1.25' ), $extensions[0] );
 		$this->assertSame( array( 'plugin', 'updated', 'Ext 24', '1.24' ), $extensions[1] );
-		$this->assertSame( 'Ext 6', $extensions[19][2] );
+		$this->assertSame( range( 25, 6 ), array_map( static fn( array $row ): int => (int) substr( $row[2], 4 ), $extensions ) );
 	}
 
 	public function test_an_empty_window_runs_one_query(): void {
@@ -146,6 +146,24 @@ class StoreSummaryTest extends StoreTestCase {
 		StoreSummary::week( self::SINCE, self::UNTIL );
 
 		$this->assertCount( 4, $this->queries );
+	}
+
+	public function test_a_week_without_logins_or_extensions_skips_their_queries(): void {
+		Store::insert_many( array( $this->event() ) );
+		add_filter( 'query', array( $this, 'record_query' ) );
+
+		StoreSummary::week( self::SINCE, self::UNTIL );
+
+		$this->assertCount( 2, $this->queries, 'types and users only' );
+	}
+
+	public function test_a_week_with_logins_only_skips_the_extensions_query(): void {
+		Store::insert_many( array( $this->typed( 'auth', 'login_failed' ) ) );
+		add_filter( 'query', array( $this, 'record_query' ) );
+
+		StoreSummary::week( self::SINCE, self::UNTIL );
+
+		$this->assertCount( 3, $this->queries, 'types, failed logins and users' );
 	}
 
 	public function test_a_missing_table_gives_null_quietly(): void {
