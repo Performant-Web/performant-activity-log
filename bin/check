@@ -44,7 +44,8 @@ PLUGIN=/var/www/html/wp-content/plugins/performant-activity-log
 DEBUG_LOG=/var/www/html/wp-content/debug.log
 # WP-CLI runs at PHP's 128 MB default, and with WooCommerce loaded (WOOCOMMERCE=on)
 # it runs out of memory in the middle of a check. Every WP-CLI call here gets 512 MB
-# (WP_CLI_PHP_ARGS); the web request limit is not changed.
+# from `php -dmemory_limit`: WP_CLI_PHP_ARGS does not reach the phar's own process, so
+# it changed nothing (PR #221). The web request limit is not changed.
 # The spec bin/check --fast runs when admin UI files change: the one that
 # covers the log screen (SPEC §7, Admin\LogScreen).
 UI_SPEC=tests/e2e/log-screen.spec.ts
@@ -269,7 +270,7 @@ check_e2e() {
 		mkdir -p /var/www/html/wp-content/mu-plugins /var/www/html/wp-content/uploads &&
 		chown -R www-data:www-data /var/www/html/wp-content/mu-plugins /var/www/html/wp-content/uploads &&
 		runuser -u www-data -- env HOME=/tmp/perfcron-e2e WP_ARTIFACTS_PATH=/tmp/perfcron-e2e \
-			WP_BASE_URL=\"\$(runuser -u www-data -- env WP_CLI_PHP_ARGS=-dmemory_limit=512M wp option get home)\" PERFLOG_WP_ROOT=/var/www/html PERFCRON_BROWSER_CHANNEL=chromium \
+			WP_BASE_URL=\"\$(runuser -u www-data -- php -dmemory_limit=512M /usr/local/bin/wp option get home)\" PERFLOG_WP_ROOT=/var/www/html PERFCRON_BROWSER_CHANNEL=chromium \
 			node_modules/.bin/playwright test --reporter=list ${CI:+--retries=1} ${E2E_OPTIONS:-} $specs"
 	counts="$(grep -E '^ *[0-9]+ (passed|failed|flaky|skipped)' "$LOGS/playwright.log" | sed 's/^ *//; s/ (.*//' | paste -sd, - | sed 's/,/, /g' || true)"
 	e2e_ci_details
@@ -290,13 +291,13 @@ check_e2e() {
 check_budget() {
 	local line
 	# shellcheck disable=SC2016 # expands inside the stack
-	if ! in_stack 'runuser -u www-data -- env WP_CLI_PHP_ARGS=-dmemory_limit=512M wp help profile' >/dev/null 2>&1; then
+	if ! in_stack 'runuser -u www-data -- php -dmemory_limit=512M /usr/local/bin/wp help profile' >/dev/null 2>&1; then
 		skip Budget "wp profile isn't in this image yet"
 		return 0
 	fi
 	# shellcheck disable=SC2016 # expands inside the stack
 	step budget budget.log 'set -e
-		w() { runuser -u www-data -- env WP_CLI_PHP_ARGS=-dmemory_limit=512M wp "$@"; }
+		w() { runuser -u www-data -- php -dmemory_limit=512M /usr/local/bin/wp "$@"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
 		queries() { w profile stage --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
 		lower() { a=$(queries); b=$(queries); [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
@@ -328,7 +329,7 @@ check_plugin_check() {
 	fi
 	# shellcheck disable=SC2016 # expands inside the stack
 	step plugin-check plugin-check.log 'set -e
-		w() { runuser -u www-data -- env WP_CLI_PHP_ARGS=-dmemory_limit=512M wp "$@"; }
+		w() { runuser -u www-data -- php -dmemory_limit=512M /usr/local/bin/wp "$@"; }
 		P=/var/www/html/wp-content/plugins
 		D=$P/performant-activity-log-dist
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
@@ -355,7 +356,7 @@ check_fixture() {
 	local runs checksums slow
 	# shellcheck disable=SC2016 # expands inside the stack
 	step fixture fixture.log 'set -e
-		w() { runuser -u www-data -- env WP_CLI_PHP_ARGS=-dmemory_limit=512M wp "$@"; }
+		w() { runuser -u www-data -- php -dmemory_limit=512M /usr/local/bin/wp "$@"; }
 		f=wp-content/plugins/performant-activity-log/tests/fixtures/large-events.php
 		trap "w eval-file /var/www/html/$f clear --quiet" EXIT
 		w eval-file /var/www/html/$f
@@ -383,16 +384,24 @@ check_debug_log() {
 		node --input-type=module -e \"
 			import { readFileSync } from 'node:fs';
 			import { problems } from './.github/scripts/debug-log.mjs';
-			const found = problems( readFileSync( '/tmp/perfcron-debug-new.log', 'utf8' ) );
+			const log = readFileSync( '/tmp/perfcron-debug-new.log', 'utf8' );
+			const found = problems( log );
 			found.forEach( ( l ) => console.log( l ) );
 			console.log( found.length + ' problem(s)' );
+			if ( found.length ) {
+				console.log( 'debug.log excerpt (the new lines, at most 50):' );
+				log.split( '\n' ).slice( 0, 50 ).forEach( ( l ) => console.log( l ) );
+			}
 			process.exit( found.length ? 1 : 0 );\""
-	n="$(tail -n1 "$LOGS/debug-log.log")"
 	if [ "$STATUS" = 0 ]; then
 		report PASS debug.log "clean" "$SECS"
 	else
+		n="$(grep -m1 'problem(s)$' "$LOGS/debug-log.log" || true)"
 		first="$(head -n1 "$LOGS/debug-log.log")"
-		report FAIL debug.log "$n; first: ${first:0:120}" "$SECS"
+		report FAIL debug.log "${n:-failed}; first: ${first:0:120}" "$SECS"
+		# The excerpt names the file and line of the fatal error; the summary cuts the line short.
+		DETAILS+=("debug.log, the new lines (CI prints them in full):")
+		DETAILS+=("$(sed -n '/^debug.log excerpt/,$p' "$LOGS/debug-log.log" | tail -n +2)")
 	fi
 }
 
