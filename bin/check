@@ -299,7 +299,8 @@ check_budget() {
 	step budget budget.log 'set -e
 		w() { runuser -u www-data -- php -dmemory_limit=512M /usr/local/bin/wp "$@"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
-		queries() { w profile stage --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
+		# WP-Cron's spawn (a due event, the doing_cron lock) is core's work, not the plugin's: hold it off in both states.
+		queries() { w profile stage --exec='"'"'define( "DISABLE_WP_CRON", true );'"'"' --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
 		lower() { a=$(queries); b=$(queries); [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
 		trap "w plugin activate performant-activity-log $net --quiet" EXIT
 		queries >/dev/null
