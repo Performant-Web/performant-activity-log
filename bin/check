@@ -304,7 +304,11 @@ check_budget() {
 		return 0
 	fi
 	# WP-Cron's spawn (a due event, the doing_cron lock) is core's work, not the
-	# plugin's, so it is held off in both states. Kept out of the script below.
+	# plugin's, so it is held off in both states. Action Scheduler (a dev-stack
+	# plugin) deletes its migration flag on any plugin's deactivation, which adds
+	# 8 queries to every later load until its migration action runs again (#229).
+	# So our plugin is deactivated with Action Scheduler not loaded, and both
+	# states see the same flag. Kept out of the script below.
 	# shellcheck disable=SC2016 # expands inside the stack
 	step budget budget.log "$WP_FN
 "'set -e
@@ -315,7 +319,7 @@ check_budget() {
 		trap "w plugin activate performant-activity-log $net --quiet" EXIT
 		queries >/dev/null
 		on=$(lower)
-		w plugin deactivate performant-activity-log $net --quiet
+		w plugin deactivate performant-activity-log $net --skip-plugins=action-scheduler --quiet
 		queries >/dev/null
 		off=$(lower)
 		echo "front-end queries: active $on, inactive $off"
