@@ -207,6 +207,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 * Weekly summary email, off by default: once a week, through your site's own mail, to the address on the Settings tab. A week with no events sends nothing; a failed send is logged once.
 * Export: "Export CSV" and "Export JSON" on the Log tab download every event the current filters show.
 * Deleting the plugin removes the log, its settings and its scheduled clean-up, unless "Keep the activity log when the plugin is deleted" is ticked on the Settings tab.
+* The status line on the Log tab counts the events in the log now (and names the oldest while they fit one page), then says when it was last pruned.
 * Copy diagnostics and Tools → Site Health → Info now say when the log was last pruned, how many events that deleted, and the row count and oldest event it left ("Last prune: not yet" before the first run; on a network's other sites, "main site only").
 * Multisite: the plugin is network-activated only, so there is one log for the whole network and its daily clean-up always runs. Activated on a single subsite, the log was never pruned.
 * Copy diagnostics and Tools → Site Health → Info now list the plugin's settings by name and value, with "(default)" after each default one. The ignored settings show only how many there are.

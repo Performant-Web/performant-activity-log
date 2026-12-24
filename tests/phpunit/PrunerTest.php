@@ -137,28 +137,30 @@ class PrunerTest extends StoreTestCase {
 		$this->assertLessThan( 200, strlen( maybe_serialize( get_option( Pruner::STATUS_OPTION ) ) ) );
 	}
 
-	public function test_the_log_screen_shows_the_status_without_a_query(): void {
-		wp_load_alloptions();
-		$this->assertSame( 'Not pruned yet.', $this->recording( fn() => $this->status_line() ) );
-		$this->assertSame( array(), $this->queries, 'No query before the first run either.' );
+	public function test_the_status_line_counts_the_log_before_any_prune(): void {
+		$this->seed( 5, 3 );
 
+		$this->assertSame( '5 events, oldest ' . wp_date( 'j F Y', time() - 3 * DAY_IN_SECONDS ) . ', not pruned yet', $this->status_line() );
+	}
+
+	public function test_an_empty_log_says_0_events_and_no_oldest(): void {
+		$this->assertSame( '0 events, not pruned yet', $this->status_line() );
+	}
+
+	public function test_the_status_line_adds_the_last_prune_and_skips_oldest_past_one_page(): void {
+		$this->seed( LogScreen::PER_PAGE + 1, 3 );
 		update_option(
 			Pruner::STATUS_OPTION,
 			array(
 				'last_run' => time() - 2 * HOUR_IN_SECONDS,
 				'deleted'  => 500,
-				'rows'     => 12345,
+				'rows'     => 7,
 				'oldest'   => '2026-03-03 10:00:00',
 			),
 			true
 		);
-		wp_cache_delete( 'alloptions', 'options' );
-		wp_load_alloptions();
 
-		$this->queries = array();
-		$line          = $this->recording( fn() => $this->status_line() );
-		$this->assertSame( '12,345 events, oldest 3 March 2026, last pruned 2 hours ago (deleted 500)', $line );
-		$this->assertSame( array(), $this->queries );
+		$this->assertSame( '51 events, last pruned 2 hours ago (deleted 500)', $this->status_line() );
 	}
 
 	public function test_activation_schedules_daily_and_deactivation_clears(): void {
@@ -232,7 +234,7 @@ class PrunerTest extends StoreTestCase {
 			$method->setAccessible( true );
 		}
 		ob_start();
-		$method->invoke( new LogScreen() );
+		$method->invoke( new LogScreen(), Store::query( array( 'per_page' => LogScreen::PER_PAGE ) ), false );
 		$html = (string) ob_get_clean();
 		return preg_match( '/<p class="perflog-prune-status">(.*)<\/p>/', $html, $match ) ? html_entity_decode( $match[1] ) : '';
 	}

@@ -151,7 +151,7 @@ class PrunerMultisiteTest extends StoreTestCase {
 
 		Pruner::run();
 
-		$this->assertMatchesRegularExpression( '/^7 events, oldest .+, last pruned .+ ago \(deleted 10\)$/', (string) $this->status_line() );
+		$this->assertMatchesRegularExpression( '/^2 events, oldest .+, last pruned .+ ago \(deleted 10\)$/', (string) $this->status_line() );
 
 		switch_to_blog( $site );
 		$line = $this->status_line();
@@ -249,7 +249,7 @@ class PrunerMultisiteTest extends StoreTestCase {
 			$method->setAccessible( true );
 		}
 		ob_start();
-		$method->invoke( new LogScreen() );
+		$method->invoke( new LogScreen(), Store::query( array( 'per_page' => LogScreen::PER_PAGE ) ), false );
 		$html = (string) ob_get_clean();
 		return preg_match( '/<p class="perflog-prune-status">(.*)<\/p>/', $html, $match ) ? html_entity_decode( $match[1] ) : null;
 	}
