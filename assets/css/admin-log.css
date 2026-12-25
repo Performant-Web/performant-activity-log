@@ -129,3 +129,56 @@
 .perflog-copy[hidden] {
 	display: none;
 }
+
+/* Narrow screens (#241), wp-admin's own breakpoint: each event stacks its cells under their column
+   names (data-colname, from Admin\LogTable) and a diff shows Before above After, so nothing is
+   past the screen's edge. */
+@media screen and (max-width: 782px) {
+	.perflog-log,
+	.perflog-log thead,
+	.perflog-log tbody,
+	.perflog-log tr.perflog-event,
+	.perflog-log tr.perflog-details:not([hidden]),
+	.perflog-log td,
+	.perflog-diff table.diff,
+	.perflog-diff table.diff thead,
+	.perflog-diff table.diff tbody,
+	.perflog-diff table.diff tr,
+	.perflog-diff table.diff th,
+	.perflog-diff table.diff td {
+		display: block;
+		box-sizing: border-box;
+		inline-size: 100%;
+	}
+
+	/* The column names move into each cell, so the header row would only repeat them. */
+	.perflog-log > thead {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.perflog-log td[data-colname]::before {
+		content: attr(data-colname);
+		display: block;
+		font-weight: 600;
+	}
+
+	.perflog-log .column-when {
+		white-space: normal;
+	}
+
+	.perflog-log td {
+		overflow-wrap: anywhere;
+	}
+
+	.perflog-diff table.diff colgroup {
+		display: none;
+	}
+
+	.perflog-data {
+		grid-template-columns: 1fr;
+	}
+}
