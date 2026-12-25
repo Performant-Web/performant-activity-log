@@ -69,6 +69,19 @@ class AdminCssTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * #241: below wp-admin's 782px breakpoint each row stacks its cells with their column names.
+	 */
+	public function test_the_narrow_screen_rule_stacks_rows_inside_the_782px_query() {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file in a test.
+		$css = (string) file_get_contents( dirname( __DIR__, 2 ) . '/assets/css/admin-log.css' );
+
+		$this->assertSame( 1, preg_match( '/@media screen and \(max-width: 782px\)\s*\{(.*)\n\}/s', $css, $m ), 'No 782px media query.' );
+		$this->assertStringContainsString( 'attr(data-colname)', $m[1] );
+		$this->assertStringContainsString( 'table.diff', $m[1] );
+		$this->assertSame( array(), self::physical_rules( $m[1] ) );
+	}
+
+	/**
 	 * Finds physical left/right rules in a stylesheet, ignoring comments.
 	 *
 	 * @param string $css Stylesheet contents.

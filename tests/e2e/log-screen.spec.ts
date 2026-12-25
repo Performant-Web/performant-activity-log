@@ -131,6 +131,39 @@ test.describe( 'Log screen', () => {
 		}
 	} );
 
+	// #241: at 390 px nothing is past the screen's edge, and a diff shows Before above After.
+	test( 'at 390 px the rows stack and the diff fits', async ( { admin, page, requestUtils } ) => {
+		const title = `Narrow page ${ randomBytes( 4 ).toString( 'hex' ) }`;
+		const created = await requestUtils.createPage( { title: 'Draft title', status: 'publish' } );
+		try {
+			await requestUtils.rest( { method: 'POST', path: `/wp/v2/pages/${ created.id }`, data: { title } } );
+			await expect.poll( () => logEvents( 'dump' ) ).toContain( `Edited page “${ title }”` );
+
+			await page.setViewportSize( { width: 390, height: 844 } );
+			await admin.visitAdminPage( `${ SCREEN }&s=${ encodeURIComponent( title ) }` );
+			const first = page.locator( 'tr.perflog-event' ).nth( 0 );
+			await expect( first.locator( 'td.column-type' ) ).toBeInViewport();
+			await expect( first.locator( 'td.column-ip' ) ).toBeInViewport();
+			// The labels are CSS content (::before), which text matching can't see.
+			const label = ( selector: string ) => first.locator( selector ).evaluate( ( el ) => getComputedStyle( el, '::before' ).content );
+			expect( await label( 'td.column-type' ) ).toBe( '"Type"' );
+			expect( await label( 'td.column-ip' ) ).toBe( '"IP address"' );
+
+			await first.getByRole( 'button', { name: /^Details/ } ).click();
+			const details = page.locator( 'tr.perflog-details:visible' );
+			// Scrolling down is fine; being past the right edge is not.
+			const after = details.locator( 'td.diff-addedline' ).first();
+			await after.scrollIntoViewIfNeeded();
+			await expect( after ).toBeInViewport();
+			const heading = details.locator( 'th', { hasText: 'After' } ).first();
+			await heading.scrollIntoViewIfNeeded();
+			await expect( heading ).toBeInViewport();
+			expect( await page.evaluate( () => document.documentElement.scrollWidth <= window.innerWidth ) ).toBe( true );
+		} finally {
+			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/pages/${ created.id }`, params: { force: true } } );
+		}
+	} );
+
 	test( 'Tab reaches Details; Enter opens it', async ( { admin, page } ) => {
 		await admin.visitAdminPage( SCREEN );
 		const first = page.locator( 'tr.perflog-event' ).nth( 0 );

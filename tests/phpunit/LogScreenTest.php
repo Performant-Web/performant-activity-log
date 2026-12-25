@@ -77,6 +77,18 @@ class LogScreenTest extends StoreTestCase {
 		$this->assertStringContainsString( '11:00', $html, 'Paris is UTC+1 in December.' );
 	}
 
+	public function test_every_cell_of_an_event_row_carries_its_column_heading(): void {
+		Store::insert_many( array( $this->event( self::timed( 'One', '2026-12-01 10:00:00' ) ) ) );
+
+		$html = $this->render();
+
+		foreach ( array( 'When', 'Who', 'What', 'Type', 'IP address' ) as $heading ) {
+			$this->assertStringContainsString( 'data-colname="' . $heading . '"', $html );
+		}
+		preg_match( '#<tr class="perflog-event">(.*?)</tr>#s', $html, $m );
+		$this->assertSame( 5, preg_match_all( '#<td class="column-\w+" data-colname="[^"]+"#', $m[1] ) );
+	}
+
 	public function test_summary_and_data_holding_script_are_escaped(): void {
 		Store::insert_many(
 			array(

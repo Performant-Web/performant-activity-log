@@ -27,13 +27,7 @@ final class LogTable {
 			printf( '<p class="perflog-empty">%s</p>', esc_html( $empty ) );
 			return;
 		}
-		$columns = array(
-			'when' => __( 'When', 'performant-activity-log' ),
-			'who'  => __( 'Who', 'performant-activity-log' ),
-			'what' => __( 'What', 'performant-activity-log' ),
-			'type' => __( 'Type', 'performant-activity-log' ),
-			'ip'   => __( 'IP address', 'performant-activity-log' ),
-		);
+		$columns = self::columns();
 		echo '<table class="widefat perflog-log"><thead><tr>';
 		foreach ( $columns as $key => $label ) {
 			printf( '<th scope="col" class="column-%s">%s</th>', esc_attr( $key ), esc_html( $label ) );
@@ -41,18 +35,34 @@ final class LogTable {
 		echo '</tr></thead><tbody>';
 		$format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
 		foreach ( $rows as $row ) {
-			self::row( $row, $format );
+			self::row( $row, $format, $columns );
 		}
 		echo '</tbody></table>';
 	}
 
 	/**
+	 * The column headings by key.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function columns(): array {
+		return array(
+			'when' => __( 'When', 'performant-activity-log' ),
+			'who'  => __( 'Who', 'performant-activity-log' ),
+			'what' => __( 'What', 'performant-activity-log' ),
+			'type' => __( 'Type', 'performant-activity-log' ),
+			'ip'   => __( 'IP address', 'performant-activity-log' ),
+		);
+	}
+
+	/**
 	 * Print one event and its details row.
 	 *
-	 * @param array<string, mixed> $row    Event.
-	 * @param string               $format Date and time format.
+	 * @param array<string, mixed>  $row     Event.
+	 * @param string                $format  Date and time format.
+	 * @param array<string, string> $columns Column headings by key.
 	 */
-	private static function row( array $row, string $format ): void {
+	private static function row( array $row, string $format, array $columns ): void {
 		$details = 'perflog-details-' . (int) $row['id'];
 		$time    = (int) strtotime( (string) $row['ts'] . ' UTC' );
 		$label   = '' !== (string) $row['user_label']
@@ -61,16 +71,17 @@ final class LogTable {
 			: sprintf( __( 'User %d', 'performant-activity-log' ), (int) $row['user_id'] );
 
 		echo '<tr class="perflog-event">';
-		printf( '<td class="column-when"><time datetime="%s">%s</time></td>', esc_attr( gmdate( 'Y-m-d\TH:i:s\Z', $time ) ), esc_html( (string) wp_date( $format, $time ) ) );
-		printf( '<td class="column-who"><a href="%s">%s</a></td>', esc_url( LogFilters::url( array( 'user_id' => (int) $row['user_id'] ) ) ), esc_html( $label ) );
+		printf( '<td class="column-when" data-colname="%s"><time datetime="%s">%s</time></td>', esc_attr( $columns['when'] ), esc_attr( gmdate( 'Y-m-d\TH:i:s\Z', $time ) ), esc_html( (string) wp_date( $format, $time ) ) );
+		printf( '<td class="column-who" data-colname="%s"><a href="%s">%s</a></td>', esc_attr( $columns['who'] ), esc_url( LogFilters::url( array( 'user_id' => (int) $row['user_id'] ) ) ), esc_html( $label ) );
 		printf(
-			'<td class="column-what">%1$s <button type="button" class="button-link perflog-toggle" aria-expanded="false" aria-controls="%2$s">%3$s<span class="screen-reader-text">: %1$s</span></button></td>',
+			'<td class="column-what" data-colname="%4$s">%1$s <button type="button" class="button-link perflog-toggle" aria-expanded="false" aria-controls="%2$s">%3$s<span class="screen-reader-text">: %1$s</span></button></td>',
 			esc_html( (string) $row['summary'] ),
 			esc_attr( $details ),
-			esc_html__( 'Details', 'performant-activity-log' )
+			esc_html__( 'Details', 'performant-activity-log' ),
+			esc_attr( $columns['what'] )
 		);
-		printf( '<td class="column-type">%s</td>', esc_html( (string) $row['type'] ) );
-		printf( '<td class="column-ip">%s</td>', esc_html( (string) $row['ip'] ) );
+		printf( '<td class="column-type" data-colname="%s">%s</td>', esc_attr( $columns['type'] ), esc_html( (string) $row['type'] ) );
+		printf( '<td class="column-ip" data-colname="%s">%s</td>', esc_attr( $columns['ip'] ), esc_html( (string) $row['ip'] ) );
 		echo '</tr>';
 
 		printf( '<tr id="%s" class="perflog-details" hidden><td colspan="5">', esc_attr( $details ) );
