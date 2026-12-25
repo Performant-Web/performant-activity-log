@@ -56,6 +56,19 @@ class AdminCssTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Below 783px wp-admin caps number fields at max-width 4.375em, which cut "10000" to "1000(".
+	 */
+	public function test_the_number_field_lifts_wp_admins_narrow_screen_cap() {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file in a test.
+		$css = (string) file_get_contents( dirname( __DIR__, 2 ) . '/assets/css/admin-log.css' );
+
+		$this->assertMatchesRegularExpression(
+			'/input\[type="number"\]\s*\{[^}]*max-inline-size\s*:\s*100%/',
+			$css
+		);
+	}
+
+	/**
 	 * Finds physical left/right rules in a stylesheet, ignoring comments.
 	 *
 	 * @param string $css Stylesheet contents.

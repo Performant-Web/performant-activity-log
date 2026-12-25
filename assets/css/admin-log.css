@@ -121,6 +121,8 @@
 /* Settings tab: room for seven digits and the number field's arrows. */
 .perflog .form-table input[type="number"] {
 	inline-size: 8em;
+	/* wp-admin caps number fields at 4.375em below 783px, which cuts five digits. */
+	max-inline-size: 100%;
 }
 
 /* Support tab: wp-admin's .button sets display, which would show the button before its script runs. */
