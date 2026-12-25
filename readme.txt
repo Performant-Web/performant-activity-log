@@ -206,6 +206,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 * In development.
 * The Log tab fits a phone screen: below 782 px each event stacks its cells under their column names, and a Details diff shows Before above After.
 * Weekly summary email, off by default: once a week, through your site's own mail, to the address on the Settings tab. A week with no events sends nothing; a failed send is logged once.
+* The Log tab's status line is one translatable sentence per case, so translators can reorder it; its wording is unchanged.
 * Export: "Export CSV" and "Export JSON" on the Log tab download every event the current filters show.
 * Deleting the plugin removes the log, its settings and its scheduled clean-up, unless "Keep the activity log when the plugin is deleted" is ticked on the Settings tab.
 * The status line on the Log tab counts the events in the log now (and names the oldest while they fit one page), then says when it was last pruned.
