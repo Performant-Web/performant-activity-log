@@ -147,18 +147,37 @@ class PrunerTest extends StoreTestCase {
 		$this->assertSame( '0 events, not pruned yet', $this->status_line() );
 	}
 
+	public function test_the_status_line_says_the_oldest_and_the_last_prune(): void {
+		$this->seed( 5, 3 );
+		$this->set_prune_status();
+
+		$this->assertSame( '5 events, oldest ' . wp_date( 'j F Y', time() - 3 * DAY_IN_SECONDS ) . ', last pruned 2 hours ago (deleted 500)', $this->status_line() );
+	}
+
+	public function test_a_filtered_view_shows_the_prune_part_alone(): void {
+		$this->seed( 5, 3 );
+
+		$this->assertSame( 'Not pruned yet', $this->status_line( true ) );
+
+		$this->set_prune_status();
+		$this->assertSame( 'Last pruned 2 hours ago (deleted 500)', $this->status_line( true ) );
+	}
+
+	public function test_the_status_line_adds_no_query(): void {
+		$this->seed( 5, 3 );
+		$this->set_prune_status();
+		$result = Store::query( array( 'per_page' => LogScreen::PER_PAGE ) );
+		wp_load_alloptions(); // Warm, as on any page: the option is autoloaded.
+		$this->queries = array();
+
+		$this->recording( fn() => $this->render_status_html( $result, false ) );
+
+		$this->assertSame( array(), $this->queries );
+	}
+
 	public function test_the_status_line_adds_the_last_prune_and_skips_oldest_past_one_page(): void {
 		$this->seed( LogScreen::PER_PAGE + 1, 3 );
-		update_option(
-			Pruner::STATUS_OPTION,
-			array(
-				'last_run' => time() - 2 * HOUR_IN_SECONDS,
-				'deleted'  => 500,
-				'rows'     => 7,
-				'oldest'   => '2026-03-03 10:00:00',
-			),
-			true
-		);
+		$this->set_prune_status();
 
 		$this->assertSame( '51 events, last pruned 2 hours ago (deleted 500)', $this->status_line() );
 	}
@@ -226,16 +245,44 @@ class PrunerTest extends StoreTestCase {
 
 	/**
 	 * The status line's text, from the log screen.
+	 *
+	 * @param bool $filtered Whether the view is filtered.
 	 */
-	private function status_line(): string {
+	private function status_line( bool $filtered = false ): string {
+		$html = $this->render_status_html( Store::query( array( 'per_page' => LogScreen::PER_PAGE ) ), $filtered );
+		return preg_match( '/<p class="perflog-prune-status">(.*)<\/p>/', $html, $match ) ? html_entity_decode( $match[1] ) : '';
+	}
+
+	/**
+	 * What LogScreen prints for the status line, given the table's query.
+	 *
+	 * @param array{rows: array<int, array<string, mixed>>, total: int} $result   The table's query.
+	 * @param bool                                                      $filtered Whether the view is filtered.
+	 */
+	private function render_status_html( array $result, bool $filtered ): string {
 		$method = new \ReflectionMethod( LogScreen::class, 'render_status' );
 		if ( PHP_VERSION_ID < 80100 ) {
 			// PHP 8.0 needs it; since 8.1 it does nothing, and 8.5 deprecates it.
 			$method->setAccessible( true );
 		}
 		ob_start();
-		$method->invoke( new LogScreen(), Store::query( array( 'per_page' => LogScreen::PER_PAGE ) ), false );
-		$html = (string) ob_get_clean();
-		return preg_match( '/<p class="perflog-prune-status">(.*)<\/p>/', $html, $match ) ? html_entity_decode( $match[1] ) : '';
+		$method->invoke( new LogScreen(), $result, $filtered );
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * A prune finished 2 hours ago, deleting 500 events.
+	 */
+	private function set_prune_status(): void {
+		update_option(
+			Pruner::STATUS_OPTION,
+			array(
+				'last_run' => time() - 2 * HOUR_IN_SECONDS,
+				'deleted'  => 500,
+				'rows'     => 7,
+				'oldest'   => '2026-03-03 10:00:00',
+			),
+			true
+		);
 	}
 }

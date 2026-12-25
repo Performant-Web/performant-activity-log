@@ -7,7 +7,6 @@
 
 namespace Performant\ActivityLog\Admin;
 
-use Performant\ActivityLog\Pruner;
 use Performant\ActivityLog\Store;
 use Performant\ActivityLog\StoreSchema;
 
@@ -204,10 +203,8 @@ final class LogScreen {
 	}
 
 	/**
-	 * Print the status line: the events in the log and the oldest, then the last prune. The count and
-	 * the oldest come from the table's own query (no extra one, SPEC §8): the oldest only when the
-	 * whole log is on this page, since the rows run newest first. A filtered view says nothing of the
-	 * log's size. On a network, the main site only, where the prune runs for every site.
+	 * Print the status line (StatusLine builds its text). On a network, the main site only: its count
+	 * is the main site's rows, and its last prune is the whole network's.
 	 *
 	 * @param array{rows: array<int, array<string, mixed>>, total: int} $result   The table's query.
 	 * @param bool                                                      $filtered Whether a filter is set.
@@ -216,29 +213,7 @@ final class LogScreen {
 		if ( ! is_main_site() ) {
 			return;
 		}
-		$parts = array();
-		if ( ! $filtered ) {
-			/* translators: %s: number of events, already formatted. */
-			$parts[] = sprintf( _n( '%s event', '%s events', $result['total'], 'performant-activity-log' ), number_format_i18n( $result['total'] ) );
-			$last    = end( $result['rows'] );
-			if ( is_array( $last ) && $result['total'] <= self::PER_PAGE && is_string( $last['ts'] ?? null ) ) {
-				/* translators: %s: date of the oldest event. */
-				$parts[] = sprintf( __( 'oldest %s', 'performant-activity-log' ), wp_date( 'j F Y', (int) strtotime( $last['ts'] . ' UTC' ) ) );
-			}
-		}
-		$status = Pruner::status();
-		if ( null === $status ) {
-			$parts[] = __( 'not pruned yet', 'performant-activity-log' );
-		} else {
-			$parts[] = sprintf(
-				/* translators: 1: how long ago, such as "2 hours", 2: number of events deleted. */
-				__( 'last pruned %1$s ago (deleted %2$s)', 'performant-activity-log' ),
-				human_time_diff( $status['last_run'] ),
-				number_format_i18n( $status['deleted'] )
-			);
-		}
-		$text = implode( ', ', $parts );
-		printf( '<p class="perflog-prune-status">%s</p>', esc_html( ucfirst( $text ) ) );
+		printf( '<p class="perflog-prune-status">%s</p>', esc_html( StatusLine::text( $result, $filtered ) ) );
 	}
 
 	/**
