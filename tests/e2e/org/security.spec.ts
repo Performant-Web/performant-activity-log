@@ -7,7 +7,8 @@ import { submitLoginForm } from '../utils/login';
 // Org pain suite, security (QUALITY §3, SPEC §10, #42): every entry point of ours that reads the log
 // or changes something refuses anonymous users, subscribers and requests without a valid nonce, and
 // nothing changes. The entry points are the log screen, Repair, the settings save, Dismiss on the
-// failed-write notice and Export (#200, a GET that downloads the view); the first test
+// failed-write notice, Export (#200, a GET that downloads the view) and the settings restore (#253);
+// the first test
 // fails when one is added (a REST route, an admin-ajax or admin-post action), until it is added here.
 // tests/e2e/fixtures/security-probe.php lists our hooks and routes and gives a user's own nonce.
 const PLUGIN = 'performant-activity-log/performant-activity-log';
@@ -16,6 +17,9 @@ const REPAIR = 'perflog_repair';
 const SAVE = 'perflog_save_settings';
 const DISMISS = 'perflog_dismiss_write_error';
 const EXPORT = 'perflog_export';
+const RESTORE = 'perflog_restore_setting';
+// The restore's nonce is for one event (`perflog_restore_setting_<id>`); id 0 names no event, so nothing can change.
+const RESTORE_NONCE_ACTION = `${ RESTORE }_0`;
 const NOT_ALLOWED = 'Sorry, you are not allowed to do that.';
 const EXPIRED = 'The link you followed has expired.';
 // Text of the seeded events (tests/e2e/fixtures/log-events.php): none may show in a refused answer.
@@ -72,7 +76,7 @@ test.describe( 'Org pain suite: our entry points refuse callers without the righ
 	} );
 
 	test.describe( 'as the administrator', () => {
-		test( 'the entry points are the five this spec checks', async ( { page } ) => {
+		test( 'the entry points are the six this spec checks', async ( { page } ) => {
 			const found = await probe( page.request );
 			expect( found.rest, 'REST routes of ours (add them to this spec)' ).toEqual( [] );
 			expect( found.ajax, 'admin-ajax actions of ours (add them to this spec)' ).toEqual( [] );
@@ -80,6 +84,7 @@ test.describe( 'Org pain suite: our entry points refuse callers without the righ
 				`admin_post_${ DISMISS }`,
 				`admin_post_${ EXPORT }`,
 				`admin_post_${ REPAIR }`,
+				`admin_post_${ RESTORE }`,
 				`admin_post_${ SAVE }`,
 			] );
 		} );
@@ -115,6 +120,16 @@ test.describe( 'Org pain suite: our entry points refuse callers without the righ
 			const response = await adminPost( page.request, SAVE, ( await probe( page.request, SAVE ) ).nonce );
 			expect( response.status() ).toBe( 302 );
 			expect( storedSettings() ).toContain( '"retention_days":7' );
+		} );
+
+		test( 'the settings restore without a nonce, or with a wrong one: 403, the settings unchanged', async ( { page } ) => {
+			const before = storedSettings();
+			for ( const nonce of [ null, '', 'a1b2c3d4e5' ] ) {
+				const response = await adminPost( page.request, RESTORE, nonce );
+				expect( response.status(), `nonce ${ JSON.stringify( nonce ) }` ).toBe( 403 );
+				expect( await response.text() ).toContain( EXPIRED );
+				expect( storedSettings() ).toBe( before );
+			}
 		} );
 
 		test( 'Dismiss without a nonce, or with a wrong one: 403, the failed write stays', async ( { page } ) => {
@@ -191,6 +206,14 @@ test.describe( 'Org pain suite: our entry points refuse callers without the righ
 			expect( storedSettings() ).toBe( before );
 		} );
 
+		test( 'the settings restore, even with the subscriber\'s own valid nonce: 403, the settings unchanged', async ( { page } ) => {
+			const before = storedSettings();
+			const response = await adminPost( page.request, RESTORE, ( await probe( page.request, RESTORE_NONCE_ACTION ) ).nonce );
+			expect( response.status() ).toBe( 403 );
+			expect( await response.text() ).toContain( NOT_ALLOWED );
+			expect( storedSettings() ).toBe( before );
+		} );
+
 		test( 'Dismiss, even with the subscriber\'s own valid nonce: 403, the failed write stays', async ( { page } ) => {
 			logEvents( 'fail' );
 			const response = await adminPost( page.request, DISMISS, ( await probe( page.request, DISMISS ) ).nonce );
@@ -229,6 +252,13 @@ test.describe( 'Org pain suite: our entry points refuse callers without the righ
 		test( 'the settings save: refused, the settings unchanged', async ( { page } ) => {
 			const before = storedSettings();
 			const response = await adminPost( page.request, SAVE, null );
+			expect( response.status() ).toBe( 400 );
+			expect( storedSettings() ).toBe( before );
+		} );
+
+		test( 'the settings restore: refused, the settings unchanged', async ( { page } ) => {
+			const before = storedSettings();
+			const response = await adminPost( page.request, RESTORE, null );
 			expect( response.status() ).toBe( 400 );
 			expect( storedSettings() ).toBe( before );
 		} );

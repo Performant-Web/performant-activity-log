@@ -67,6 +67,8 @@ test.describe( 'Settings screen', () => {
 		await page.keyboard.press( 'Tab' );
 		await expect( page.getByLabel( 'Ignored settings', { exact: true } ) ).toBeFocused();
 		await page.keyboard.press( 'Tab' );
+		await expect( page.getByLabel( 'Only record these settings', { exact: true } ) ).toBeFocused();
+		await page.keyboard.press( 'Tab' );
 		await expect( page.getByLabel( 'Email a weekly summary of the log' ) ).toBeFocused();
 		await page.keyboard.press( 'Tab' );
 		await expect( page.getByLabel( 'Send to', { exact: true } ) ).toBeFocused();
