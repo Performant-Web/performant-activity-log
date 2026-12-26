@@ -74,6 +74,8 @@ final class Plugin {
 		( new Listeners\SiteEditor() )->hook();
 		// Every request: settings change in the admin, over REST, in WP-CLI and during plugin activation.
 		( new Listeners\Settings() )->hook();
+		// Every request: requests are made in the admin and confirmed through the emailed link on wp-login.php.
+		( new Listeners\PrivacyRequests() )->hook();
 		// Multisite only: sites and network users change in the Network Admin, over WP-CLI and in a site's admin.
 		if ( is_multisite() ) {
 			( new Listeners\Network() )->hook();
