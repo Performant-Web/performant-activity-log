@@ -18,12 +18,15 @@ final class LogTable {
 	 *
 	 * @param array<int, array<string, mixed>> $rows     Events from Store::query().
 	 * @param bool                             $filtered Whether a filter is set.
+	 * @param bool                             $history  Whether this is one setting's history.
 	 */
-	public static function render( array $rows, bool $filtered ): void {
+	public static function render( array $rows, bool $filtered, bool $history = false ): void {
 		if ( array() === $rows ) {
-			$empty = $filtered
+			$empty = $history
+				? __( 'No recorded changes for this setting.', 'performant-activity-log' )
+				: ( $filtered
 				? __( 'No events match these filters.', 'performant-activity-log' )
-				: __( 'Nothing logged yet. Events appear here as people change things on your site.', 'performant-activity-log' );
+				: __( 'Nothing logged yet. Events appear here as people change things on your site.', 'performant-activity-log' ) );
 			printf( '<p class="perflog-empty">%s</p>', esc_html( $empty ) );
 			return;
 		}
@@ -128,7 +131,11 @@ final class LogTable {
 			if ( '' !== $open ) {
 				printf( '<a href="%s">%s</a> ', esc_url( $open ), esc_html__( 'Open this item', 'performant-activity-log' ) );
 			}
-			printf( '<a href="%s">%s</a></p>', esc_url( $url ), esc_html__( 'Show everything for this item', 'performant-activity-log' ) );
+			printf( '<a href="%s">%s</a>', esc_url( $url ), esc_html__( 'Show everything for this item', 'performant-activity-log' ) );
+			if ( SettingsHistory::has_history( $row ) ) {
+				printf( ' <a href="%s">%s</a>', esc_url( SettingsHistory::url( (string) $row['object_id'] ) ), esc_html__( 'History', 'performant-activity-log' ) );
+			}
+			echo '</p>';
 		}
 	}
 

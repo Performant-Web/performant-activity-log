@@ -198,7 +198,7 @@ final class LogScreen {
 		$this->render_status( $result, $filters->is_filtered() );
 		$filters->render( Store::users() );
 		ExportHandler::render_buttons( $filters, $result['total'] );
-		LogTable::render( $result['rows'], $filters->is_filtered() );
+		LogTable::render( $result['rows'], $filters->is_filtered(), '' !== $filters->history() );
 		$this->render_pages( $result['total'], $filters );
 	}
 

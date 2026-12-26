@@ -125,6 +125,31 @@ class LogScreenTest extends StoreTestCase {
 		$this->assertStringContainsString( 'Show everything for this item', $html );
 	}
 
+	public function test_a_setting_row_has_a_history_link_and_a_content_row_does_not(): void {
+		Store::insert_many(
+			array(
+				$this->event(
+					array(
+						'type'        => 'setting',
+						'object_type' => 'option',
+						'object_id'   => 'blogname',
+						'data'        => array(
+							'old' => 'a',
+							'new' => 'b',
+						),
+					)
+				),
+			)
+		);
+		$this->assertStringContainsString( 'history=blogname', $this->render() );
+		$this->assertStringContainsString( '>History</a>', $this->render() );
+	}
+
+	public function test_a_content_row_has_no_history_link(): void {
+		Store::insert_many( array( $this->event( array( 'type' => 'content' ) ) ) );
+		$this->assertStringNotContainsString( '>History</a>', $this->render() );
+	}
+
 	public function test_details_link_to_the_edited_post_but_not_a_deleted_one(): void {
 		$edited  = self::factory()->post->create( array( 'post_type' => 'page' ) );
 		$deleted = $edited + 1000;

@@ -30,13 +30,20 @@ final class LogFilters {
 	private int $page;
 
 	/**
+	 * The option whose history is shown (SettingsHistory), '' for none.
+	 *
+	 * @var string
+	 */
+	private string $history;
+
+	/**
 	 * Read the filters from a request.
 	 *
 	 * @param array<string, mixed> $request Unslashed GET parameters.
 	 */
 	public function __construct( array $request ) {
-		$text         = static fn( string $key, int $length ): string => mb_substr( sanitize_text_field( is_string( $request[ $key ] ?? null ) ? $request[ $key ] : '' ), 0, $length );
-		$this->values = array(
+		$text          = static fn( string $key, int $length ): string => mb_substr( sanitize_text_field( is_string( $request[ $key ] ?? null ) ? $request[ $key ] : '' ), 0, $length );
+		$this->values  = array(
 			's'           => $text( 's', 255 ),
 			'user_id'     => self::matching( '/^\d{1,20}$/', $text( 'user_id', 20 ) ),
 			'type'        => self::matching( '/^[a-z0-9_-]{1,40}$/', $text( 'type', 40 ) ),
@@ -45,7 +52,12 @@ final class LogFilters {
 			'from'        => self::date( $text( 'from', 10 ) ),
 			'to'          => self::date( $text( 'to', 10 ) ),
 		);
-		$this->page   = max( 1, (int) ( is_scalar( $request['paged'] ?? null ) ? $request['paged'] : 1 ) );
+		$this->history = SettingsHistory::option_from( $request );
+		if ( '' !== $this->history ) {
+			$this->values['object_type'] = 'option';
+			$this->values['object_id']   = $this->history;
+		}
+		$this->page = max( 1, (int) ( is_scalar( $request['paged'] ?? null ) ? $request['paged'] : 1 ) );
 	}
 
 	/**
@@ -99,6 +111,13 @@ final class LogFilters {
 	}
 
 	/**
+	 * The option whose history is shown, '' when this is not a history view.
+	 */
+	public function history(): string {
+		return $this->history;
+	}
+
+	/**
 	 * The page asked for.
 	 */
 	public function page(): int {
@@ -109,7 +128,12 @@ final class LogFilters {
 	 * The screen's URL with these filters, without the page number.
 	 */
 	public function current_url(): string {
-		return self::url( $this->values );
+		if ( '' === $this->history ) {
+			return self::url( $this->values );
+		}
+		$values = $this->values;
+		unset( $values['object_type'], $values['object_id'] );
+		return self::url( $values + array( SettingsHistory::ARG => $this->history ) );
 	}
 
 	/**
@@ -136,8 +160,7 @@ final class LogFilters {
 		?>
 		<form method="get" action="<?php echo esc_url( admin_url( 'tools.php' ) ); ?>" class="perflog-filters" role="search">
 			<input type="hidden" name="page" value="<?php echo esc_attr( LogScreen::SLUG ); ?>" />
-			<?php $this->hidden( 'object_type' ); ?>
-			<?php $this->hidden( 'object_id' ); ?>
+			<?php $this->hidden_filters(); ?>
 			<span class="perflog-filter">
 				<label for="perflog-s"><?php esc_html_e( 'Search the log', 'performant-activity-log' ); ?></label>
 				<input type="search" id="perflog-s" name="s" value="<?php echo esc_attr( $this->values['s'] ); ?>" />
@@ -151,7 +174,14 @@ final class LogFilters {
 				<a class="perflog-clear" href="<?php echo esc_url( self::url() ); ?>"><?php esc_html_e( 'Clear filters', 'performant-activity-log' ); ?></a>
 			<?php endif; ?>
 		</form>
-		<?php if ( '' !== $this->values['object_type'] ) : ?>
+		<?php if ( '' !== $this->history ) : ?>
+			<p class="perflog-object-filter">
+				<?php
+				/* translators: %s: the name of a setting (an option). */
+				echo esc_html( sprintf( __( 'History of the setting %s.', 'performant-activity-log' ), $this->history ) );
+				?>
+			</p>
+		<?php elseif ( '' !== $this->values['object_type'] ) : ?>
 			<p class="perflog-object-filter">
 				<?php
 				/* translators: 1: object type, such as post. 2: object ID. */
@@ -191,6 +221,18 @@ final class LogFilters {
 			esc_html( $label ),
 			esc_attr( $this->values[ $name ] )
 		);
+	}
+
+	/**
+	 * Print the hidden inputs that keep the object filter, or the history view, when searching.
+	 */
+	private function hidden_filters(): void {
+		if ( '' !== $this->history ) {
+			printf( '<input type="hidden" name="%s" value="%s" />', esc_attr( SettingsHistory::ARG ), esc_attr( $this->history ) );
+			return;
+		}
+		$this->hidden( 'object_type' );
+		$this->hidden( 'object_id' );
 	}
 
 	/**

@@ -48,7 +48,7 @@ class LogScreenBudgetTest extends StoreTestCase {
 
 			$this->assertLessThanOrEqual( self::MAX_QUERIES, $queries, "Queries for the $name view." );
 			// All filters at once may match nothing; it still runs the row and count queries.
-			$this->assertMatchesRegularExpression( '/class="perflog-event"|No events match these filters/', $html, "The $name view renders." );
+			$this->assertMatchesRegularExpression( '/class="perflog-event"|No events match these filters|No recorded changes for this setting/', $html, "The $name view renders." );
 		}
 		fwrite( STDERR, $report ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- the numbers for the PR.
 		global $wpdb;
@@ -110,6 +110,7 @@ class LogScreenBudgetTest extends StoreTestCase {
 				'object_type' => 'post',
 				'object_id'   => '42',
 			),
+			'history'     => array( 'history' => 'blogname' ),
 			'date range'  => array(
 				'from' => '2026-11-01',
 				'to'   => '2026-11-10',
@@ -177,8 +178,8 @@ class LogScreenBudgetTest extends StoreTestCase {
 						'user_id'     => $user,
 						'user_label'  => 'user_' . $user,
 						'type'        => $types[ $i % count( $types ) ],
-						'object_type' => 'post',
-						'object_id'   => (string) mt_rand( 1, 200 ),
+						'object_type' => 0 === $i % 50 ? 'option' : 'post',
+						'object_id'   => 0 === $i % 50 ? 'blogname' : (string) mt_rand( 1, 200 ),
 						'summary'     => 'Event ' . $i,
 						'data'        => 0 === mt_rand( 0, 3 ) ? self::with_diff( $i ) : array( 'option' => 'blogname' ),
 					)
