@@ -43,6 +43,7 @@ final class LogScreen {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'admin_post_' . self::REPAIR_ACTION, array( $this, 'repair' ) );
 		add_action( 'admin_post_' . WriteErrorNotice::DISMISS_ACTION, array( WriteErrorNotice::class, 'dismiss' ) );
+		add_action( 'admin_post_' . SettingsHistory::ACTION, array( SettingsHistory::class, 'handle_restore' ) );
 		add_action( 'admin_post_' . ExportHandler::ACTION, array( ExportHandler::class, 'download' ) );
 	}
 
@@ -192,6 +193,12 @@ final class LogScreen {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only shows a message.
 		if ( isset( $_GET[ self::REPAIRED_ARG ] ) ) {
 			printf( '<div class="notice notice-success inline"><p>%s</p></div>', esc_html__( 'The log table is back.', 'performant-activity-log' ) );
+		}
+		SettingsHistory::render_notice();
+		$restore = SettingsHistory::restore_id();
+		if ( $restore > 0 ) {
+			SettingsHistory::render_restore( $restore );
+			return;
 		}
 		$filters = LogFilters::from_request();
 		$result  = Store::query( $filters->query_args() );

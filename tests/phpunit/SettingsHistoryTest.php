@@ -9,6 +9,7 @@ namespace Performant\ActivityLog\Tests;
 
 use Performant\ActivityLog\Admin\LogScreen;
 use Performant\ActivityLog\Admin\SettingsHistory;
+use Performant\ActivityLog\SettingRestore;
 use Performant\ActivityLog\Store;
 
 require_once __DIR__ . '/StoreTestCase.php';
@@ -25,6 +26,7 @@ class SettingsHistoryTest extends StoreTestCase {
 
 	public function tear_down() {
 		$_GET = array();
+		delete_option( 'my_option' );
 		parent::tear_down();
 	}
 
@@ -116,5 +118,118 @@ class SettingsHistoryTest extends StoreTestCase {
 		$html = $this->render( array( 'history' => 'blogname' ) );
 
 		$this->assertMatchesRegularExpression( '/href="[^"]*history=blogname[^"]*paged=2/', $html );
+	}
+
+	/**
+	 * Store an `updated` row for my_option, "a" to "b", and set the option to "b". Returns its ID.
+	 */
+	private function stored_change(): int {
+		update_option( 'my_option', 'b' );
+		Store::insert_many( array( $this->setting( 'my_option', 'a', 'b', '2026-12-01 10:00:00' ) ) );
+		return (int) Store::query( array( 'object_id' => 'my_option' ) )['rows'][0]['id'];
+	}
+
+	/**
+	 * Post the confirmation form and return the redirect, or the exception message when WordPress died.
+	 *
+	 * @param int    $id    Event ID.
+	 * @param string $nonce The nonce.
+	 * @param string $hash  The shown hash.
+	 */
+	private function post( int $id, string $nonce, string $hash ): string {
+		$_POST    = array(
+			'event_id'   => (string) $id,
+			'shown_hash' => $hash,
+		);
+		$_REQUEST = array( '_wpnonce' => $nonce );
+		$stop     = static function ( $location, $status ) {
+			throw new \RuntimeException( esc_html( $status . ' ' . $location ) );
+		};
+		add_filter( 'wp_redirect', $stop, 10, 2 );
+		try {
+			SettingsHistory::handle_restore();
+			return 'no redirect';
+		} catch ( \RuntimeException $e ) {
+			return $e->getMessage();
+		} finally {
+			remove_filter( 'wp_redirect', $stop, 10 );
+			$_POST    = array();
+			$_REQUEST = array();
+		}
+	}
+
+	public function test_a_bad_nonce_answers_403_and_changes_nothing(): void {
+		$id = $this->stored_change();
+
+		$this->expectException( \WPDieException::class );
+		try {
+			$this->post( $id, 'bad', SettingRestore::current_hash( 'my_option', false ) );
+		} finally {
+			$this->assertSame( 'b', get_option( 'my_option' ) );
+		}
+	}
+
+	public function test_without_the_capability_the_handler_answers_403(): void {
+		$id = $this->stored_change();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+
+		$this->expectException( \WPDieException::class );
+		try {
+			$this->post( $id, wp_create_nonce( 'perflog_restore_setting_' . $id ), SettingRestore::current_hash( 'my_option', false ) );
+		} finally {
+			$this->assertSame( 'b', get_option( 'my_option' ) );
+		}
+	}
+
+	public function test_a_refused_restore_redirects_to_the_history_with_the_reason(): void {
+		$id = $this->stored_change();
+
+		$result = $this->post( $id, wp_create_nonce( 'perflog_restore_setting_' . $id ), 'stale' );
+
+		$this->assertStringStartsWith( '303 ', $result );
+		$this->assertStringContainsString( 'history=my_option', $result );
+		$this->assertStringContainsString( 'perflog_restored=0', $result );
+		$this->assertSame( 'b', get_option( 'my_option' ) );
+		$_GET = array( 'perflog_restored' => '0' );
+		ob_start();
+		SettingsHistory::render_notice();
+		$this->assertStringContainsString( 'The setting has changed since; review it.', (string) ob_get_clean() );
+	}
+
+	public function test_a_good_restore_redirects_with_the_success_flag_and_writes_the_value(): void {
+		$id = $this->stored_change();
+
+		$result = $this->post( $id, wp_create_nonce( 'perflog_restore_setting_' . $id ), SettingRestore::current_hash( 'my_option', false ) );
+
+		$this->assertStringStartsWith( '303 ', $result );
+		$this->assertStringContainsString( 'perflog_restored=1', $result );
+		$this->assertSame( 'a', get_option( 'my_option' ) );
+		$_GET = array( 'perflog_restored' => '1' );
+		ob_start();
+		SettingsHistory::render_notice();
+		$this->assertStringContainsString( 'Setting restored.', (string) ob_get_clean() );
+	}
+
+	public function test_the_confirmation_screen_shows_both_values_and_a_nonced_form(): void {
+		$id = $this->stored_change();
+
+		$html = $this->render( array( 'restore' => (string) $id ) );
+
+		$this->assertStringContainsString( 'Current value', $html );
+		$this->assertStringContainsString( 'Value to restore', $html );
+		$this->assertStringContainsString( 'name="action" value="perflog_restore_setting"', $html );
+		$this->assertStringContainsString( 'name="_wpnonce"', $html );
+		$this->assertStringContainsString( 'name="shown_hash" value="' . SettingRestore::current_hash( 'my_option', false ), $html );
+	}
+
+	public function test_the_confirmation_screen_for_a_masked_value_has_a_reason_and_no_form(): void {
+		update_option( 'my_option', 'b' );
+		Store::insert_many( array( $this->setting( 'my_option', '[masked]', '[masked]', '2026-12-01 10:00:00' ) ) );
+		$id = (int) Store::query( array( 'object_id' => 'my_option' ) )['rows'][0]['id'];
+
+		$html = $this->render( array( 'restore' => (string) $id ) );
+
+		$this->assertStringContainsString( 'This value was masked, so it can&#039;t be restored.', $html );
+		$this->assertStringNotContainsString( 'perflog_restore_setting', $html );
 	}
 }

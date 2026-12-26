@@ -52,6 +52,49 @@ final class SettingRestore {
 	}
 
 	/**
+	 * What the confirmation screen shows: the current value and the one to restore, or why not.
+	 *
+	 * @param int $event_id The event's ID.
+	 * @return array{error: string, option: string, current: mixed, value: mixed, hash: string}
+	 */
+	public static function preview( int $event_id ): array {
+		$none  = array(
+			'error'   => '',
+			'option'  => '',
+			'current' => null,
+			'value'   => null,
+			'hash'    => '',
+		);
+		$event = self::event( $event_id );
+		if ( null === $event ) {
+			return array( 'error' => __( 'This change is no longer in the log.', 'performant-activity-log' ) ) + $none;
+		}
+		$network = self::is_network( $event );
+		$option  = (string) $event['object_id'];
+		$none    = array( 'option' => $option ) + $none;
+		if ( ! current_user_can( $network ? 'manage_network_options' : 'manage_options' ) ) {
+			return array( 'error' => __( 'You are not allowed to restore this setting.', 'performant-activity-log' ) ) + $none;
+		}
+		$reason = self::can_restore( $event );
+		if ( null !== $reason ) {
+			return array( 'error' => $reason ) + $none;
+		}
+		$value   = ( self::value_to_restore( $event ) ?? array( null ) )[0];
+		$current = self::current( $option, $network );
+		$shown   = self::ABSENT === $current ? null : $current;
+		if ( self::ABSENT !== $current && wp_json_encode( $current ) === wp_json_encode( $value ) ) {
+			return array( 'error' => __( 'The setting already has this value.', 'performant-activity-log' ) ) + $none;
+		}
+		return array(
+			'error'   => '',
+			'option'  => $option,
+			'current' => $shown,
+			'value'   => $value,
+			'hash'    => self::current_hash( $option, $network ),
+		);
+	}
+
+	/**
 	 * Restore the value an event recorded, if the rules allow and the user saw the current value.
 	 *
 	 * @param int    $event_id   The event's ID.
