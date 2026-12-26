@@ -102,6 +102,8 @@ Settings changes are recorded when someone who is logged in saves or does someth
 
 Logins, logouts, failed logins, password reset requests and resets are recorded. Failed logins for the same user from the same IP address within 10 minutes are one entry with a count, so a brute-force attack does not flood the log; a name that matches no user is never stored, since people sometimes type their password into that field.
 
+Failed emails are recorded too, collapsed per error code and source within 10 minutes into one entry with a count; no address, subject or message is stored.
+
 Posts, pages and custom post types with an admin screen: created, edited, published, moved to the trash and deleted. For changed fields, edits and publishes include the old and new title, content, status and slug; values over 64 KB keep their first 64 KB with SHA-256 fingerprints of the full values. Revisions, autosaves and auto-drafts are not recorded. A post password is noted as changed, never stored.
 
 Site Editor changes: templates, template parts, global styles, patterns and fonts, created, edited (with a diff, secrets in styles masked), deleted or reset to the theme's version.
@@ -163,6 +165,7 @@ The stable types, the actions each one records, its object type and the keys in 
 * `setting`: actions `added`, `updated`, `deleted`. Object `option` (the setting's name). Data: `old` and `new` (secrets masked), `network` on multisite.
 * `woocommerce`: products, actions `created`, `edited`, `published`, `trashed`, `restored`, `deleted`, object `product`, data `product_type`; orders, actions `created`, `edited`, `trashed`, `restored`, `deleted`, object `shop_order`, data `order_number`; stock, action `stock_changed`, object `product`, data `old`, `new`, `change`, `source`, `order_number` and `parent_id`; settings, action `settings_changed`, object `option`, data `old`, `new` and `tab`.
 * `network`: sites, actions `created`, `deleted`, `archived`, `unarchived`, `spammed`, `unspammed`, `deactivated`, `activated`, object `site`, data `url`; users, actions `added_to_site` (data `role`), `removed_from_site`, `super_admin_granted`, `super_admin_revoked`, object `user`, data `site_id` where a site is involved.
+* `email`: action `failed`. Object `mail` (no ID). Data: `recipients` (a count), `error_code`, `source` (the plugin folder, `theme` or the core screen, when known), `count` (failures folded into the row). Never an address, subject, message or error text.
 * `privacy_request`: actions `requested`, `confirmed`, `completed`, `failed`. Object `request` (the request's ID). Data: `kind` (`export` or `erase`). Never the requester's email address.
 * `system`: action `overflow`, recorded when a request records more than 100 events. Data: `not_recorded` (how many). Action `summary_failed`, recorded when the weekly summary email could not be sent. Data: `reason` (the mailer's message, without the address).
 
@@ -231,6 +234,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 
 = 0.1.0 =
 * In development.
+* Failed emails are recorded, one entry per error code and source per 10 minutes, with no address, subject or message.
 * Privacy export and erasure requests are recorded: created, confirmed, completed and failed, never the requester's email address.
 * Site Editor changes are recorded: templates, template parts, global styles, patterns and fonts. Patterns are now `site_editor` events, not `content` events.
 * Translation updates are recorded: one event per plugin, theme or WordPress language pack and locale that updated, with the locale and version.

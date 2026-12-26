@@ -76,6 +76,8 @@ final class Plugin {
 		( new Listeners\Settings() )->hook();
 		// Every request: requests are made in the admin and confirmed through the emailed link on wp-login.php.
 		( new Listeners\PrivacyRequests() )->hook();
+		// Every request: a send can fail anywhere (a form, cron, WP-CLI); hooking costs no query.
+		( new Listeners\Mail() )->hook();
 		// Multisite only: sites and network users change in the Network Admin, over WP-CLI and in a site's admin.
 		if ( is_multisite() ) {
 			( new Listeners\Network() )->hook();

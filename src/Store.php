@@ -121,9 +121,10 @@ final class Store {
 	 * @param int                  $seconds The window.
 	 * @param array<string, mixed> $event   Event row (see row()); its summary is the one for 1.
 	 * @param callable(int):string $summary The summary for a count above 1.
+	 * @param string[]             $data_keys Keys of data to match too (constants from the caller, a-z and _ only); a missing one matches as ''.
 	 * @return bool Whether the event was written, folded or inserted.
 	 */
-	public static function bump( array $columns, int $seconds, array $event, callable $summary ): bool {
+	public static function bump( array $columns, int $seconds, array $event, callable $summary, array $data_keys = array() ): bool {
 		global $wpdb;
 		$row   = self::row( $event );
 		$where = array( 'ts >= %s' );
@@ -131,6 +132,10 @@ final class Store {
 		foreach ( array_intersect( array_keys( $row ), $columns ) as $column ) {
 			$where[] = '%i = %s';
 			array_push( $args, $column, (string) $row[ $column ] );
+		}
+		foreach ( array_filter( $data_keys, static fn ( $key ): bool => 1 === preg_match( '/^[a-z_]+$/', (string) $key ) ) as $key ) {
+			$where[] = "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.{$key}')), '') = %s";
+			$args[]  = (string) ( is_array( $event['data'] ?? null ) ? ( $event['data'][ $key ] ?? '' ) : '' );
 		}
 		$suppressed = $wpdb->suppress_errors( true );
 		add_filter( 'pre_get_table_charset', array( self::class, 'table_charset' ), 10, 2 );

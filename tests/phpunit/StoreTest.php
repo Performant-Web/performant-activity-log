@@ -61,6 +61,30 @@ class StoreTest extends StoreTestCase {
 		$this->assertSame( 'Échecs : 2', $result['rows'][0]['summary'] );
 	}
 
+	public function test_bump_with_data_keys_folds_only_rows_whose_keys_match() {
+		$event   = $this->event(
+			array(
+				'ts'   => gmdate( 'Y-m-d H:i:s' ),
+				'data' => array( 'error_code' => '2' ),
+			)
+		);
+		$other   = $this->event(
+			array(
+				'ts'   => gmdate( 'Y-m-d H:i:s' ),
+				'data' => array( 'error_code' => '3' ),
+			)
+		);
+		$summary = static fn ( int $count ): string => "n={$count}";
+
+		Store::bump( array( 'type', 'action' ), 900, $event, $summary, array( 'error_code', 'source' ) );
+		Store::bump( array( 'type', 'action' ), 900, $event, $summary, array( 'error_code', 'source' ) );
+		Store::bump( array( 'type', 'action' ), 900, $other, $summary, array( 'error_code', 'source' ) );
+
+		$rows = Store::query()['rows'];
+		$this->assertCount( 2, $rows );
+		$this->assertSame( array( 'n=2', 'Updated “Hello world”' ), array( $rows[1]['summary'], $rows[0]['summary'] ) );
+	}
+
 	public function test_insert_many_with_no_events_runs_no_query() {
 		global $wpdb;
 		$queries = $wpdb->num_queries;
