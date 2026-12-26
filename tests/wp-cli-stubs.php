@@ -75,6 +75,16 @@ namespace {
 				return true;
 			}
 
+			/** @var string[] Warnings given, in order. */
+			public static array $warnings = array();
+
+			/**
+			 * @param string $message Message.
+			 */
+			public static function warning( $message ): void {
+				self::$warnings[] = $message;
+			}
+
 			/**
 			 * @param string $message Message.
 			 * @return never

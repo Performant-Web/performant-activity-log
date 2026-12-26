@@ -8,8 +8,9 @@ the server user.
 
 Inputs: WP-CLI's global `--user=<id|login|email>` as typed on the command line (only that user's
 events), `--type`, `--since` (a date in the site's timezone, such as `2026-12-01` or `"-7 days"`),
-`--limit` (default 100, `0` for all), `--format=table|json|csv` (default `table`), and `--url` to
-pick the site on multisite.
+`--role=<role>` (only users who hold the role on this site; an unknown role exits 1),
+`--ip=<address>` (exact, as stored; an invalid address exits 1), `--limit` (default 100, `0` for
+all), `--format=table|json|csv` (default `table`), and `--url` to pick the site on multisite.
 
 Output: the columns `id`, `ts` (UTC), `user`, `type`, `action`, `object_type`, `object_id`,
 `summary`, `ip`. No rows prints `[]` or the CSV header and exits 0. It exits 1 for an invalid

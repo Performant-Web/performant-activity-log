@@ -181,7 +181,7 @@ Yes. Open the History of a setting, press "Restore the earlier value" on a chang
 
 = Can I read the log with WP-CLI? =
 
-Yes: `wp performant-log list` prints this site's events, newest first, 100 by default (`--limit=0` for all). Filter with `--user=<id, login or email>`, `--type=<type>` (such as `auth`, `content` or `setting`) and `--since=<date>` (such as `2026-12-01` or `"-7 days"`, in the site's timezone), and choose `--format=table`, `json` or `csv`. Times are shown in UTC. On multisite, `--url` picks the site. For example: `wp performant-log list --type=auth --since="-7 days" --format=csv`.
+Yes: `wp performant-log list` prints this site's events, newest first, 100 by default (`--limit=0` for all). Filter with `--user=<id, login or email>`, `--type=<type>` (such as `auth`, `content` or `setting`), `--since=<date>` (such as `2026-12-01` or `"-7 days"`, in the site's timezone), `--role=<role>` (such as `administrator`, for users who hold that role on this site) and `--ip=<address>` (exactly as stored), and choose `--format=table`, `json` or `csv`. Times are shown in UTC. On multisite, `--url` picks the site. For example: `wp performant-log list --type=auth --since="-7 days" --format=csv`.
 
 = Can I export the log? =
 
@@ -235,6 +235,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 = 0.1.0 =
 * In development.
 * The log screen filters by Role and IP address, and each event's details link to Similar events; exports follow the filters.
+* WP-CLI: `wp performant-log list` takes `--role=<role>` and `--ip=<address>` filters, as the log screen does.
 * Failed emails are recorded, one entry per error code and source per 10 minutes, with no address, subject or message.
 * Privacy export and erasure requests are recorded: created, confirmed, completed and failed, never the requester's email address.
 * Site Editor changes are recorded: templates, template parts, global styles, patterns and fonts. Patterns are now `site_editor` events, not `content` events.
@@ -296,5 +297,5 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 * When the log table can't be created, the plugin tries again on the next admin page instead of giving up, and Repair shows the database's reason and what to ask your host.
 * WooCommerce settings saved on WooCommerce → Settings, including payment gateways, with the tab and masked old and new values; WooCommerce's own background option writes are ignored by default.
 * Multisite: sites created, deleted, archived, marked as spam or deactivated and the reverse; users added to or removed from a site; super admin granted and revoked. Network Admin actions are shown in the main site's log.
-* WP-CLI: `wp performant-log list`, with `--user`, `--type`, `--since` and `--limit` filters and table, JSON or CSV output.
+* WP-CLI: `wp performant-log list`, with `--user`, `--type`, `--since`, `--role`, `--ip` and `--limit` filters and table, JSON or CSV output.
 * Events are buffered in memory and written once at the end of the request; `perflog_record()`, `perflog_ignore` and `perflog_ip` for developers.
