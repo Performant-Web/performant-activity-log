@@ -264,6 +264,6 @@ class RecorderTest extends RecorderTestCase {
 	}
 
 	public function test_the_stable_types_are_published() {
-		$this->assertSame( array( 'auth', 'content', 'media', 'comment', 'taxonomy', 'menu', 'user', 'plugin', 'theme', 'core', 'setting', 'woocommerce', 'network', 'system' ), Recorder::TYPES );
+		$this->assertSame( array( 'auth', 'content', 'media', 'comment', 'taxonomy', 'menu', 'widget', 'user', 'plugin', 'theme', 'core', 'setting', 'woocommerce', 'network', 'system' ), Recorder::TYPES );
 	}
 }
