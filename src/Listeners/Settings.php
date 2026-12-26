@@ -33,6 +33,39 @@ final class Settings {
 	private bool $activating = false;
 
 	/**
+	 * The event a restore is putting back (SettingRestore), for the next `setting` event's `data.restored_from`.
+	 *
+	 * @var int|null
+	 */
+	private static ?int $restoring = null;
+
+	/**
+	 * The summary of the event the restore recorded, or null when it recorded none.
+	 *
+	 * @var string|null
+	 */
+	private static ?string $restored = null;
+
+	/**
+	 * Mark the next `setting` event as the restore of this event, or (null) end the restore.
+	 *
+	 * @param int|null $event_id The restored event's ID, or null.
+	 */
+	public static function restoring( ?int $event_id ): void {
+		self::$restoring = $event_id;
+		if ( null !== $event_id ) {
+			self::$restored = null;
+		}
+	}
+
+	/**
+	 * The summary of the event the last restore recorded, or null when it recorded none.
+	 */
+	public static function restored(): ?string {
+		return self::$restored;
+	}
+
+	/**
 	 * Hook up. Adding the hooks costs no query.
 	 */
 	public function hook(): void {
@@ -187,11 +220,19 @@ final class Settings {
 			/* translators: %s: option name. */
 			'deleted' => __( 'Deleted setting %s', 'performant-activity-log' ),
 		);
+
+		$summary = sprintf( $summaries[ $action ], $option );
+		// A restore's one write is marked; only the first event, so a write it sets off is not.
+		if ( null !== self::$restoring ) {
+			$data           += array( 'restored_from' => self::$restoring );
+			self::$restored  = $summary;
+			self::$restoring = null;
+		}
 		perflog_record(
 			array(
 				'type'        => 'setting',
 				'action'      => $action,
-				'summary'     => sprintf( $summaries[ $action ], $option ),
+				'summary'     => $summary,
 				'object_type' => 'option',
 				'object_id'   => $option,
 				'data'        => $data,

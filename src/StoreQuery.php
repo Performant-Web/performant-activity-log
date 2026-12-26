@@ -67,6 +67,8 @@ final class StoreQuery {
 	 *     @type string $until       UTC `Y-m-d H:i:s`, inclusive.
 	 *     @type string $search      Text to find in the summary or the user label.
 	 *     @type bool   $network     Every site's events, not only the current site's.
+	 *     @type int    $id          Only the event with this ID (the primary key).
+	 *     @type int    $before_id   Only events with a lower ID.
 	 * }
 	 */
 	private static function where( array $args ): string {
@@ -79,6 +81,12 @@ final class StoreQuery {
 		}
 		if ( isset( $args['user_id'] ) && '' !== $args['user_id'] ) {
 			$clauses[] = $wpdb->prepare( 'user_id = %d', (int) $args['user_id'] );
+		}
+		if ( isset( $args['id'] ) ) {
+			$clauses[] = $wpdb->prepare( 'id = %d', (int) $args['id'] );
+		}
+		if ( isset( $args['before_id'] ) ) {
+			$clauses[] = $wpdb->prepare( 'id < %d', (int) $args['before_id'] );
 		}
 		foreach ( self::EQUALS as $arg => $column ) {
 			if ( self::given( $args, $arg ) ) {
