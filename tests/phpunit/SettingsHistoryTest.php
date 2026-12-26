@@ -232,4 +232,111 @@ class SettingsHistoryTest extends StoreTestCase {
 		$this->assertStringContainsString( 'This value was masked, so it can&#039;t be restored.', $html );
 		$this->assertStringNotContainsString( 'perflog_restore_setting', $html );
 	}
+
+	public function test_the_button_is_not_offered_for_a_masked_or_cut_side(): void {
+		$at = '2026-12-01 10:00:00';
+		$this->assertTrue( SettingsHistory::can_offer_restore( $this->setting( 'my_option', 'a', 'b', $at ) ) );
+		$this->assertFalse( SettingsHistory::can_offer_restore( $this->setting( 'my_option', '[masked]', 'b', $at ) ) );
+		$this->assertFalse( SettingsHistory::can_offer_restore( $this->setting( 'my_option', 'a', '[masked]', $at ) ) );
+
+		$cut                = $this->setting( 'my_option', 'a', 'b', $at );
+		$cut['data']['old'] = array(
+			'truncated' => true,
+			'hash'      => 'x',
+		);
+		$this->assertFalse( SettingsHistory::can_offer_restore( $cut ) );
+	}
+
+	/**
+	 * Store an `updated` row for a network option, "a" to "b", and set it to "b". Returns its ID.
+	 */
+	private function stored_network_change(): int {
+		update_site_option( 'my_network_option', 'b' );
+		Store::insert_many(
+			array(
+				$this->event(
+					array(
+						'ts'          => '2026-12-01 10:00:00',
+						'type'        => 'setting',
+						'action'      => 'updated',
+						'object_type' => 'option',
+						'object_id'   => 'my_network_option',
+						'summary'     => 'Changed setting my_network_option',
+						'data'        => array(
+							'old'     => 'a',
+							'new'     => 'b',
+							'network' => true,
+						),
+					)
+				),
+			)
+		);
+		return (int) Store::query(
+			array(
+				'object_id' => 'my_network_option',
+				'network'   => true,
+			)
+		)['rows'][0]['id'];
+	}
+
+	/**
+	 * A network option needs manage_network_options for the button; a site administrator gets none.
+	 *
+	 * @group ms-required
+	 */
+	public function test_a_network_row_gets_no_button_for_a_site_admin_only(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Network options are multisite only.' );
+		}
+		$this->stored_network_change();
+		$row = Store::query(
+			array(
+				'object_id' => 'my_network_option',
+				'network'   => true,
+			)
+		)['rows'][0];
+
+		$this->assertFalse( SettingsHistory::can_offer_restore( $row ) );
+
+		grant_super_admin( get_current_user_id() );
+		$this->assertTrue( SettingsHistory::can_offer_restore( $row ) );
+	}
+
+	/**
+	 * The handler answers a site administrator 403 for a network option, and changes nothing.
+	 *
+	 * @group ms-required
+	 */
+	public function test_a_site_admin_gets_403_from_the_handler_for_a_network_option(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Network options are multisite only.' );
+		}
+		$id = $this->stored_network_change();
+
+		$this->expectException( \WPDieException::class );
+		try {
+			$this->post( $id, wp_create_nonce( 'perflog_restore_setting_' . $id ), SettingRestore::current_hash( 'my_network_option', true ) );
+		} finally {
+			$this->assertSame( 'b', get_site_option( 'my_network_option' ) );
+		}
+	}
+
+	/**
+	 * A super admin restores a network option through the handler, with the success flag.
+	 *
+	 * @group ms-required
+	 */
+	public function test_a_super_admin_restores_a_network_option_through_the_handler(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Network options are multisite only.' );
+		}
+		$id = $this->stored_network_change();
+		grant_super_admin( get_current_user_id() );
+
+		$result = $this->post( $id, wp_create_nonce( 'perflog_restore_setting_' . $id ), SettingRestore::current_hash( 'my_network_option', true ) );
+
+		$this->assertStringStartsWith( '303 ', $result );
+		$this->assertStringContainsString( 'perflog_restored=1', $result );
+		$this->assertSame( 'a', get_site_option( 'my_network_option' ) );
+	}
 }
