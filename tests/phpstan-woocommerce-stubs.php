@@ -52,6 +52,8 @@ abstract class WC_Abstract_Order extends WC_Data {
 }
 
 class WC_Order extends WC_Abstract_Order {
+	/** @return array<int, WC_Order_Item> */
+	public function get_items( $types = 'line_item' ) {}
 	/** @return string */
 	public function get_order_number() {}
 }
@@ -61,6 +63,13 @@ class WC_Order_Refund extends WC_Abstract_Order {
 	public function get_parent_id( string $context = 'view' ) {}
 	/** @return string */
 	public function get_amount( string $context = 'view' ) {}
+}
+
+class WC_Order_Item_Product extends WC_Order_Item {
+	/** @return int */
+	public function get_product_id( string $context = 'view' ) {}
+	/** @return int */
+	public function get_variation_id( string $context = 'view' ) {}
 }
 
 class WC_Order_Item extends WC_Data {

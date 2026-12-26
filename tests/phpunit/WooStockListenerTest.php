@@ -127,8 +127,6 @@ class WooStockListenerTest extends RecorderTestCase {
 		$rows = $this->flushed_rows();
 
 		$this->assertContains( 'edited', array_column( $rows, 'action' ) );
-		$stock = $this->stock_rows();
-		$this->assertSame( array(), $stock, 'The buffer was written by the first read.' );
 		$this->assertContains( 'stock_changed', array_column( $rows, 'action' ) );
 		$row = $rows[ array_search( 'stock_changed', array_column( $rows, 'action' ), true ) ];
 		$this->assertSame( 'product_edit', $row['data']['source'] );

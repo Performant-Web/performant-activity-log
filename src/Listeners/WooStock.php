@@ -98,7 +98,8 @@ final class WooStock {
 		if ( ! $product->managing_stock() || $new === $old ) {
 			return;
 		}
-		$source = $this->source();
+		$number = $this->orders->stock_order_for( $id );
+		$source = $this->source( '' !== $number );
 		$data   = array(
 			'old'    => $old,
 			'new'    => $new,
@@ -106,7 +107,7 @@ final class WooStock {
 			'source' => $source,
 		);
 		if ( 'order' === $source ) {
-			$data['order_number'] = $this->orders->stock_order();
+			$data['order_number'] = $number;
 		}
 		if ( $product->is_type( 'variation' ) ) {
 			$data['parent_id'] = $product->get_parent_id();
@@ -144,16 +145,17 @@ final class WooStock {
 	/**
 	 * What made this change, first match wins. Reads only request data already in memory.
 	 *
+	 * @param bool $by_order Whether an order is changing the stock.
 	 * @return string order, wp_cli, import, rest, quick_edit, bulk_edit, product_edit or other.
 	 */
-	private function source(): string {
+	private function source( bool $by_order ): string {
 		global $pagenow;
 		$route = $this->orders->route();
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing -- only classifies the request; nothing is done with its values.
 		$action = isset( $_REQUEST['action'] ) && is_string( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
 		$bulk   = isset( $_REQUEST['bulk_edit'] );
 		// phpcs:enable
-		if ( '' !== $this->orders->stock_order() ) {
+		if ( $by_order ) {
 			return 'order';
 		}
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
