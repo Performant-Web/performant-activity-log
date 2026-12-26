@@ -113,6 +113,7 @@ class DiagnosticsTest extends StoreTestCase {
 			'Keep at most: 10000 events (default)',
 			'Show recent activity on the Dashboard: no (default)',
 			'Ignored settings: 0 names (default)',
+			'Only record these settings: 0 names (default)',
 			'IP addresses: stored in full (default)',
 		);
 		$this->assertStringContainsString( "\nWeekly summary: no (default)\nWeekly summary address: admin email (default)\n", $text );
@@ -129,6 +130,7 @@ class DiagnosticsTest extends StoreTestCase {
 				'dashboard_widget' => '1',
 				'ip_addresses'     => (string) Settings::IP_ANONYMISED,
 				'ignored_options'  => "acme_secret_cache\nother_plugin_*\nthird_name",
+				'recorded_options' => "only_this_one\nand_that_*\nlast_one",
 			)
 		);
 
@@ -139,11 +141,13 @@ class DiagnosticsTest extends StoreTestCase {
 			'Keep at most: 10000 events (default)',
 			'Show recent activity on the Dashboard: yes',
 			'Ignored settings: 3 names',
+			'Only record these settings: 3 names',
 			'IP addresses: anonymised',
 		);
 		$this->assertStringContainsString( "\n" . implode( "\n", $lines ) . "\n", $text );
 		$this->assertStringNotContainsString( 'acme_secret_cache', $text );
 		$this->assertStringNotContainsString( 'other_plugin_', $text );
+		$this->assertStringNotContainsString( 'only_this_one', $text );
 	}
 
 	public function test_a_custom_summary_address_is_listed_as_custom_and_never_printed() {

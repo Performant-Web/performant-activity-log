@@ -30,6 +30,7 @@ final class Settings {
 		'max_rows'         => 10000,
 		'dashboard_widget' => 0,
 		'ignored_options'  => array(),
+		'recorded_options' => array(),
 		'ip_addresses'     => self::IP_FULL,
 		'weekly_summary'   => 0,
 		'summary_email'    => '',
@@ -44,6 +45,9 @@ final class Settings {
 
 	/** One ignored option name: an option name, where `*` matches any run of characters. */
 	public const IGNORED_NAME = '/^[a-z0-9_\-*.]{1,191}$/';
+
+	/** The settings that are lists of option names. */
+	private const NAME_LISTS = array( 'ignored_options', 'recorded_options' );
 
 	/**
 	 * Each setting's accepted range, inclusive.
@@ -60,7 +64,7 @@ final class Settings {
 	/**
 	 * Every setting, valid, with the defaults filling in what is missing or broken.
 	 *
-	 * @return array{retention_days: int, max_rows: int, dashboard_widget: int, ignored_options: list<string>, ip_addresses: int, weekly_summary: int, summary_email: string, keep_log: int}
+	 * @return array{retention_days: int, max_rows: int, dashboard_widget: int, ignored_options: list<string>, recorded_options: list<string>, ip_addresses: int, weekly_summary: int, summary_email: string, keep_log: int}
 	 */
 	public static function all(): array {
 		$stored = is_multisite() ? get_site_option( self::OPTION, array() ) : get_option( self::OPTION, array() );
@@ -69,8 +73,10 @@ final class Settings {
 		foreach ( array_keys( self::BOUNDS ) as $key ) {
 			$values[ $key ] = self::parse( $key, $stored[ $key ] ?? null ) ?? self::DEFAULTS[ $key ];
 		}
-		$values['ignored_options'] = self::names( is_array( $stored['ignored_options'] ?? null ) ? $stored['ignored_options'] : array() )[0];
-		$values['summary_email']   = self::email( $stored['summary_email'] ?? null ) ?? '';
+		foreach ( self::NAME_LISTS as $key ) {
+			$values[ $key ] = self::names( is_array( $stored[ $key ] ?? null ) ? $stored[ $key ] : array() )[0];
+		}
+		$values['summary_email'] = self::email( $stored['summary_email'] ?? null ) ?? '';
 		return $values;
 	}
 
@@ -94,6 +100,15 @@ final class Settings {
 	}
 
 	/**
+	 * The option names and patterns the log is narrowed to; empty means every setting not ignored.
+	 *
+	 * @return list<string>
+	 */
+	public static function recorded_options(): array {
+		return self::all()['recorded_options'];
+	}
+
+	/**
 	 * Where the weekly summary goes: the saved address, or the admin email when none is saved. On
 	 * multisite the settings are network-wide, so that is the network's admin email.
 	 */
@@ -112,7 +127,27 @@ final class Settings {
 	 * @param string $name An option name.
 	 */
 	public static function ignores_option( string $name ): bool {
-		foreach ( self::ignored_options() as $pattern ) {
+		return self::matches( self::ignored_options(), $name );
+	}
+
+	/**
+	 * Whether an option name may be recorded: the "Only record" list is empty, or matches it.
+	 *
+	 * @param string $name An option name.
+	 */
+	public static function records_option( string $name ): bool {
+		$list = self::recorded_options();
+		return array() === $list || self::matches( $list, $name );
+	}
+
+	/**
+	 * Whether one of these patterns matches the whole name, `*` matching any run.
+	 *
+	 * @param array<int, string> $patterns Names and patterns.
+	 * @param string             $name     An option name.
+	 */
+	private static function matches( array $patterns, string $name ): bool {
+		foreach ( $patterns as $pattern ) {
 			if ( 1 === preg_match( '/^' . str_replace( '\\*', '.*', preg_quote( $pattern, '/' ) ) . '$/', $name ) ) {
 				return true;
 			}
@@ -145,12 +180,15 @@ final class Settings {
 	public static function update( array $input ): array {
 		$values = self::all();
 		$errors = array();
-		if ( array_key_exists( 'ignored_options', $input ) ) {
-			$lines                     = is_string( $input['ignored_options'] ) ? (array) preg_split( '/\R/', $input['ignored_options'] ) : array();
+		foreach ( self::NAME_LISTS as $key ) {
+			if ( ! array_key_exists( $key, $input ) ) {
+				continue;
+			}
+			$lines                     = is_string( $input[ $key ] ) ? (array) preg_split( '/\R/', $input[ $key ] ) : array();
 			[ $names, $dropped, $cut ] = self::names( $lines );
-			$values['ignored_options'] = $names;
+			$values[ $key ]            = $names;
 			if ( $dropped > 0 || $cut ) {
-				$errors['ignored_options'] = self::names_error( $dropped, $cut );
+				$errors[ $key ] = self::names_error( $key, $dropped, $cut );
 			}
 		}
 		if ( array_key_exists( 'summary_email', $input ) ) {
@@ -242,23 +280,26 @@ final class Settings {
 	}
 
 	/**
-	 * The message for ignored names that were not saved.
+	 * The message for names that were not saved.
 	 *
-	 * @param int  $dropped Lines that were not valid.
-	 * @param bool $cut     Whether names past the limit were cut.
+	 * @param string $key     A key of NAME_LISTS.
+	 * @param int    $dropped Lines that were not valid.
+	 * @param bool   $cut     Whether names past the limit were cut.
 	 */
-	private static function names_error( int $dropped, bool $cut ): string {
+	private static function names_error( string $key, int $dropped, bool $cut ): string {
+		$field    = 'recorded_options' === $key ? __( 'Only record these settings', 'performant-activity-log' ) : __( 'Ignored settings', 'performant-activity-log' );
 		$messages = array();
 		if ( $dropped > 0 ) {
 			$messages[] = sprintf(
-				/* translators: %s: number of lines. */
-				_n( 'Ignored settings: %s line was not saved. Use 1 to 191 characters of a-z, 0-9, _, -, . and *, one name per line.', 'Ignored settings: %s lines were not saved. Use 1 to 191 characters of a-z, 0-9, _, -, . and *, one name per line.', $dropped, 'performant-activity-log' ),
+				/* translators: 1: field name, 2: number of lines. */
+				_n( '%1$s: %2$s line was not saved. Use 1 to 191 characters of a-z, 0-9, _, -, . and *, one name per line.', '%1$s: %2$s lines were not saved. Use 1 to 191 characters of a-z, 0-9, _, -, . and *, one name per line.', $dropped, 'performant-activity-log' ),
+				$field,
 				number_format_i18n( $dropped )
 			);
 		}
 		if ( $cut ) {
-			/* translators: %s: the most names kept. */
-			$messages[] = sprintf( __( 'Ignored settings: only the first %s names are kept.', 'performant-activity-log' ), number_format_i18n( self::MAX_IGNORED ) );
+			/* translators: 1: field name, 2: the most names kept. */
+			$messages[] = sprintf( __( '%1$s: only the first %2$s names are kept.', 'performant-activity-log' ), $field, number_format_i18n( self::MAX_IGNORED ) );
 		}
 		return implode( ' ', $messages );
 	}

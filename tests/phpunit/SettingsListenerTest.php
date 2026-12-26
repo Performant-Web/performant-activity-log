@@ -186,6 +186,32 @@ class SettingsListenerTest extends RecorderTestCase {
 		);
 	}
 
+	public function test_only_record_these_settings_narrows_setting_events() {
+		\Performant\ActivityLog\Settings::update( array( 'recorded_options' => 'blogname' ) );
+		$this->forget_buffer();
+
+		update_option( 'blogdescription', 'Other' );
+		update_option( 'blogname', 'Listed' );
+		$rows = $this->flushed_rows();
+
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 'blogname', $rows[0]['object_id'] );
+	}
+
+	public function test_a_name_on_both_lists_records_nothing() {
+		\Performant\ActivityLog\Settings::update(
+			array(
+				'recorded_options' => 'blogname',
+				'ignored_options'  => 'blogname',
+			)
+		);
+		$this->forget_buffer();
+
+		update_option( 'blogname', 'Both lists' );
+
+		$this->assertSame( array(), $this->flushed_rows() );
+	}
+
 	public function test_churn_options_and_unchanged_values_record_nothing() {
 		set_transient( 'perflog_test_transient', 'a' );
 		update_option( 'cron', array( 'version' => 2 ) );
