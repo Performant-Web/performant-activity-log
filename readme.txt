@@ -19,7 +19,9 @@ Performant Activity Log answers "who changed this, and when?" after something br
 * Posts, pages and custom post types: created, edited, published, trashed and deleted, with a before/after diff of the title, content, status and slug.
 * Media uploads, edits and deletions.
 * Comment moderation: approved, unapproved, marked as spam, trashed, edited and deleted.
-* Users created, deleted, given a new role, and profile changes.
+* Terms (categories, tags and other taxonomies with an admin screen, WooCommerce's product categories and tags among them) created, edited and deleted; edits include the old and new name, slug, description and parent. Assigning terms to a post is part of that post's own event; term counts are not recorded.
+
+Users created, deleted, given a new role, and profile changes.
 * Plugins and themes installed, activated, updated and deleted, and WordPress core updates.
 * Settings changes, with the old and new values and secrets masked.
 * WooCommerce products, orders and settings, when WooCommerce is active.
@@ -126,7 +128,7 @@ Each event stores who made the change (user ID and display name), what changed, 
 
 Yes. Call `perflog_record()` (check `function_exists( 'perflog_record' )` first) with an array:
 
-* `type`, `action` and `summary` are required. `type` and `action` are 1 to 40 characters of a-z, 0-9, `_` and `-`. The stable types are `auth`, `content`, `media`, `comment`, `user`, `plugin`, `theme`, `core`, `setting`, `woocommerce`, `network` and `system`; you may use your own.
+* `type`, `action` and `summary` are required. `type` and `action` are 1 to 40 characters of a-z, 0-9, `_` and `-`. The stable types are `auth`, `content`, `media`, `comment`, `taxonomy`, `user`, `plugin`, `theme`, `core`, `setting`, `woocommerce`, `network` and `system`; you may use your own.
 * `object_type`, `object_id`, `data` (an array), `user_id` and `user_label` are optional.
 
 The time, the user (or WP-CLI, Cron or System), the IP address and a short browser summary are filled in for you, and secrets in `data` are masked. The `perflog_ignore` filter (`false`, the event) can drop any event, or return `false` to keep one the default list would ignore. The `perflog_ip` filter changes the stored IP address, for example behind a trusted proxy: by default only the connecting address is used, never a forwarded header.
@@ -139,6 +141,7 @@ The stable types, the actions each one records, its object type and the keys in 
 * `content`: actions `created`, `edited`, `published`, `trashed`, `deleted`. Object `post`. Data: `post_type`; edits and publishes also have `changed` (the fields) and `diff` (old and new values).
 * `media`: actions `uploaded`, `edited`, `deleted`. Object `attachment`. Data: `file`, `mime`; edits also have `diff`.
 * `comment`: actions `approved`, `unapproved`, `spam`, `not_spam`, `trashed`, `restored`, `edited`, `deleted`. Object `comment`. Data: `post_id`.
+* `taxonomy`: actions `created`, `edited`, `deleted`. Object `term`. Data: `taxonomy` (its name); edits also have `changed` (name, slug, description, parent) and `diff` (old and new values).
 * `user`: actions `created`, `deleted`, `role_changed`, `password_changed`, `profile_updated`. Object `user`. Data: `role`, `fields` (profile changes), `reassigned_to_id` (deleted), `network` (deleted on multisite).
 * `plugin`: actions `installed`, `updated`, `activated`, `deactivated`, `deleted`. Object `plugin` (the plugin file). Data: the plugin's `name` and `version` headers, `old_version` on an update, `network_wide` on multisite.
 * `theme`: actions `installed`, `updated`, `activated`, `deleted`. Object `theme`. Data: as for `plugin`.
@@ -213,6 +216,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 
 = 0.1.0 =
 * In development.
+* Categories, tags and other terms created, edited (with the old and new name, slug, description and parent) and deleted.
 * WooCommerce stock changes: the old and new quantity of a product or variation, and whether an order, a product edit, Quick Edit, Bulk Edit, an import, the REST API or WP-CLI made it.
 * Settings history: a setting event's Details has a History link to every recorded change of that option, newest first, with before and after.
 * Settings history can put a changed or deleted setting back with a "Restore the earlier value" button and a confirmation screen; a restore is recorded as an ordinary change, marked with the event it restored, so it can be undone.
