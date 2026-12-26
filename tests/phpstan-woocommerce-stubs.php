@@ -26,6 +26,10 @@ class WC_Product extends WC_Data {
 	public function get_parent_id( string $context = 'view' ) {}
 	/** @return string */
 	public function get_name( string $context = 'view' ) {}
+	/** @return bool */
+	public function managing_stock() {}
+	/** @return int|float|null */
+	public function get_stock_quantity( string $context = 'view' ) {}
 	/**
 	 * @param string|string[] $type
 	 * @return bool
@@ -53,6 +57,8 @@ class WC_Order extends WC_Abstract_Order {
 }
 
 class WC_Order_Refund extends WC_Abstract_Order {
+	/** @return int */
+	public function get_parent_id( string $context = 'view' ) {}
 	/** @return string */
 	public function get_amount( string $context = 'view' ) {}
 }
@@ -64,6 +70,9 @@ class WC_Order_Item extends WC_Data {
 
 /** @return WC_Order|WC_Order_Refund|false */
 function wc_get_order( $the_order = false ) {}
+
+/** @return int|float */
+function wc_stock_amount( $amount ) {}
 
 /** @return string */
 function wc_get_order_status_name( string $status ) {}

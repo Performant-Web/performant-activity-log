@@ -56,9 +56,27 @@ final class WooOrders {
 	private array $routes = array();
 
 	/**
+	 * The number of the order whose stock is being reduced, restored or adjusted, or ''.
+	 *
+	 * @var string
+	 */
+	private string $stock_order = '';
+
+	/**
 	 * Hook up. Adding the hooks costs no query.
 	 */
 	public function hook(): void {
+		// Stock work on an order: noted before WooCommerce starts, dropped when it ends or declines.
+		foreach ( array( 'woocommerce_can_reduce_order_stock', 'woocommerce_can_restore_order_stock' ) as $filter ) {
+			add_filter( $filter, array( $this, 'stock_starting' ), -1000, 2 );
+			add_filter( $filter, array( $this, 'stock_allowed' ), 1000 );
+		}
+		add_action( 'woocommerce_reduce_order_stock', array( $this, 'stock_done' ), 1000 );
+		add_action( 'woocommerce_restore_order_stock', array( $this, 'stock_done' ), 1000 );
+		add_action( 'woocommerce_before_save_order_item', array( $this, 'item_saving' ), -1000 );
+		add_action( 'woocommerce_before_save_order_item', array( $this, 'stock_done' ), 1000 );
+		add_action( 'woocommerce_create_refund', array( $this, 'refund_creating' ), -1000 );
+		add_action( 'woocommerce_order_refunded', array( $this, 'stock_done' ), -1000 );
 		// First: WooCommerce's own handlers may save the order again, which fires its status change.
 		add_action( 'woocommerce_new_order', array( $this, 'created' ), -1000, 2 );
 		add_action( 'woocommerce_order_status_changed', array( $this, 'status_changed' ), 10, 4 );
@@ -191,6 +209,76 @@ final class WooOrders {
 	 */
 	public function post_deleted( $post_id ): void {
 		$this->by_post( 'deleted', (int) $post_id );
+	}
+
+	/**
+	 * The number of the order whose stock is being changed right now, or '' (read-only, for `WooStock`).
+	 *
+	 * @return string
+	 */
+	public function stock_order(): string {
+		return $this->stock_order;
+	}
+
+	/**
+	 * The route of the REST request being served, or '' (read-only, for `WooStock`).
+	 *
+	 * @return string
+	 */
+	public function route(): string {
+		return (string) end( $this->routes );
+	}
+
+	/**
+	 * WooCommerce is about to reduce or restore an order's stock (a filter: the value passes through).
+	 *
+	 * @param mixed $can   Whether it may.
+	 * @param mixed $order The order.
+	 * @return mixed $can, unchanged.
+	 */
+	public function stock_starting( $can, $order = null ) {
+		$this->stock_order = $order instanceof \WC_Order ? (string) $order->get_order_number() : '';
+		return $can;
+	}
+
+	/**
+	 * Another plugin said no: no stock work follows.
+	 *
+	 * @param mixed $can Whether it may.
+	 * @return mixed $can, unchanged.
+	 */
+	public function stock_allowed( $can ) {
+		if ( ! $can ) {
+			$this->stock_order = '';
+		}
+		return $can;
+	}
+
+	/**
+	 * An order item is about to be saved: WooCommerce may adjust its product's stock.
+	 *
+	 * @param mixed $item The item.
+	 */
+	public function item_saving( $item ): void {
+		$order             = $item instanceof \WC_Order_Item ? wc_get_order( $item->get_order_id() ) : null;
+		$this->stock_order = $order instanceof \WC_Order ? (string) $order->get_order_number() : '';
+	}
+
+	/**
+	 * A refund is being made: its items may be restocked.
+	 *
+	 * @param mixed $refund The refund.
+	 */
+	public function refund_creating( $refund ): void {
+		$order             = $refund instanceof \WC_Order_Refund ? wc_get_order( $refund->get_parent_id() ) : null;
+		$this->stock_order = $order instanceof \WC_Order ? (string) $order->get_order_number() : '';
+	}
+
+	/**
+	 * The stock work on an order is over.
+	 */
+	public function stock_done(): void {
+		$this->stock_order = '';
 	}
 
 	/**

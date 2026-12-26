@@ -75,7 +75,10 @@ final class Plugin {
 			( new Listeners\WooProducts() )->hook();
 			( new Listeners\WooSettings() )->hook();
 			// Orders change at checkout, in the admin, over REST, by payment webhooks and by cron.
-			( new Listeners\WooOrders() )->hook();
+			$orders = new Listeners\WooOrders();
+			$orders->hook();
+			// Stock changes, with the order (if any) the orders listener says is behind them.
+			( new Listeners\WooStock( $orders ) )->hook();
 		}
 
 		// Every request: the export and the erasure run over admin-ajax and WP-CLI; the filter costs nothing until then.

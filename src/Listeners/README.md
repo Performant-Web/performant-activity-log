@@ -1,7 +1,7 @@
 # src/Listeners/: WordPress hooks in, events out
 
 Each listener turns WordPress hooks into events. `Plugin::boot()` creates it and calls its `hook()`
-on every request (`Network` only on multisite, `WooProducts`, `WooOrders` and `WooSettings` only
+on every request (`Network` only on multisite, `WooProducts`, `WooOrders`, `WooStock` and `WooSettings` only
 with WooCommerce). Hooking runs no query. When a hook fires, the listener compares what changed, builds
 one event (`type`, `action`, object, summary, `data`) and passes it to `Recorder::record()`, which
 buffers it until `shutdown`. A listener never writes to the database itself. Some keep a little
@@ -22,6 +22,7 @@ Which hook gives which event, and what `data` holds, is in [SPEC §7](../../SPEC
 | `Network` | `network` events on multisite: sites and network users. | `wp_initialize_site`, `wp_delete_site`, the site status hooks, `add_user_to_blog`, `remove_user_from_blog`, the user deletion hooks, `granted_super_admin`, `revoked_super_admin`. | `tests/phpunit/NetworkListenerTest.php` |
 | `WooSettings` | Tracks a WooCommerce → Settings save, so `Settings` records it as a `woocommerce` event. | `check_admin_referer`, `woocommerce_settings_save_<tab>`, `woocommerce_update_options`; gives `tab()`. | `tests/phpunit/WooSettingsListenerTest.php`, `tests/e2e/woocommerce-settings-events.spec.ts` |
 | `WooProducts` | `woocommerce` events for product saves, one per save. | The post hooks `Content` uses, `woocommerce_before/after_product_object_save`, the stock hooks. | `tests/phpunit/WooProductsListenerTest.php`, `tests/e2e/woocommerce-product-events.spec.ts` |
+| `WooStock` | `woocommerce` / `stock_changed` events: a product's or variation's stock quantity before and after, with its source (an order, a product edit, Quick Edit, Bulk Edit, an import, REST, WP-CLI, other). | `woocommerce_product/variation_before_set_stock`, `woocommerce_before_product_object_save`, `woocommerce_product/variation_set_stock`; asks `WooOrders` which order is changing stock. | `tests/phpunit/WooStockListenerTest.php` |
 | `WooOrders` | `woocommerce` events for orders: status changes, orders made by staff, edits (with `WooOrderEdits`), refunds, trash, restore, deletion. No customer details. | `woocommerce_new_order`, `woocommerce_order_status_changed`, `woocommerce_order_refunded`, the order trash/untrash/delete hooks (and the post ones on the posts storage), the REST callback filters. | `tests/phpunit/WooOrdersListenerTest.php`, `tests/e2e/woocommerce-order-events.spec.ts` |
 | `WooOrderEdits` | Created and hooked by `WooOrders`: the fields each order save changes (names only), one `edited` event per order per request, at `shutdown` before the recorder writes. | `woocommerce_before/after_order_object_save`, `woocommerce_before_order_item_object_save`, `woocommerce_before_delete_order_item`, `shutdown` (priority 1). | `tests/phpunit/WooOrdersListenerTest.php` |
 | `WooOrderEvent` | Stateless: builds an order event (summary, `data`) for `WooOrders` and `WooOrderEdits` and passes it to the recorder. | None. | `tests/phpunit/WooOrdersListenerTest.php` |
