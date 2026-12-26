@@ -210,6 +210,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 = 0.1.0 =
 * In development.
 * Settings history: a setting event's Details has a History link to every recorded change of that option, newest first, with before and after.
+* Settings history can put a changed or deleted setting back (the screen comes next); a restore is recorded as an ordinary change, marked with the event it restored, so it can be undone.
 * Settings history masks values shaped like a key (a JWT, a long hexadecimal or base64 string) whatever the setting's name; the `perflog_sensitive_value_patterns` filter adds shapes.
 * New "Only record these settings" field on the Settings tab: list the option names to record, and other settings are skipped.
 * The Log tab fits a phone screen: below 782 px each event stacks its cells under their column names, and a Details diff shows Before above After.

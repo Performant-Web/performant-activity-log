@@ -45,6 +45,7 @@ class SettingsListenerTest extends RecorderTestCase {
 	}
 
 	public function tear_down() {
+		Settings::restoring( null );
 		unset( $_SERVER['REQUEST_METHOD'], $_GET['_wpnonce'], $_REQUEST['action'] );
 		remove_all_filters( 'wp_doing_ajax' );
 		parent::tear_down();
@@ -383,5 +384,17 @@ class SettingsListenerTest extends RecorderTestCase {
 			}
 		}
 		return false;
+	}
+
+	public function test_the_restoring_context_marks_one_event_only() {
+		update_option( 'my_option', 'a' );
+		$this->forget_buffer();
+		Settings::restoring( 7 );
+		update_option( 'my_option', 'b' );
+		update_option( 'my_option', 'c' );
+		$rows = $this->flushed_rows();
+		$this->assertSame( 7, $rows[1]['data']['restored_from'] );
+		$this->assertArrayNotHasKey( 'restored_from', $rows[0]['data'] );
+		$this->assertSame( 'Changed setting my_option', Settings::restored() );
 	}
 }
