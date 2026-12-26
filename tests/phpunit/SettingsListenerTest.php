@@ -73,6 +73,70 @@ class SettingsListenerTest extends RecorderTestCase {
 		);
 	}
 
+	public function test_a_key_shaped_new_value_is_masked_whatever_the_name() {
+		update_option( 'my_plugin_mode', 'a' );
+		$this->forget_buffer();
+
+		update_option( 'my_plugin_mode', str_repeat( 'a1b2c3d4e5', 4 ) );
+		$rows = $this->flushed_rows();
+
+		$this->assertCount( 1, $rows );
+		$this->assertSame(
+			array(
+				'old' => 'a',
+				'new' => Masker::MASK,
+			),
+			$rows[0]['data']
+		);
+	}
+
+	public function test_a_key_shaped_string_inside_an_array_is_masked_and_siblings_kept() {
+		update_option( 'my_plugin_mode', array( 'mode' => 'a' ) );
+		$this->forget_buffer();
+
+		update_option(
+			'my_plugin_mode',
+			array(
+				'mode'  => 'b',
+				'other' => str_repeat( 'a1b2c3d4e5', 4 ),
+			)
+		);
+		$rows = $this->flushed_rows();
+
+		$this->assertSame(
+			array(
+				'mode'  => 'b',
+				'other' => Masker::MASK,
+			),
+			$rows[0]['data']['new']
+		);
+	}
+
+	public function test_changing_one_key_to_another_records_nothing() {
+		update_option( 'my_plugin_mode', str_repeat( 'a1b2c3d4e5', 4 ) );
+		$this->forget_buffer();
+
+		update_option( 'my_plugin_mode', str_repeat( 'f6e5d4c3b2', 4 ) );
+
+		$this->assertCount( 0, $this->flushed_rows() );
+	}
+
+	public function test_a_sensitive_name_still_masks_both_sides() {
+		update_option( 'my_plugin_api_key', 'old' );
+		$this->forget_buffer();
+
+		update_option( 'my_plugin_api_key', 'new' );
+		$rows = $this->flushed_rows();
+
+		$this->assertSame(
+			array(
+				'old' => Masker::MASK,
+				'new' => Masker::MASK,
+			),
+			$rows[0]['data']
+		);
+	}
+
 	public function test_adding_and_deleting_an_option_records_added_and_deleted() {
 		add_option( 'perflog_test_lookalike_not', 'x' ); // Ignored: our own prefix.
 		add_option( 'my_plugin_mode', 'live' );
@@ -144,7 +208,7 @@ class SettingsListenerTest extends RecorderTestCase {
 	}
 
 	public function test_a_value_over_64_kb_is_stored_as_its_hash_and_size() {
-		$value = str_repeat( 'a', 100 * 1024 );
+		$value = str_repeat( 'z', 100 * 1024 );
 		update_option( 'my_big_option', 'small' );
 		$this->forget_buffer();
 
