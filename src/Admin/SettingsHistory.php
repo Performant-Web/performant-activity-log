@@ -148,18 +148,20 @@ final class SettingsHistory {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- The nonce is checked on the next line, with this ID in its action.
 		$event_id = isset( $_POST['event_id'] ) && is_string( $_POST['event_id'] ) ? absint( wp_unslash( $_POST['event_id'] ) ) : 0;
 		check_admin_referer( self::ACTION . '_' . $event_id );
-		if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'manage_network_options' ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-activity-log' ), '', array( 'response' => 403 ) );
-		}
-		$hash   = isset( $_POST['shown_hash'] ) && is_string( $_POST['shown_hash'] ) ? sanitize_text_field( wp_unslash( $_POST['shown_hash'] ) ) : '';
-		$result = SettingRestore::restore( $event_id, $hash );
-		$rows   = Store::query(
+		$rows    = Store::query(
 			array(
 				'id'      => $event_id,
 				'network' => true,
 			)
 		)['rows'];
-		$url    = isset( $rows[0] ) ? self::url( (string) $rows[0]['object_id'] ) : LogFilters::url();
+		$event   = $rows[0] ?? null;
+		$network = null !== $event && ! empty( $event['data']['network'] );
+		if ( ! current_user_can( $network ? 'manage_network_options' : 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'performant-activity-log' ), '', array( 'response' => 403 ) );
+		}
+		$hash   = isset( $_POST['shown_hash'] ) && is_string( $_POST['shown_hash'] ) ? sanitize_text_field( wp_unslash( $_POST['shown_hash'] ) ) : '';
+		$result = SettingRestore::restore( $event_id, $hash );
+		$url    = null !== $event ? self::url( (string) $event['object_id'] ) : LogFilters::url();
 		if ( ! $result['restored'] ) {
 			set_transient( self::notice_key(), $result['message'], MINUTE_IN_SECONDS );
 		}
