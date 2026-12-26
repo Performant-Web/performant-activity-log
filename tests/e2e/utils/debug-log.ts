@@ -288,3 +288,8 @@ export function storedSettings(): string {
 export function prune( action: 'run' | 'forget' ): void {
 	testsCli( action === 'run' ? 'wp cron event run perflog_prune' : 'wp option delete perflog_prune_status' );
 }
+
+/** Test-only: a category to rename and an empty events table (prints the category's ID), or remove it (tests/e2e/fixtures/taxonomy-events.php). */
+export function taxonomyEvents( action: 'setup' | 'cleanup' ): string {
+	return testsCli( `wp eval-file wp-content/plugins/performant-activity-log/tests/e2e/fixtures/taxonomy-events.php ${ action }` );
+}
