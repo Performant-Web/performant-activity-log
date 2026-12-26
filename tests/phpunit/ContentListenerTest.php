@@ -252,6 +252,35 @@ class ContentListenerTest extends RecorderTestCase {
 		$this->assertStringNotContainsString( 'hunter2-letmein', $table );
 	}
 
+	public function test_the_site_editor_post_types_give_no_content_event_and_a_page_still_does() {
+		foreach ( array( 'wp_template', 'wp_template_part', 'wp_global_styles', 'wp_block', 'wp_font_family', 'wp_font_face' ) as $type ) {
+			$id = wp_insert_post(
+				array(
+					'post_title'  => 'Item',
+					'post_type'   => $type,
+					'post_status' => 'publish',
+				)
+			);
+			wp_update_post(
+				array(
+					'ID'         => $id,
+					'post_title' => 'Item two',
+				)
+			);
+			wp_delete_post( $id, true );
+		}
+		$this->assertSame( array(), array_filter( $this->flushed_rows(), fn( $row ) => 'content' === $row['type'] ) );
+
+		wp_insert_post(
+			array(
+				'post_title'  => 'Page',
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+			)
+		);
+		$this->assertCount( 1, array_filter( $this->flushed_rows(), fn( $row ) => 'content' === $row['type'] ) );
+	}
+
 	public function test_a_scheduled_post_published_by_cron_is_published_by_cron() {
 		$id = wp_insert_post(
 			array(
