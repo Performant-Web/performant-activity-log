@@ -70,6 +70,8 @@ final class Plugin {
 		( new Listeners\Extensions() )->hook();
 		// Every request: language packs install with the same upgraders, in cron, the admin and WP-CLI.
 		( new Listeners\Translations() )->hook();
+		// Every request: the Site Editor saves over REST, with no query on a page load.
+		( new Listeners\SiteEditor() )->hook();
 		// Every request: settings change in the admin, over REST, in WP-CLI and during plugin activation.
 		( new Listeners\Settings() )->hook();
 		// Multisite only: sites and network users change in the Network Admin, over WP-CLI and in a site's admin.

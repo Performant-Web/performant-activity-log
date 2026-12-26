@@ -32,6 +32,7 @@ class EventTypesDocumentedTest extends WP_UnitTestCase {
 		'theme'       => array( 'installed', 'updated', 'activated', 'deleted' ),
 		'core'        => array( 'updated' ),
 		'translation' => array( 'updated' ),
+		'site_editor' => array( 'created', 'edited', 'deleted', 'reset' ),
 		'setting'     => array( 'added', 'updated', 'deleted' ),
 		'woocommerce' => array( 'created', 'edited', 'published', 'trashed', 'restored', 'deleted', 'stock_changed', 'settings_changed' ),
 		'network'     => array( 'created', 'deleted', 'archived', 'unarchived', 'spammed', 'unspammed', 'deactivated', 'activated', 'added_to_site', 'removed_from_site', 'super_admin_granted', 'super_admin_revoked' ),

@@ -26,8 +26,8 @@ final class Content {
 	/** Fields that change on every save, or are not post data. */
 	private const IGNORED = array( 'post_modified', 'post_modified_gmt', 'filter' );
 
-	/** Post types with events of their own (WooCommerce, media). */
-	private const EXCLUDED_TYPE = '/^(?:product|shop_order.*|attachment)$/';
+	/** Post types with events of their own (WooCommerce, media, the Site Editor's: F13). */
+	private const EXCLUDED_TYPE = '/^(?:product|shop_order.*|attachment|wp_template|wp_template_part|wp_global_styles|wp_block|wp_font_family|wp_font_face)$/';
 
 	/** The zero date WordPress gives a draft whose date floats. */
 	private const NO_DATE = '0000-00-00 00:00:00';

@@ -104,6 +104,8 @@ Logins, logouts, failed logins, password reset requests and resets are recorded.
 
 Posts, pages and custom post types with an admin screen: created, edited, published, moved to the trash and deleted. For changed fields, edits and publishes include the old and new title, content, status and slug; values over 64 KB keep their first 64 KB with SHA-256 fingerprints of the full values. Revisions, autosaves and auto-drafts are not recorded. A post password is noted as changed, never stored.
 
+Site Editor changes: templates, template parts, global styles, patterns and fonts, created, edited (with a diff, secrets in styles masked), deleted or reset to the theme's version.
+
 Navigation menus: created, renamed and deleted, their items added, removed or changed (one entry per menu per save, with the titles of up to 20 items; a reorder alone is not recorded) and the theme locations they are assigned to.
 
 Widgets added to a sidebar, removed, moved to another sidebar and changed (with the old and new settings; keys that look like secrets are masked).
@@ -155,6 +157,7 @@ The stable types, the actions each one records, its object type and the keys in 
 * `theme`: actions `installed`, `updated`, `activated`, `deleted`. Object `theme`. Data: as for `plugin`.
 * `core`: action `updated`. Object `core`. Data: `old_version`, `version`.
 * `translation`: action `updated`. Object `plugin`, `theme` or `core` (the object ID is the plugin's or theme's slug, or `wordpress` for core). Data: `language` (the locale, such as `de_DE`), `type` and `version`.
+* `site_editor`: actions `created`, `edited`, `deleted`, `reset`. Object `template`, `template_part`, `style`, `pattern` or `font` (the object ID is the post ID). Data: `slug`, `theme` (templates, parts and styles); edits also have `changed` and `diff` (old and new values; a style's diff is of its settings and styles as JSON, secrets masked). `reset` is deleting a customised template or part whose theme has the file, or emptying the global styles.
 * `setting`: actions `added`, `updated`, `deleted`. Object `option` (the setting's name). Data: `old` and `new` (secrets masked), `network` on multisite.
 * `woocommerce`: products, actions `created`, `edited`, `published`, `trashed`, `restored`, `deleted`, object `product`, data `product_type`; orders, actions `created`, `edited`, `trashed`, `restored`, `deleted`, object `shop_order`, data `order_number`; stock, action `stock_changed`, object `product`, data `old`, `new`, `change`, `source`, `order_number` and `parent_id`; settings, action `settings_changed`, object `option`, data `old`, `new` and `tab`.
 * `network`: sites, actions `created`, `deleted`, `archived`, `unarchived`, `spammed`, `unspammed`, `deactivated`, `activated`, object `site`, data `url`; users, actions `added_to_site` (data `role`), `removed_from_site`, `super_admin_granted`, `super_admin_revoked`, object `user`, data `site_id` where a site is involved.
@@ -225,6 +228,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 
 = 0.1.0 =
 * In development.
+* Site Editor changes are recorded: templates, template parts, global styles, patterns and fonts. Patterns are now `site_editor` events, not `content` events.
 * Translation updates are recorded: one event per plugin, theme or WordPress language pack and locale that updated, with the locale and version.
 * Navigation menus created, renamed and deleted, their items added, removed and changed (one event per save) and their theme locations.
 * Widgets added, removed, moved and changed.
