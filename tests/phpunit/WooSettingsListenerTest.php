@@ -106,6 +106,20 @@ class WooSettingsListenerTest extends RecorderTestCase {
 		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE data LIKE %s", '%sk_live_abc%' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
+	public function test_a_key_shaped_value_in_a_settings_tab_save_is_masked() {
+		$this->in_save(
+			'general',
+			static function () {
+				update_option( 'woocommerce_store_city', str_repeat( 'a1b2c3d4e5', 4 ) );
+			}
+		);
+		$rows = $this->rows_for( 'woocommerce_store_city' );
+
+		$this->assertCount( 1, $rows );
+		$this->assertSame( Masker::MASK, $rows[0]['data']['new'] );
+		$this->assertSame( 'Leeds', $rows[0]['data']['old'] );
+	}
+
 	public function test_woocommerce_churn_written_during_a_save_records_nothing() {
 		$this->in_save(
 			'general',

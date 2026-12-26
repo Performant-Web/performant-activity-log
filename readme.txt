@@ -77,6 +77,7 @@ Passwords, tokens, API keys, nonces and other secrets. Before an event is stored
 * Any field whose name contains, in any letter case: `password`, `passwd`, `pwd`, `secret`, `token`, `key`, `nonce`, `salt`, `credential`, `authorization`, `cookie` or `session`. The whole value is masked, even when it is a list of settings.
 * WordPress's known sensitive names: `user_pass`, `user_activation_key`, `mailserver_login`, `mailserver_pass`, `recovery_keys`, `_application_passwords` and `session_tokens`.
 * Any value shaped like a credential, whatever its field: private keys (`-----BEGIN … PRIVATE KEY-----`), JSON Web Tokens, and keys starting `sk_live_`, `sk_test_`, `rk_live_`, `ghp_`, `github_pat_`, `xoxb-`, `xoxp-` or `AKIA`.
+* In settings, any value shaped like a key (a JSON Web Token, or a long hexadecimal or base64 string) is masked whatever the setting's name. Developers can add shapes with the `perflog_sensitive_value_patterns` filter.
 * Values inside JSON text are checked the same way. Serialized PHP values are never opened: the log records only their size.
 
 Developers can extend both lists with the `perflog_sensitive_patterns` filter (parts of a name) and the `perflog_sensitive_options` filter (exact names).
@@ -147,7 +148,7 @@ The stable types, the actions each one records, its object type and the keys in 
 * `network`: sites, actions `created`, `deleted`, `archived`, `unarchived`, `spammed`, `unspammed`, `deactivated`, `activated`, object `site`, data `url`; users, actions `added_to_site` (data `role`), `removed_from_site`, `super_admin_granted`, `super_admin_revoked`, object `user`, data `site_id` where a site is involved.
 * `system`: action `overflow`, recorded when a request records more than 100 events. Data: `not_recorded` (how many). Action `summary_failed`, recorded when the weekly summary email could not be sent. Data: `reason` (the mailer's message, without the address).
 
-The hooks for developers: `perflog_record()` adds an event; `perflog_ignore` (`false`, the event) drops or keeps one; `perflog_ip` changes the stored address; `perflog_sensitive_patterns` and `perflog_sensitive_options` extend the masked names; `perflog_view_capability` changes who can see the log; `perflog_loaded` runs once the plugin has loaded.
+The hooks for developers: `perflog_record()` adds an event; `perflog_ignore` (`false`, the event) drops or keeps one; `perflog_ip` changes the stored address; `perflog_sensitive_patterns` and `perflog_sensitive_options` extend the masked names; `perflog_sensitive_value_patterns` adds value shapes (PCRE patterns) to mask; `perflog_view_capability` changes who can see the log; `perflog_loaded` runs once the plugin has loaded.
 
 = Can I read the log with WP-CLI? =
 
@@ -204,6 +205,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 
 = 0.1.0 =
 * In development.
+* Settings history masks values shaped like a key (a JWT, a long hexadecimal or base64 string) whatever the setting's name; the `perflog_sensitive_value_patterns` filter adds shapes.
 * The Log tab fits a phone screen: below 782 px each event stacks its cells under their column names, and a Details diff shows Before above After.
 * Weekly summary email, off by default: once a week, through your site's own mail, to the address on the Settings tab. A week with no events sends nothing; a failed send is logged once.
 * The Log tab's status line is one translatable sentence per case, so translators can reorder it; its wording is unchanged.

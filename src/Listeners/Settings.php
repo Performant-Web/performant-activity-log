@@ -9,6 +9,7 @@ namespace Performant\ActivityLog\Listeners;
 
 use Performant\ActivityLog\Masker;
 use Performant\ActivityLog\Recorder;
+use Performant\ActivityLog\ValueMasker;
 
 /**
  * Turns WordPress's option hooks, and on multisite the network option hooks, into events (F1). Only
@@ -150,7 +151,7 @@ final class Settings {
 			return;
 		}
 		$sensitive = Masker::is_sensitive_key( $option );
-		$data      = $sensitive ? array_map( fn() => Masker::MASK, $values ) : Masker::mask_array( $values );
+		$data      = $sensitive ? array_map( fn() => Masker::MASK, $values ) : ValueMasker::mask( Masker::mask_array( $values ) );
 		// A secret option still records that it changed; any other change that masking hides entirely records nothing.
 		if ( 'updated' === $action && ! $sensitive && $data['old'] === $data['new'] ) {
 			return;
