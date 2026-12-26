@@ -154,6 +154,10 @@ The hooks for developers: `perflog_record()` adds an event; `perflog_ignore` (`f
 
 Yes. A setting event's Details has a History link to every recorded change of that option, newest first, with who, when, and before and after.
 
+= Can I put a setting back? =
+
+Yes. Open the History of a setting, press "Restore the earlier value" on a change or deletion, check the current value beside the one to restore, and press Restore. The restore is logged as a new change, so you can undo it. Values that were masked (secrets) or too large to store can't be restored, nor can settings that are not recorded.
+
 = Can I read the log with WP-CLI? =
 
 Yes: `wp performant-log list` prints this site's events, newest first, 100 by default (`--limit=0` for all). Filter with `--user=<id, login or email>`, `--type=<type>` (such as `auth`, `content` or `setting`) and `--since=<date>` (such as `2026-12-01` or `"-7 days"`, in the site's timezone), and choose `--format=table`, `json` or `csv`. Times are shown in UTC. On multisite, `--url` picks the site. For example: `wp performant-log list --type=auth --since="-7 days" --format=csv`.
@@ -210,7 +214,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 = 0.1.0 =
 * In development.
 * Settings history: a setting event's Details has a History link to every recorded change of that option, newest first, with before and after.
-* Settings history can put a changed or deleted setting back (the screen comes next); a restore is recorded as an ordinary change, marked with the event it restored, so it can be undone.
+* Settings history can put a changed or deleted setting back with a "Restore the earlier value" button and a confirmation screen; a restore is recorded as an ordinary change, marked with the event it restored, so it can be undone.
 * Settings history masks values shaped like a key (a JWT, a long hexadecimal or base64 string) whatever the setting's name; the `perflog_sensitive_value_patterns` filter adds shapes.
 * New "Only record these settings" field on the Settings tab: list the option names to record, and other settings are skipped.
 * The Log tab fits a phone screen: below 782 px each event stacks its cells under their column names, and a Details diff shows Before above After.

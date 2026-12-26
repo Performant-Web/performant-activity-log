@@ -644,4 +644,74 @@ class LogScreenTest extends StoreTestCase {
 			Store::insert_many( $batch );
 		}
 	}
+
+	/**
+	 * The screen with one setting row.
+	 *
+	 * @param array<string, mixed> $data   Row data.
+	 * @param string               $action Row action.
+	 */
+	private function render_setting( array $data, string $action = 'updated' ): string {
+		Store::insert_many(
+			array(
+				$this->event(
+					array(
+						'type'        => 'setting',
+						'action'      => $action,
+						'object_type' => 'option',
+						'object_id'   => 'blogname',
+						'data'        => $data,
+					)
+				),
+			)
+		);
+		return $this->render();
+	}
+
+	public function test_the_restore_button_shows_on_an_updated_setting_row_for_an_administrator(): void {
+		$html = $this->render_setting(
+			array(
+				'old' => 'a',
+				'new' => 'b',
+			)
+		);
+
+		$this->assertStringContainsString( 'Restore the earlier value', $html );
+		$this->assertStringContainsString( 'restore=', $html );
+	}
+
+	public function test_no_restore_button_on_an_added_row_a_masked_row_or_for_an_editor(): void {
+		$html = $this->render_setting( array( 'new' => 'b' ), 'added' );
+		$this->assertStringNotContainsString( 'Restore the earlier value', $html );
+		$this->drop_rows();
+
+		$html = $this->render_setting(
+			array(
+				'old' => '[masked]',
+				'new' => '[masked]',
+			)
+		);
+		$this->assertStringNotContainsString( 'Restore the earlier value', $html );
+		$this->drop_rows();
+
+		$data = array(
+			'old' => 'a',
+			'new' => 'b',
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$allow = static fn() => 'edit_posts';
+		add_filter( 'perflog_view_capability', $allow );
+		$html  = $this->render_setting( $data );
+		remove_filter( 'perflog_view_capability', $allow );
+		$this->assertStringNotContainsString( 'Restore the earlier value', $html );
+	}
+
+	/**
+	 * Empty the log.
+	 */
+	private function drop_rows(): void {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- A test emptying our own table.
+		$wpdb->query( 'DELETE FROM ' . Store::table() );
+	}
 }

@@ -141,7 +141,7 @@ final class LogDiff {
 	 *
 	 * @param mixed $value Value.
 	 */
-	private static function text( $value ): string {
+	public static function text( $value ): string {
 		if ( null === $value ) {
 			return '';
 		}

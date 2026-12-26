@@ -135,6 +135,9 @@ final class LogTable {
 			if ( SettingsHistory::has_history( $row ) ) {
 				printf( ' <a href="%s">%s</a>', esc_url( SettingsHistory::url( (string) $row['object_id'] ) ), esc_html__( 'History', 'performant-activity-log' ) );
 			}
+			if ( SettingsHistory::can_offer_restore( $row ) ) {
+				printf( ' <a class="button" href="%s">%s</a>', esc_url( SettingsHistory::restore_url( (int) $row['id'] ) ), esc_html__( 'Restore the earlier value', 'performant-activity-log' ) );
+			}
 			echo '</p>';
 		}
 	}
