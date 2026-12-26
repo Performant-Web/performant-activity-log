@@ -16,6 +16,8 @@ final class StoreQuery {
 	/** Argument => column, for the exact-match string filters. */
 	private const EQUALS = array(
 		'type'        => 'type',
+		'action'      => 'action',
+		'ip'          => 'ip',
 		'object_type' => 'object_type',
 		'object_id'   => 'object_id',
 	);
@@ -60,7 +62,10 @@ final class StoreQuery {
 	 *     Optional filters.
 	 *
 	 *     @type int    $user_id     Only this user's events.
+	 *     @type int[]  $user_ids    Only these users' events; an empty list matches nothing.
 	 *     @type string $type        Event type.
+	 *     @type string $action      Event action.
+	 *     @type string $ip          IP address, exactly as stored.
 	 *     @type string $object_type Object type.
 	 *     @type string $object_id   Object ID.
 	 *     @type string $since       UTC `Y-m-d H:i:s`, inclusive.
@@ -81,6 +86,9 @@ final class StoreQuery {
 		}
 		if ( isset( $args['user_id'] ) && '' !== $args['user_id'] ) {
 			$clauses[] = $wpdb->prepare( 'user_id = %d', (int) $args['user_id'] );
+		}
+		if ( isset( $args['user_ids'] ) && is_array( $args['user_ids'] ) ) {
+			$clauses[] = self::user_ids_clause( $args['user_ids'] );
 		}
 		if ( isset( $args['id'] ) ) {
 			$clauses[] = $wpdb->prepare( 'id = %d', (int) $args['id'] );
@@ -104,6 +112,20 @@ final class StoreQuery {
 			$clauses[] = $wpdb->prepare( '(summary LIKE %s OR user_label LIKE %s)', $like, $like );
 		}
 		return implode( ' AND ', $clauses );
+	}
+
+	/**
+	 * The `user_id IN (…)` clause; `1=0` for an empty list, so no users means no rows.
+	 *
+	 * @param array<int|string, mixed> $ids User IDs.
+	 */
+	private static function user_ids_clause( array $ids ): string {
+		global $wpdb;
+		if ( empty( $ids ) ) {
+			return '1=0';
+		}
+		$ids = array_map( 'intval', array_values( $ids ) );
+		return $wpdb->prepare( 'user_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')', $ids ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared -- Placeholders are all %d.
 	}
 
 	/**
