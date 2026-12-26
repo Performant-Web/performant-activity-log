@@ -106,6 +106,8 @@ Posts, pages and custom post types with an admin screen: created, edited, publis
 
 Navigation menus: created, renamed and deleted, their items added, removed or changed (one entry per menu per save, with the titles of up to 20 items; a reorder alone is not recorded) and the theme locations they are assigned to.
 
+Widgets added to a sidebar, removed, moved to another sidebar and changed (with the old and new settings; keys that look like secrets are masked).
+
 Media uploads and deletions, and edits to an attachment's title, caption, description or alt text, with old and new values for the changed fields. Image edits made in the media editor are not recorded.
 
 Comment moderation: comments approved, unapproved, marked as spam or not spam, trashed, restored, edited and deleted, with the post each comment is on. New comments and replies are not recorded; comment text and the author's name, email, website and IP address are never stored.
@@ -145,6 +147,7 @@ The stable types, the actions each one records, its object type and the keys in 
 * `comment`: actions `approved`, `unapproved`, `spam`, `not_spam`, `trashed`, `restored`, `edited`, `deleted`. Object `comment`. Data: `post_id`.
 * `taxonomy`: actions `created`, `edited`, `deleted`. Object `term`. Data: `taxonomy` (its name); edits also have `changed` (name, slug, description, parent) and `diff` (old and new values).
 * `menu`: actions `created`, `renamed`, `deleted`, `items_changed`, `locations_changed`. Object `menu` (the menu's term ID). Data: renames have `old` and `new` (names); `items_changed` has `added`, `removed`, `changed` (counts) and `items` (titles of up to 20 items); `locations_changed` has `old` and `new` (location slug to menu ID).
+* `widget`: actions `added`, `updated`, `removed`, `moved`. Object `widget` (the widget's ID, such as `text-3`). Data: `sidebar` (its sidebar's ID; for `removed`, the one it left), `from` (moved) and `old` and `new` (updated: the widget's settings, secrets masked). Moving a widget to the inactive list is `removed`.
 * `user`: actions `created`, `deleted`, `role_changed`, `password_changed`, `profile_updated`. Object `user`. Data: `role`, `fields` (profile changes), `reassigned_to_id` (deleted), `network` (deleted on multisite).
 * `plugin`: actions `installed`, `updated`, `activated`, `deactivated`, `deleted`. Object `plugin` (the plugin file). Data: the plugin's `name` and `version` headers, `old_version` on an update, `network_wide` on multisite.
 * `theme`: actions `installed`, `updated`, `activated`, `deleted`. Object `theme`. Data: as for `plugin`.
@@ -220,6 +223,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 = 0.1.0 =
 * In development.
 * Navigation menus created, renamed and deleted, their items added, removed and changed (one event per save) and their theme locations.
+* Widgets added, removed, moved and changed.
 * Categories, tags and other terms created, edited (with the old and new name, slug, description and parent) and deleted.
 * WooCommerce stock changes: the old and new quantity of a product or variation, and whether an order, a product edit, Quick Edit, Bulk Edit, an import, the REST API or WP-CLI made it.
 * Settings history: a setting event's Details has a History link to every recorded change of that option, newest first, with before and after.

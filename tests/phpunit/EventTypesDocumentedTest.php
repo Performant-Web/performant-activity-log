@@ -26,6 +26,7 @@ class EventTypesDocumentedTest extends WP_UnitTestCase {
 		'comment'     => array( 'approved', 'unapproved', 'spam', 'not_spam', 'trashed', 'restored', 'edited', 'deleted' ),
 		'taxonomy'    => array( 'created', 'edited', 'deleted' ),
 		'menu'        => array( 'created', 'renamed', 'deleted', 'items_changed', 'locations_changed' ),
+		'widget'      => array( 'added', 'updated', 'removed', 'moved' ),
 		'user'        => array( 'created', 'deleted', 'role_changed', 'password_changed', 'profile_updated' ),
 		'plugin'      => array( 'installed', 'updated', 'activated', 'deactivated', 'deleted' ),
 		'theme'       => array( 'installed', 'updated', 'activated', 'deleted' ),

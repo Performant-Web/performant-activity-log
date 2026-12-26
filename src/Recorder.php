@@ -15,7 +15,7 @@ namespace Performant\ActivityLog;
 final class Recorder {
 
 	/** The stable event types (F6). Other plugins may use their own. */
-	public const TYPES = array( 'auth', 'content', 'media', 'comment', 'taxonomy', 'menu', 'user', 'plugin', 'theme', 'core', 'setting', 'woocommerce', 'network', 'system' );
+	public const TYPES = array( 'auth', 'content', 'media', 'comment', 'taxonomy', 'menu', 'widget', 'user', 'plugin', 'theme', 'core', 'setting', 'woocommerce', 'network', 'system' );
 
 	/** Events kept per request; later ones are counted in one overflow event. */
 	public const MAX_EVENTS = 100;
@@ -30,8 +30,8 @@ final class Recorder {
 	 * tests/e2e/org/no-churn.spec.ts (#105). Always applied; the Settings tab shows them under the
 	 * user's own list (#49).
 	 */
-	public const IGNORED_SETTINGS         = array( 'cron', 'rewrite_rules', 'woocommerce_marketplace_suggestions', 'recently_activated', 'as_has_wp_comment_logs' );
-	public const IGNORED_SETTING_PREFIXES = array( '_transient_', '_site_transient_', 'perflog_', 'action_scheduler_', 'woocommerce_admin_', 'wc_admin_', 'wc_remote_inbox_', 'woocommerce_tracker_' );
+	public const IGNORED_SETTINGS         = array( 'cron', 'rewrite_rules', 'woocommerce_marketplace_suggestions', 'recently_activated', 'as_has_wp_comment_logs', 'sidebars_widgets' );
+	public const IGNORED_SETTING_PREFIXES = array( '_transient_', '_site_transient_', 'perflog_', 'action_scheduler_', 'woocommerce_admin_', 'wc_admin_', 'wc_remote_inbox_', 'woocommerce_tracker_', 'widget_' );
 	public const IGNORED_SETTING_SUFFIXES = array( '_lock', '_last_run', '_version' );
 
 	/** The failed-write option (WriteError::OPTION), kept as an alias for the tests and the log screen. */

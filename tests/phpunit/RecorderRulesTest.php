@@ -53,6 +53,10 @@ class RecorderRulesTest extends RecorderTestCase {
 			'wc db version'    => array( 'woocommerce_db_version' ),
 			// Action Scheduler's check, written on a fresh site's first admin visit (#105).
 			'as comment logs'  => array( 'as_has_wp_comment_logs' ),
+			// Widgets are recorded as `widget` events (F10).
+			'sidebar widgets'  => array( 'sidebars_widgets' ),
+			'block widgets'    => array( 'widget_block' ),
+			'text widgets'     => array( 'widget_text' ),
 		);
 	}
 
