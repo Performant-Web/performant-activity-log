@@ -91,6 +91,39 @@ class StoreQueryTest extends StoreTestCase {
 		$this->assertSame( array( 'b', 'a' ), $this->summaries( array( 'until' => '2026-12-02 09:00:00' ) ) );
 	}
 
+	public function test_user_ids_ip_and_action_filters() {
+		$this->assertSame( array( 'c', 'b' ), $this->summaries( array( 'user_ids' => array( 2, 99 ) ) ) );
+		$this->assertSame( array( 'e', 'd 100% done', 'a' ), $this->summaries( array( 'user_ids' => array( 0, 1 ) ) ) );
+		$this->assertSame( array( 'd 100% done', 'a' ), $this->summaries( self::args( 'user_ids', array( 0, 1 ), 'user_id', 1 ) ) );
+		$empty = Store::query( array( 'user_ids' => array() ) );
+		$this->assertSame( array(), $empty['rows'] );
+		$this->assertSame( 0, $empty['total'] );
+	}
+
+	public function test_ip_is_exact_and_action_pairs_with_type() {
+		Store::insert_many(
+			array(
+				$this->event(
+					array(
+						'summary' => 'f',
+						'ip'      => '203.0.113.5',
+						'action'  => 'deleted',
+						'ts'      => '2026-12-05 09:00:00',
+					)
+				),
+			)
+		);
+		$this->assertSame( array( 'f' ), $this->summaries( array( 'ip' => '203.0.113.5' ) ) );
+		$this->assertCount( 5, $this->summaries( array( 'ip' => '203.0.113.0' ) ) );
+		$this->assertSame( array( 'f' ), $this->summaries( self::args( 'type', 'post', 'action', 'deleted' ) ) );
+		$this->assertSame( array(), $this->summaries( self::args( 'type', 'plugin', 'action', 'deleted' ) ) );
+	}
+
+	public function test_quotes_in_values_are_prepared() {
+		$this->assertSame( array(), $this->summaries( array( 'ip' => "' OR 1=1 --" ) ) );
+		$this->assertSame( array(), $this->summaries( array( 'action' => "' OR 1=1 --" ) ) );
+	}
+
 	public function test_two_filters_together() {
 		$this->assertSame( array( 'e', 'a' ), $this->summaries( self::args( 'object_type', 'post', 'object_id', '7' ) ) );
 		$this->assertSame( array( 'b' ), $this->summaries( self::args( 'type', 'post', 'user_id', 2 ) ) );
