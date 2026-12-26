@@ -16,7 +16,7 @@ use Performant\ActivityLog\Recorder;
 final class LogFilters {
 
 	/**
-	 * The filter values as strings, '' when not set: s, user_id, type, object_type, object_id, from, to.
+	 * The filter values as strings, '' when not set: s, user_id, role, ip, type, event_action, object_type, object_id, from, to.
 	 *
 	 * @var array<string, string>
 	 */
@@ -28,6 +28,13 @@ final class LogFilters {
 	 * @var int
 	 */
 	private int $page;
+
+	/**
+	 * User IDs holding the role, once looked up; null before, or with no role filter.
+	 *
+	 * @var int[]|null
+	 */
+	private ?array $role_ids = null;
 
 	/**
 	 * The option whose history is shown (SettingsHistory), '' for none.
@@ -44,13 +51,17 @@ final class LogFilters {
 	public function __construct( array $request ) {
 		$text          = static fn( string $key, int $length ): string => mb_substr( sanitize_text_field( is_string( $request[ $key ] ?? null ) ? $request[ $key ] : '' ), 0, $length );
 		$this->values  = array(
-			's'           => $text( 's', 255 ),
-			'user_id'     => self::matching( '/^\d{1,20}$/', $text( 'user_id', 20 ) ),
-			'type'        => self::matching( '/^[a-z0-9_-]{1,40}$/', $text( 'type', 40 ) ),
-			'object_type' => $text( 'object_type', 40 ),
-			'object_id'   => $text( 'object_id', 191 ),
-			'from'        => self::date( $text( 'from', 10 ) ),
-			'to'          => self::date( $text( 'to', 10 ) ),
+			's'            => $text( 's', 255 ),
+			'user_id'      => self::matching( '/^\d{1,20}$/', $text( 'user_id', 20 ) ),
+			'role'         => isset( wp_roles()->roles[ $text( 'role', 60 ) ] ) ? $text( 'role', 60 ) : '',
+			'ip'           => false !== filter_var( $text( 'ip', 45 ), FILTER_VALIDATE_IP ) ? $text( 'ip', 45 ) : '',
+			'type'         => self::matching( Recorder::SLUG, $text( 'type', 40 ) ),
+			// Not `action`: the export URL's own `action` is admin-post's.
+			'event_action' => self::matching( Recorder::SLUG, $text( 'event_action', 40 ) ),
+			'object_type'  => $text( 'object_type', 40 ),
+			'object_id'    => $text( 'object_id', 191 ),
+			'from'         => self::date( $text( 'from', 10 ) ),
+			'to'           => self::date( $text( 'to', 10 ) ),
 		);
 		$this->history = SettingsHistory::option_from( $request );
 		if ( '' !== $this->history ) {
@@ -71,7 +82,7 @@ final class LogFilters {
 	/**
 	 * Store::query() arguments: the filters, local dates as a UTC range, and the page.
 	 *
-	 * @return array<string, int|string>
+	 * @return array<string, int|string|int[]>
 	 */
 	public function query_args(): array {
 		$args = array(
@@ -85,6 +96,11 @@ final class LogFilters {
 		if ( '' !== $this->values['user_id'] ) {
 			$args['user_id'] = (int) $this->values['user_id'];
 		}
+		if ( '' !== $this->values['role'] ) {
+			$args['user_ids'] = $this->role_ids();
+		}
+		$args['ip']     = $this->values['ip'];
+		$args['action'] = $this->values['event_action'];
 		if ( '' !== $this->values['from'] ) {
 			$args['since'] = get_gmt_from_date( $this->values['from'] . ' 00:00:00' );
 		}
@@ -92,6 +108,18 @@ final class LogFilters {
 			$args['until'] = get_gmt_from_date( $this->values['to'] . ' 23:59:59' );
 		}
 		return array_filter( $args, static fn( $value ): bool => '' !== $value );
+	}
+
+	/**
+	 * The users who hold the role, looked up once.
+	 *
+	 * @return int[]
+	 */
+	private function role_ids(): array {
+		if ( null === $this->role_ids ) {
+			$this->role_ids = RoleFilter::user_ids( $this->values['role'] ) ?? array();
+		}
+		return $this->role_ids;
 	}
 
 	/**
@@ -166,6 +194,11 @@ final class LogFilters {
 				<input type="search" id="perflog-s" name="s" value="<?php echo esc_attr( $this->values['s'] ); ?>" />
 			</span>
 			<?php $this->select( 'user_id', __( 'User', 'performant-activity-log' ), $user_options ); ?>
+			<?php $this->select( 'role', __( 'Role', 'performant-activity-log' ), self::role_options(), __( 'All roles', 'performant-activity-log' ) ); ?>
+			<span class="perflog-filter">
+				<label for="perflog-ip"><?php esc_html_e( 'IP address', 'performant-activity-log' ); ?></label>
+				<input type="text" inputmode="text" id="perflog-ip" name="ip" maxlength="45" value="<?php echo esc_attr( $this->values['ip'] ); ?>" />
+			</span>
 			<?php $this->select( 'type', __( 'Type', 'performant-activity-log' ), array_combine( $types, $types ) ); ?>
 			<?php $this->date_input( 'from', __( 'From', 'performant-activity-log' ) ); ?>
 			<?php $this->date_input( 'to', __( 'To', 'performant-activity-log' ) ); ?>
@@ -190,6 +223,33 @@ final class LogFilters {
 			</p>
 		<?php endif; ?>
 		<?php
+		$this->role_notes();
+	}
+
+	/**
+	 * Print the note under a Role filter, and the cap notice.
+	 */
+	private function role_notes(): void {
+		if ( '' === $this->values['role'] ) {
+			return;
+		}
+		printf( '<p class="perflog-role-note">%s</p>', esc_html__( 'Users who have since been deleted or changed role are not matched.', 'performant-activity-log' ) );
+		if ( RoleFilter::truncated( $this->role_ids() ) ) {
+			printf( '<p class="perflog-role-note">%s</p>', esc_html__( 'Showing events by the first 1,000 users with this role.', 'performant-activity-log' ) );
+		}
+	}
+
+	/**
+	 * The site's roles, slug => translated name.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function role_options(): array {
+		$options = array();
+		foreach ( wp_roles()->roles as $slug => $role ) {
+			$options[ (string) $slug ] = translate_user_role( (string) $role['name'] );
+		}
+		return $options;
 	}
 
 	/**
@@ -198,10 +258,12 @@ final class LogFilters {
 	 * @param string                    $name    Filter name.
 	 * @param string                    $label   Visible label.
 	 * @param array<int|string, string> $options Value => text.
+	 * @param string                    $all     Text of the empty option; "All" when ''.
 	 */
-	private function select( string $name, string $label, array $options ): void {
+	private function select( string $name, string $label, array $options, string $all = '' ): void {
+		$all = '' !== $all ? $all : __( 'All', 'performant-activity-log' );
 		printf( '<span class="perflog-filter"><label for="perflog-%1$s">%2$s</label><select id="perflog-%1$s" name="%1$s">', esc_attr( $name ), esc_html( $label ) );
-		printf( '<option value="">%s</option>', esc_html__( 'All', 'performant-activity-log' ) );
+		printf( '<option value="">%s</option>', esc_html( $all ) );
 		foreach ( $options as $value => $text ) {
 			printf( '<option value="%s"%s>%s</option>', esc_attr( (string) $value ), selected( (string) $value, $this->values[ $name ], false ), esc_html( $text ) );
 		}
@@ -231,6 +293,7 @@ final class LogFilters {
 			printf( '<input type="hidden" name="%s" value="%s" />', esc_attr( SettingsHistory::ARG ), esc_attr( $this->history ) );
 			return;
 		}
+		$this->hidden( 'event_action' );
 		$this->hidden( 'object_type' );
 		$this->hidden( 'object_id' );
 	}

@@ -234,6 +234,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 
 = 0.1.0 =
 * In development.
+* The log screen filters by Role and IP address, and each event's details link to Similar events; exports follow the filters.
 * Failed emails are recorded, one entry per error code and source per 10 minutes, with no address, subject or message.
 * Privacy export and erasure requests are recorded: created, confirmed, completed and failed, never the requester's email address.
 * Site Editor changes are recorded: templates, template parts, global styles, patterns and fonts. Patterns are now `site_editor` events, not `content` events.

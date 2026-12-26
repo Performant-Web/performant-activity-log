@@ -140,6 +140,24 @@ final class LogTable {
 			}
 			echo '</p>';
 		}
+		self::similar_link( $row );
+	}
+
+	/**
+	 * Print the link to events like this one: same type and action, and the same object when it has one.
+	 *
+	 * @param array<string, mixed> $row Event.
+	 */
+	private static function similar_link( array $row ): void {
+		$values = array(
+			'type'         => (string) $row['type'],
+			'event_action' => (string) $row['action'],
+		);
+		if ( '' !== (string) $row['object_type'] ) {
+			$values['object_type'] = (string) $row['object_type'];
+			$values['object_id']   = (string) $row['object_id'];
+		}
+		printf( '<p><a href="%s">%s</a></p>', esc_url( LogFilters::url( $values ) ), esc_html__( 'Similar events', 'performant-activity-log' ) );
 	}
 
 	/**

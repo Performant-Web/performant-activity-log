@@ -96,6 +96,20 @@ class LargeFixtureTest extends StoreTestCase {
 		$this->assertSame( '', $wpdb->last_error );
 	}
 
+	public function test_the_ip_filter_is_within_budget_on_the_large_fixture(): void {
+		perflog_large_fixture_build( (int) strtotime( PERFLOG_LARGE_FIXTURE_NEWEST . ' UTC' ) );
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$ip = (string) $wpdb->get_var( $wpdb->prepare( "SELECT ip FROM %i WHERE ip <> '' LIMIT 1", Store::table() ) );
+		$this->assertNotSame( '', $ip, 'The fixture stores addresses.' );
+
+		list( $queries, $ms ) = $this->measure( array( 'ip' => $ip ) );
+
+		fwrite( STDERR, sprintf( "\nIP filter, 200,000 rows: %.1f ms  %d queries\n", $ms, $queries ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- the numbers for the PR.
+		$this->assertLessThanOrEqual( self::MAX_QUERIES, $queries );
+		$this->assertLessThan( self::MAX_MS, $ms );
+	}
+
 	public function test_the_prune_keeps_the_newest_ten_thousand_rows_of_the_last_sixty_days(): void {
 		perflog_large_fixture_build( time() );
 		global $wpdb;

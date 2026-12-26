@@ -69,6 +69,31 @@ class LogScreenBudgetTest extends StoreTestCase {
 		}
 	}
 
+	/**
+	 * SPEC §8 (F16): the Role view adds the user-ID lookup, so 6 or fewer; the IP and the
+	 * similar-events views add none.
+	 */
+	public function test_role_ip_and_similar_events_views_are_within_budget(): void {
+		$this->seed();
+		$views = array(
+			'role'    => array( 6, array( 'role' => 'administrator' ) ),
+			'ip'      => array( self::MAX_QUERIES, array( 'ip' => '203.0.113.0' ) ),
+			'similar' => array(
+				self::MAX_QUERIES,
+				array(
+					'type'         => 'content',
+					'event_action' => 'updated',
+					'object_type'  => 'post',
+					'object_id'    => '42',
+				),
+			),
+		);
+		foreach ( $views as $name => list( $max, $request ) ) {
+			list( $queries ) = $this->measure( $request );
+			$this->assertLessThanOrEqual( $max, $queries, "Queries for the $name view." );
+		}
+	}
+
 	public function test_empty_table_first_page_is_within_budget(): void {
 		list( $queries, , $html ) = $this->measure( array() );
 
