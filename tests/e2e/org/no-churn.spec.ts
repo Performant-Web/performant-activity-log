@@ -5,6 +5,8 @@ import { testsCli, wpCli } from '../utils/debug-log';
 // an administrator who only looks around the admin, and a WP-Cron run, add no rows to the log. The
 // options, transients and meta WordPress and WooCommerce write on their own during those visits are
 // churn nobody asked for. Already logged in through the suite's storage state, so no `auth` event.
+// The WooCommerce half runs on the `woocommerce` leg of dev-check (WOOCOMMERCE=on); a churn row it finds
+// is fixed by cause in Recorder::IGNORED_SETTINGS / IGNORED_SETTING_PREFIXES (#171), never by loosening this.
 const PLUGIN = 'performant-activity-log/performant-activity-log';
 const SCREENS = [ 'index.php', 'edit.php', 'plugins.php', 'update-core.php', 'site-health.php', 'options-general.php', 'index.php' ];
 const WOOCOMMERCE_SCREENS = [ 'admin.php?page=wc-admin', 'admin.php?page=wc-orders', 'edit.php?post_type=shop_order' ];
