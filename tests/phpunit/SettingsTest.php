@@ -132,6 +132,7 @@ class SettingsTest extends WP_UnitTestCase {
 				'max_rows'         => 1000,
 				'dashboard_widget' => 0,
 				'ignored_options'  => array(),
+				'recorded_options' => array(),
 				'ip_addresses'     => 0,
 				'weekly_summary'   => 0,
 				'summary_email'    => '',
@@ -162,6 +163,41 @@ class SettingsTest extends WP_UnitTestCase {
 
 		$this->assertSame( array_slice( $lines, 0, 200 ), Settings::ignored_options() );
 		$this->assertStringContainsString( 'first 200', $errors['ignored_options'] );
+	}
+
+	public function test_recorded_options_default_to_empty_and_then_every_name_is_recorded(): void {
+		$this->assertSame( array(), Settings::DEFAULTS['recorded_options'] );
+		$this->assertSame( array(), Settings::recorded_options() );
+		$this->assertTrue( Settings::records_option( 'siteurl' ) );
+	}
+
+	public function test_recorded_options_narrow_to_matching_names(): void {
+		$this->assertSame( array(), Settings::update( array( 'recorded_options' => "blogname\nwoocommerce_*" ) ) );
+
+		$this->assertSame( array( 'blogname', 'woocommerce_*' ), Settings::recorded_options() );
+		$this->assertTrue( Settings::records_option( 'blogname' ) );
+		$this->assertTrue( Settings::records_option( 'woocommerce_currency' ) );
+		$this->assertFalse( Settings::records_option( 'siteurl' ) );
+	}
+
+	public function test_recorded_options_drop_bad_lines_and_keep_200_with_the_same_errors(): void {
+		$errors = Settings::update( array( 'recorded_options' => "good_name\nBad Name\nno/slash" ) );
+		$this->assertSame( array( 'good_name' ), Settings::recorded_options() );
+		$this->assertSame( array( 'recorded_options' ), array_keys( $errors ) );
+		$this->assertStringContainsString( '2 lines were not saved', $errors['recorded_options'] );
+
+		$lines  = array_map( static fn( $i ) => "option_{$i}", range( 1, 201 ) );
+		$errors = Settings::update( array( 'recorded_options' => implode( "\n", $lines ) ) );
+		$this->assertSame( array_slice( $lines, 0, 200 ), Settings::recorded_options() );
+		$this->assertStringContainsString( 'first 200', $errors['recorded_options'] );
+	}
+
+	public function test_a_broken_stored_recorded_list_reads_as_its_valid_names_or_the_default(): void {
+		$this->store( array( 'recorded_options' => array( 'good_*', 'Bad Name', 7 ) ) );
+		$this->assertSame( array( 'good_*' ), Settings::recorded_options() );
+
+		$this->store( array( 'recorded_options' => 'not a list' ) );
+		$this->assertSame( array(), Settings::recorded_options() );
 	}
 
 	public function test_a_broken_stored_list_reads_as_its_valid_names(): void {

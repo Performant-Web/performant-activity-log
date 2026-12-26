@@ -110,6 +110,7 @@ final class SettingsScreen {
 				$this->switch_field( 'dashboard_widget', __( 'Dashboard', 'performant-activity-log' ), __( 'Show recent activity on the Dashboard', 'performant-activity-log' ), $values['dashboard_widget'], $editable );
 				$this->ip_field( $values['ip_addresses'], $editable );
 				$this->ignored_field( $values['ignored_options'], $editable );
+				$this->recorded_field( $values['recorded_options'], $editable );
 				$this->summary_field( $values['weekly_summary'], $values['summary_email'], $editable );
 				$this->switch_field(
 					'keep_log',
@@ -270,6 +271,22 @@ final class SettingsScreen {
 			esc_html( $help ),
 			esc_html( $label ),
 			wp_kses( implode( ', ', array_map( $code, $rule ) ), array( 'code' => array() ) )
+		);
+	}
+
+	/**
+	 * Print "Only record these settings" as a form-table row: one name per line, under the ignored list.
+	 *
+	 * @param string[] $names    The saved names.
+	 * @param bool     $editable False to print it read-only.
+	 */
+	private function recorded_field( array $names, bool $editable ): void {
+		printf(
+			'<tr><th scope="row"><label for="perflog-recorded-options">%1$s</label></th><td><textarea id="perflog-recorded-options" name="recorded_options" class="large-text code" rows="3" spellcheck="false" aria-describedby="perflog-recorded-options-help"%2$s>%3$s</textarea><p class="description" id="perflog-recorded-options-help">%4$s</p></td></tr>',
+			esc_html__( 'Only record these settings', 'performant-activity-log' ),
+			$editable ? '' : ' readonly',
+			esc_textarea( implode( "\n", $names ) ),
+			esc_html__( 'Leave empty to record every setting that is not ignored.', 'performant-activity-log' )
 		);
 	}
 }

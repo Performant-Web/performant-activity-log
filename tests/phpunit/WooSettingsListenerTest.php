@@ -57,6 +57,15 @@ class WooSettingsListenerTest extends RecorderTestCase {
 		);
 	}
 
+	public function test_a_tab_save_of_an_option_outside_the_recorded_list_records_nothing() {
+		\Performant\ActivityLog\Settings::update( array( 'recorded_options' => 'blogname' ) );
+		$this->forget_buffer();
+
+		$this->save_tab( 'general', array( 'woocommerce_store_city' => 'York' ) );
+
+		$this->assertSame( array(), $this->rows_for( 'woocommerce_store_city' ) );
+	}
+
 	public function test_one_change_is_one_event_not_one_from_each_listener() {
 		$this->in_save(
 			'general',

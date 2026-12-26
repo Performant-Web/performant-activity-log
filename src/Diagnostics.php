@@ -27,6 +27,7 @@ final class Diagnostics {
 		'dashboard_widget' => 'Show recent activity on the Dashboard',
 		'ip_addresses'     => 'IP addresses',
 		'ignored_options'  => 'Ignored settings',
+		'recorded_options' => 'Only record these settings',
 		'weekly_summary'   => 'Weekly summary',
 		'summary_email'    => 'Weekly summary address',
 	);

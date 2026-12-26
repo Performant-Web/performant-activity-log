@@ -10,6 +10,7 @@ namespace Performant\ActivityLog\Listeners;
 use Performant\ActivityLog\Masker;
 use Performant\ActivityLog\Recorder;
 use Performant\ActivityLog\ValueMasker;
+use Performant\ActivityLog\Settings as SettingsStore;
 
 /**
  * Turns WordPress's option hooks, and on multisite the network option hooks, into events (F1). Only
@@ -148,6 +149,10 @@ final class Settings {
 		// The built-in rule first, so a transient's value is never masked and measured for nothing; the
 		// recorder applies the whole filter, with the Settings tab's ignored list, which it can overrule.
 		if ( ! $this->records() || Recorder::is_churn( $option ) ) {
+			return;
+		}
+		// The "Only record these settings" list is read only now that the rules above passed; the ignore list still wins in the recorder.
+		if ( ! SettingsStore::records_option( $option ) ) {
 			return;
 		}
 		$sensitive = Masker::is_sensitive_key( $option );

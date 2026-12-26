@@ -94,7 +94,7 @@ No. Events are held in memory during the request and written once, in a single q
 
 Changes to transients, the `cron`, `rewrite_rules` and `recently_activated` options, Action Scheduler's options (including `as_has_wp_comment_logs`), WooCommerce's own background bookkeeping (settings starting `woocommerce_admin_`, `wc_admin_`, `wc_remote_inbox_` or `woocommerce_tracker_`, and `woocommerce_marketplace_suggestions`), settings whose names end in `_lock`, `_last_run`, `_version` or `_db_version`, and this plugin's own settings: they change all the time and say nothing about who did what.
 
-Settings changes are recorded when someone who is logged in saves or does something (a form on the admin screens, the block editor, the Customizer, a link such as Activate on Appearance → Themes), in WP-CLI, and while a plugin is being activated. Settings that change while someone merely opens a page, during a visit by someone who is not logged in, or during a scheduled (cron) task with no user, are a plugin's own bookkeeping and are not recorded. To skip other settings, add their names to Ignored settings on Tools → Activity Log → Settings, one per line; `*` matches any characters, as in `my_plugin_cache_*`. The built-in list above always applies and is shown under the field. Developers can use the `perflog_ignore` filter to drop any other event, or to keep one either list would skip.
+Settings changes are recorded when someone who is logged in saves or does something (a form on the admin screens, the block editor, the Customizer, a link such as Activate on Appearance → Themes), in WP-CLI, and while a plugin is being activated. Settings that change while someone merely opens a page, during a visit by someone who is not logged in, or during a scheduled (cron) task with no user, are a plugin's own bookkeeping and are not recorded. To skip other settings, add their names to Ignored settings on Tools → Activity Log → Settings, one per line; `*` matches any characters, as in `my_plugin_cache_*`. The built-in list above always applies and is shown under the field. To record only some settings, list them under Only record these settings, in the same format; empty means every setting that is not ignored, and an ignored name is never recorded. Developers can use the `perflog_ignore` filter to drop any other event, or to keep one either list would skip.
 
 = What is recorded? =
 
@@ -206,6 +206,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 = 0.1.0 =
 * In development.
 * Settings history masks values shaped like a key (a JWT, a long hexadecimal or base64 string) whatever the setting's name; the `perflog_sensitive_value_patterns` filter adds shapes.
+* New "Only record these settings" field on the Settings tab: list the option names to record, and other settings are skipped.
 * The Log tab fits a phone screen: below 782 px each event stacks its cells under their column names, and a Details diff shows Before above After.
 * Weekly summary email, off by default: once a week, through your site's own mail, to the address on the Settings tab. A week with no events sends nothing; a failed send is logged once.
 * The Log tab's status line is one translatable sentence per case, so translators can reorder it; its wording is unchanged.
