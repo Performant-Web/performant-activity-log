@@ -33,7 +33,10 @@ final class EventCompleter {
 	}
 
 	/**
-	 * The event with when, who and where filled in, and its data masked.
+	 * The event with when, who and where filled in, and its data masked. An event with
+	 * `'where' => false` keeps no IP address and no browser: Listeners\PrivacyRequests sets it for a
+	 * confirmation through the emailed link, where both are the requester's (SPEC F12). It is not
+	 * part of the public perflog_record() contract.
 	 *
 	 * @param array<string, mixed> $event A valid event.
 	 * @return array<string, mixed> A row for Store::insert_many().
@@ -43,6 +46,8 @@ final class EventCompleter {
 		$cron    = wp_doing_cron();
 		$user_id = isset( $event['user_id'] ) ? max( 0, (int) $event['user_id'] ) : get_current_user_id();
 		$label   = $event['user_label'] ?? '';
+		// No "where" for WP-CLI and cron: the address and the user agent are the server's own.
+		$where = ! $cli && ! $cron && false !== ( $event['where'] ?? true );
 
 		return array(
 			'ts'          => gmdate( 'Y-m-d H:i:s' ),
@@ -54,9 +59,8 @@ final class EventCompleter {
 			'object_id'   => is_scalar( $event['object_id'] ?? null ) ? (string) $event['object_id'] : '',
 			'summary'     => trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $event['summary'] ) ) ),
 			'data'        => Masker::mask_array( $event['data'] ?? array() ),
-			// No "where" for WP-CLI and cron: the address and the user agent are the server's own.
-			'ip'          => $cli || $cron ? '' : self::ip(),
-			'ua_short'    => $cli || $cron ? '' : self::ua_short(),
+			'ip'          => $where ? self::ip() : '',
+			'ua_short'    => $where ? self::ua_short() : '',
 			'site_id'     => get_current_blog_id(),
 		);
 	}

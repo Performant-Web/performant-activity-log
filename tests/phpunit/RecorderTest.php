@@ -83,6 +83,16 @@ class RecorderTest extends RecorderTestCase {
 		$this->assertSame( 'System', $row['user_label'] );
 	}
 
+	public function test_an_event_without_where_keeps_no_address_or_browser() {
+		$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+		$without = $this->record_one( $this->recordable( 'Confirmed', array( 'where' => false ) ) );
+		$with    = $this->record_one( $this->recordable( 'Saved' ) );
+
+		$this->assertSame( array( '', '' ), array( $without['ip'], $without['ua_short'] ) );
+		$this->assertSame( array( '203.0.113.7', 'Chrome on Windows' ), array( $with['ip'], $with['ua_short'] ) );
+	}
+
 	public function test_under_cron_the_label_is_cron_and_there_is_no_where() {
 		wp_set_current_user( 0 );
 		add_filter( 'wp_doing_cron', '__return_true' );
@@ -264,6 +274,6 @@ class RecorderTest extends RecorderTestCase {
 	}
 
 	public function test_the_stable_types_are_published() {
-		$this->assertSame( array( 'auth', 'content', 'media', 'comment', 'taxonomy', 'menu', 'widget', 'user', 'plugin', 'theme', 'core', 'translation', 'site_editor', 'setting', 'woocommerce', 'network', 'system' ), Recorder::TYPES );
+		$this->assertSame( array( 'auth', 'content', 'media', 'comment', 'taxonomy', 'menu', 'widget', 'user', 'plugin', 'theme', 'core', 'translation', 'site_editor', 'setting', 'woocommerce', 'network', 'privacy_request', 'system' ), Recorder::TYPES );
 	}
 }
