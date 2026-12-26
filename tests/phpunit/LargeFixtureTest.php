@@ -9,7 +9,9 @@ namespace Performant\ActivityLog\Tests;
 
 use Performant\ActivityLog\Admin\LogScreen;
 use Performant\ActivityLog\Pruner;
+use Performant\ActivityLog\Settings;
 use Performant\ActivityLog\Store;
+use Performant\ActivityLog\StoreStats;
 
 require_once __DIR__ . '/StoreTestCase.php';
 require_once dirname( __DIR__ ) . '/fixtures/large-events.php';
@@ -94,6 +96,20 @@ class LargeFixtureTest extends StoreTestCase {
 		fwrite( STDERR, $report ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- the numbers for the PR.
 		global $wpdb;
 		$this->assertSame( '', $wpdb->last_error );
+	}
+
+	public function test_the_ninety_day_statistics_are_within_budget(): void {
+		perflog_large_fixture_build( time() );
+		Settings::update( array( 'retention_days' => 90 ) );
+		StoreStats::window( 90 );
+
+		$start = microtime( true );
+		$stats = StoreStats::window( 90 );
+		$ms    = ( microtime( true ) - $start ) * 1000;
+
+		$this->assertNotNull( $stats );
+		$this->assertGreaterThan( 0, $stats['total'] );
+		$this->assertLessThan( self::MAX_MS, $ms );
 	}
 
 	public function test_the_ip_filter_is_within_budget_on_the_large_fixture(): void {
