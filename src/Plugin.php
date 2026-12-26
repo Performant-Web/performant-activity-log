@@ -62,6 +62,8 @@ final class Plugin {
 		( new Listeners\Comments() )->hook();
 		// Every request: terms are edited in the admin, over REST, by importers and by WP-CLI.
 		( new Listeners\Taxonomies() )->hook();
+		// Every request: menus are saved in the admin, in the Customizer, over REST and by WP-CLI.
+		( new Listeners\Menus() )->hook();
 		// Every request: automatic updates run under cron, and WP-CLI installs and updates too.
 		( new Listeners\Extensions() )->hook();
 		// Every request: settings change in the admin, over REST, in WP-CLI and during plugin activation.

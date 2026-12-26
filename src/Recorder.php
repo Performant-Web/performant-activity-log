@@ -15,7 +15,7 @@ namespace Performant\ActivityLog;
 final class Recorder {
 
 	/** The stable event types (F6). Other plugins may use their own. */
-	public const TYPES = array( 'auth', 'content', 'media', 'comment', 'taxonomy', 'user', 'plugin', 'theme', 'core', 'setting', 'woocommerce', 'network', 'system' );
+	public const TYPES = array( 'auth', 'content', 'media', 'comment', 'taxonomy', 'menu', 'user', 'plugin', 'theme', 'core', 'setting', 'woocommerce', 'network', 'system' );
 
 	/** Events kept per request; later ones are counted in one overflow event. */
 	public const MAX_EVENTS = 100;

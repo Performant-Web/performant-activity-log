@@ -88,6 +88,9 @@ final class Settings {
 	 * @param mixed $value  Its value.
 	 */
 	public function added( $option, $value ): void {
+		if ( Menus::owns( (string) $option, array(), $value ) ) {
+			return;
+		}
 		$this->changed( 'added', $option, array( 'new' => $value ), false );
 	}
 
@@ -99,6 +102,10 @@ final class Settings {
 	 * @param mixed $value  The new value.
 	 */
 	public function updated( $option, $old, $value ): void {
+		// Only the menu locations changed: Listeners\Menus records it as a `menu` event.
+		if ( Menus::owns( (string) $option, $old, $value ) ) {
+			return;
+		}
 		$this->changed( 'updated', $option, self::sides( $old, $value ), false );
 	}
 
