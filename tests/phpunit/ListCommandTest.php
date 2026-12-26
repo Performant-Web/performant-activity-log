@@ -42,9 +42,15 @@ class ListCommandTest extends StoreTestCase {
 			array(
 				'user_login' => 'ada',
 				'user_email' => 'ada@example.com',
+				'role'       => 'administrator',
 			)
 		);
-		$this->bob = self::factory()->user->create( array( 'user_login' => 'bob' ) );
+		$this->bob = self::factory()->user->create(
+			array(
+				'user_login' => 'bob',
+				'role'       => 'subscriber',
+			)
+		);
 		Store::insert_many(
 			array(
 				$this->listed( 'a1', '2026-12-01 09:00:00', $this->ada, 'auth' ),
@@ -129,8 +135,47 @@ class ListCommandTest extends StoreTestCase {
 		$this->assertSame( array( 'a3', 'a2', 'a1' ), $this->summaries( array( 'user' => 'ada@example.com' ) ) );
 	}
 
+	public function test_role_lists_only_users_who_hold_it() {
+		$this->assertSame( array( 'a3', 'a2', 'a1' ), $this->summaries( array( 'role' => 'administrator' ) ) );
+		$this->assertSame( array( 'b2', 'b1' ), $this->summaries( array( 'role' => 'subscriber' ) ) );
+	}
+
+	public function test_a_role_nobody_holds_lists_no_rows() {
+		$this->assertSame( array(), $this->summaries( array( 'role' => 'editor' ) ) );
+	}
+
+	public function test_ip_is_an_exact_match() {
+		Store::insert_many(
+			array(
+				$this->event(
+					array(
+						'summary'    => 'elsewhere',
+						'ts'         => '2026-12-05 09:00:00',
+						'user_id'    => $this->bob,
+						'user_label' => 'bob',
+						'ip'         => '203.0.113.5',
+					)
+				),
+			)
+		);
+		$this->assertSame( array( 'elsewhere' ), $this->summaries( array( 'ip' => '203.0.113.5' ) ) );
+		$this->assertSame( array(), $this->summaries( array( 'ip' => '203.0.113.50' ) ) );
+	}
+
 	public function test_type_filters() {
 		$this->assertSame( array( 'a3', 'b2', 'a1' ), $this->summaries( array( 'type' => 'auth' ) ) );
+	}
+
+	public function test_role_and_type_apply_together() {
+		$this->assertSame(
+			array( 'a3', 'a1' ),
+			$this->summaries(
+				array(
+					'role' => 'administrator',
+					'type' => 'auth',
+				)
+			)
+		);
 	}
 
 	public function test_since_is_read_in_the_sites_timezone() {
@@ -219,6 +264,8 @@ class ListCommandTest extends StoreTestCase {
 			'user'           => array( array( 'user' => 'nobody' ), 'No user matches --user=nobody' ),
 			'user id'        => array( array( 'user' => '999999' ), 'No user matches --user=999999' ),
 			'since'          => array( array( 'since' => 'not a date' ), 'Invalid --since' ),
+			'role'           => array( array( 'role' => 'nope' ), 'Unknown --role=nope.' ),
+			'ip'             => array( array( 'ip' => 'abc' ), 'Invalid --ip=abc: use an IPv4 or IPv6 address, as stored.' ),
 			'limit negative' => array( array( 'limit' => '-1' ), 'Invalid --limit' ),
 			'limit text'     => array( array( 'limit' => 'ten' ), 'Invalid --limit' ),
 			'limit decimal'  => array( array( 'limit' => '1.5' ), 'Invalid --limit' ),

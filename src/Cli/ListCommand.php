@@ -7,6 +7,7 @@
 
 namespace Performant\ActivityLog\Cli;
 
+use Performant\ActivityLog\Admin\RoleFilter;
 use Performant\ActivityLog\Recorder;
 use Performant\ActivityLog\Store;
 
@@ -43,6 +44,12 @@ final class ListCommand {
 	 * [--since=<date>]
 	 * : Only events at or after this date, in the site's timezone: "2026-12-01", "-7 days".
 	 *
+	 * [--role=<role>]
+	 * : Only events by users who hold this role on this site, such as administrator.
+	 *
+	 * [--ip=<address>]
+	 * : Only events from this IP address, exactly as stored.
+	 *
 	 * [--limit=<n>]
 	 * : At most this many events; 0 for all.
 	 * ---
@@ -63,6 +70,7 @@ final class ListCommand {
 	 *
 	 *     wp performant-log list --type=auth --since="-7 days"
 	 *     wp performant-log list --user=admin --format=csv
+	 *     wp performant-log list --role=administrator --ip=203.0.113.5
 	 *
 	 * @param string[]              $args       Positional arguments (none).
 	 * @param array<string, string> $assoc_args Options.
@@ -85,7 +93,7 @@ final class ListCommand {
 	 * Store::query() filters from the options; exits 1 for one that can't be used.
 	 *
 	 * @param array<string, string> $assoc_args Options.
-	 * @return array<string, int|string>
+	 * @return array<string, mixed>
 	 */
 	private static function filters( array $assoc_args ): array {
 		$filters = array();
@@ -105,7 +113,44 @@ final class ListCommand {
 		if ( isset( $assoc_args['since'] ) ) {
 			$filters['since'] = self::since( (string) $assoc_args['since'] );
 		}
+		if ( isset( $assoc_args['role'] ) ) {
+			$filters['user_ids'] = self::role_user_ids( (string) $assoc_args['role'] );
+		}
+		if ( isset( $assoc_args['ip'] ) ) {
+			$filters['ip'] = self::ip( (string) $assoc_args['ip'] );
+		}
 		return $filters;
+	}
+
+	/**
+	 * The IDs of the users on this site who hold a role, for Store::query()'s user_ids.
+	 *
+	 * @param string $role Role slug.
+	 * @return int[]
+	 *
+	 * Exits 1 for a role that does not exist; warns when the lookup stopped at its cap.
+	 */
+	private static function role_user_ids( string $role ): array {
+		$ids = RoleFilter::user_ids( $role );
+		if ( null === $ids ) {
+			\WP_CLI::error( "Unknown --role={$role}." );
+		}
+		if ( RoleFilter::truncated( $ids ) ) {
+			\WP_CLI::warning( 'Showing events by the first 1,000 users with this role.' );
+		}
+		return $ids;
+	}
+
+	/**
+	 * The IP address as stored; exits 1 when it is not an IPv4 or IPv6 address.
+	 *
+	 * @param string $ip The option's value.
+	 */
+	private static function ip( string $ip ): string {
+		if ( false === filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+			\WP_CLI::error( "Invalid --ip={$ip}: use an IPv4 or IPv6 address, as stored." );
+		}
+		return $ip;
 	}
 
 	/**
@@ -160,8 +205,8 @@ final class ListCommand {
 	/**
 	 * The rows, newest first, a page at a time up to the limit.
 	 *
-	 * @param array<string, int|string> $filters Store::query() filters.
-	 * @param int                       $limit   At most this many; 0 for all.
+	 * @param array<string, mixed> $filters Store::query() filters.
+	 * @param int                  $limit   At most this many; 0 for all.
 	 * @return array<int, array<string, mixed>>
 	 */
 	private static function read( array $filters, int $limit ): array {
