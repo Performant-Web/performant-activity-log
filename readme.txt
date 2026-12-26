@@ -104,6 +104,8 @@ Logins, logouts, failed logins, password reset requests and resets are recorded.
 
 Posts, pages and custom post types with an admin screen: created, edited, published, moved to the trash and deleted. For changed fields, edits and publishes include the old and new title, content, status and slug; values over 64 KB keep their first 64 KB with SHA-256 fingerprints of the full values. Revisions, autosaves and auto-drafts are not recorded. A post password is noted as changed, never stored.
 
+Navigation menus: created, renamed and deleted, their items added, removed or changed (one entry per menu per save, with the titles of up to 20 items; a reorder alone is not recorded) and the theme locations they are assigned to.
+
 Media uploads and deletions, and edits to an attachment's title, caption, description or alt text, with old and new values for the changed fields. Image edits made in the media editor are not recorded.
 
 Comment moderation: comments approved, unapproved, marked as spam or not spam, trashed, restored, edited and deleted, with the post each comment is on. New comments and replies are not recorded; comment text and the author's name, email, website and IP address are never stored.
@@ -128,7 +130,7 @@ Each event stores who made the change (user ID and display name), what changed, 
 
 Yes. Call `perflog_record()` (check `function_exists( 'perflog_record' )` first) with an array:
 
-* `type`, `action` and `summary` are required. `type` and `action` are 1 to 40 characters of a-z, 0-9, `_` and `-`. The stable types are `auth`, `content`, `media`, `comment`, `taxonomy`, `user`, `plugin`, `theme`, `core`, `setting`, `woocommerce`, `network` and `system`; you may use your own.
+* `type`, `action` and `summary` are required. `type` and `action` are 1 to 40 characters of a-z, 0-9, `_` and `-`. The stable types are `auth`, `content`, `media`, `comment`, `taxonomy`, `menu`, `user`, `plugin`, `theme`, `core`, `setting`, `woocommerce`, `network` and `system`; you may use your own.
 * `object_type`, `object_id`, `data` (an array), `user_id` and `user_label` are optional.
 
 The time, the user (or WP-CLI, Cron or System), the IP address and a short browser summary are filled in for you, and secrets in `data` are masked. The `perflog_ignore` filter (`false`, the event) can drop any event, or return `false` to keep one the default list would ignore. The `perflog_ip` filter changes the stored IP address, for example behind a trusted proxy: by default only the connecting address is used, never a forwarded header.
@@ -142,6 +144,7 @@ The stable types, the actions each one records, its object type and the keys in 
 * `media`: actions `uploaded`, `edited`, `deleted`. Object `attachment`. Data: `file`, `mime`; edits also have `diff`.
 * `comment`: actions `approved`, `unapproved`, `spam`, `not_spam`, `trashed`, `restored`, `edited`, `deleted`. Object `comment`. Data: `post_id`.
 * `taxonomy`: actions `created`, `edited`, `deleted`. Object `term`. Data: `taxonomy` (its name); edits also have `changed` (name, slug, description, parent) and `diff` (old and new values).
+* `menu`: actions `created`, `renamed`, `deleted`, `items_changed`, `locations_changed`. Object `menu` (the menu's term ID). Data: renames have `old` and `new` (names); `items_changed` has `added`, `removed`, `changed` (counts) and `items` (titles of up to 20 items); `locations_changed` has `old` and `new` (location slug to menu ID).
 * `user`: actions `created`, `deleted`, `role_changed`, `password_changed`, `profile_updated`. Object `user`. Data: `role`, `fields` (profile changes), `reassigned_to_id` (deleted), `network` (deleted on multisite).
 * `plugin`: actions `installed`, `updated`, `activated`, `deactivated`, `deleted`. Object `plugin` (the plugin file). Data: the plugin's `name` and `version` headers, `old_version` on an update, `network_wide` on multisite.
 * `theme`: actions `installed`, `updated`, `activated`, `deleted`. Object `theme`. Data: as for `plugin`.
@@ -216,6 +219,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 
 = 0.1.0 =
 * In development.
+* Navigation menus created, renamed and deleted, their items added, removed and changed (one event per save) and their theme locations.
 * Categories, tags and other terms created, edited (with the old and new name, slug, description and parent) and deleted.
 * WooCommerce stock changes: the old and new quantity of a product or variation, and whether an order, a product edit, Quick Edit, Bulk Edit, an import, the REST API or WP-CLI made it.
 * Settings history: a setting event's Details has a History link to every recorded change of that option, newest first, with before and after.
