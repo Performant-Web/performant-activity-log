@@ -20,6 +20,13 @@ require_once __DIR__ . '/StoreTestCase.php';
 class EventsControllerTest extends StoreTestCase {
 
 	/**
+	 * The REST server before the test.
+	 *
+	 * @var \WP_REST_Server|null
+	 */
+	private $server;
+
+	/**
 	 * An administrator.
 	 *
 	 * @var int
@@ -35,6 +42,7 @@ class EventsControllerTest extends StoreTestCase {
 
 	public function set_up() {
 		parent::set_up();
+		$this->server              = $GLOBALS['wp_rest_server'] ?? null; // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals
 		$GLOBALS['wp_rest_server'] = new \WP_REST_Server(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride, WordPress.NamingConventions.PrefixAllGlobals
 		do_action( 'rest_api_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		$this->admin  = self::factory()->user->create( array( 'role' => 'administrator' ) );
@@ -78,7 +86,7 @@ class EventsControllerTest extends StoreTestCase {
 	}
 
 	public function tear_down() {
-		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride, WordPress.NamingConventions.PrefixAllGlobals
+		$GLOBALS['wp_rest_server'] = $this->server; // phpcs:ignore WordPress.WP.GlobalVariablesOverride, WordPress.NamingConventions.PrefixAllGlobals
 		parent::tear_down();
 	}
 

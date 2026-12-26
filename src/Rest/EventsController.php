@@ -287,7 +287,6 @@ final class EventsController extends \WP_REST_Controller {
 			'readonly' => true,
 		);
 		return array(
-			'$schema'    => 'http://json-schema.org/draft-04/schema#',
 			'title'      => 'performant-log-event',
 			'type'       => 'object',
 			'properties' => array(
