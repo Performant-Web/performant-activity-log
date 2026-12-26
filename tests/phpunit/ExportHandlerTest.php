@@ -227,6 +227,53 @@ class ExportHandlerTest extends StoreTestCase {
 		$this->assertSame( 1, wp_verify_nonce( $query['_wpnonce'], 'perflog_export' ) );
 	}
 
+	/**
+	 * Columns for an event by a user from an address.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $ip      Address.
+	 * @param string $summary Summary.
+	 * @return array<string, int|string>
+	 */
+	private static function mine( int $user_id, string $ip, string $summary ): array {
+		return array(
+			'user_id' => $user_id,
+			'ip'      => $ip,
+			'summary' => $summary,
+		);
+	}
+
+	public function test_the_url_carries_role_ip_and_action_and_the_csv_has_only_the_matching_rows(): void {
+		$admin  = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
+		Store::insert_many(
+			array(
+				$this->event( self::mine( $admin, '203.0.113.5', 'Keep me' ) ),
+				$this->event( self::mine( $admin, '198.51.100.7', 'Wrong address' ) ),
+				$this->event( self::mine( $editor, '203.0.113.5', 'Wrong role' ) ),
+			)
+		);
+		$view  = array(
+			'role'         => 'administrator',
+			'ip'           => '203.0.113.5',
+			'event_action' => 'updated',
+		);
+		$query = array();
+		parse_str( (string) wp_parse_url( ExportHandler::url( new LogFilters( $view ), 'csv' ), PHP_URL_QUERY ), $query );
+
+		$this->assertSame( 'perflog_export', $query['action'] );
+		$this->assertSame( 'administrator', $query['role'] );
+		$this->assertSame( '203.0.113.5', $query['ip'] );
+		$this->assertSame( 'updated', $query['event_action'] );
+
+		$this->request( array( 'format' => 'csv' ) + $view );
+		$csv = $this->send();
+
+		$this->assertStringContainsString( 'Keep me', $csv );
+		$this->assertStringNotContainsString( 'Wrong address', $csv );
+		$this->assertStringNotContainsString( 'Wrong role', $csv );
+	}
+
 	public function test_buttons_show_only_when_the_view_has_events(): void {
 		$filters = new LogFilters( array( 'type' => 'auth' ) );
 

@@ -96,6 +96,24 @@ test.describe( 'Log screen', () => {
 		await expect( page.getByRole( 'link', { name: 'Clear filters' } ) ).toHaveCount( 0 );
 	} );
 
+	// F16: choose a Role, then follow a row's Similar events link, by keyboard.
+	test( 'Role filter, then Similar events, by keyboard', async ( { admin, page } ) => {
+		await admin.visitAdminPage( SCREEN );
+		await page.getByLabel( 'Role', { exact: true } ).selectOption( 'administrator' );
+		await page.getByRole( 'button', { name: 'Filter' } ).focus();
+		await page.keyboard.press( 'Enter' );
+		await expect( page.getByText( 'Users who have since been deleted or changed role are not matched.' ) ).toBeVisible();
+		await expect( page.locator( 'tr.perflog-event' ) ).toHaveCount( 50 );
+		await expect( page.getByText( 'Changed the site title' ) ).toHaveCount( 0 );
+
+		await page.getByRole( 'button', { name: /Details/ } ).first().focus();
+		await page.keyboard.press( 'Enter' );
+		await page.getByRole( 'link', { name: 'Similar events' } ).first().focus();
+		await page.keyboard.press( 'Enter' );
+		await expect( page ).toHaveURL( /event_action=/ );
+		await expect( page.locator( 'tr.perflog-event' ).first() ).toBeVisible();
+	} );
+
 	test( 'Who links to the user, details link to the item', async ( { admin, page } ) => {
 		const events = page.locator( 'tr.perflog-event' );
 		await admin.visitAdminPage( SCREEN );
@@ -142,6 +160,8 @@ test.describe( 'Log screen', () => {
 			await page.setViewportSize( { width: 390, height: 844 } );
 			await admin.visitAdminPage( `${ SCREEN }&s=${ encodeURIComponent( title ) }` );
 			const first = page.locator( 'tr.perflog-event' ).nth( 0 );
+			// The stacked filters (Role, IP address) fill the first screen at this width.
+			await first.scrollIntoViewIfNeeded();
 			await expect( first.locator( 'td.column-type' ) ).toBeInViewport();
 			await expect( first.locator( 'td.column-ip' ) ).toBeInViewport();
 			// The labels are CSS content (::before), which text matching can't see.

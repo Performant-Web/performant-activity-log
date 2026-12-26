@@ -77,6 +77,102 @@ class LogScreenTest extends StoreTestCase {
 		$this->assertStringContainsString( '11:00', $html, 'Paris is UTC+1 in December.' );
 	}
 
+	public function test_the_role_filter_shows_only_that_roles_users_and_says_who_is_not_matched(): void {
+		$admin_a = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$admin_b = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$editor  = self::factory()->user->create( array( 'role' => 'editor' ) );
+		Store::insert_many(
+			array(
+				$this->event( self::timed( 'By admin A', '2026-12-01 10:00:00' ) + array( 'user_id' => $admin_a ) ),
+				$this->event( self::timed( 'By admin B', '2026-12-01 11:00:00' ) + array( 'user_id' => $admin_b ) ),
+				$this->event( self::timed( 'By editor', '2026-12-01 12:00:00' ) + array( 'user_id' => $editor ) ),
+			)
+		);
+		$_GET['role'] = 'administrator';
+
+		$html = $this->render();
+
+		$this->assertStringContainsString( 'By admin A', $html );
+		$this->assertStringContainsString( 'By admin B', $html );
+		$this->assertStringNotContainsString( 'By editor', $html );
+		$this->assertStringContainsString( 'Users who have since been deleted or changed role are not matched.', $html );
+		$this->assertStringContainsString( '<option value="administrator" selected', $html );
+	}
+
+	public function test_an_unknown_role_or_a_bad_ip_is_ignored(): void {
+		Store::insert_many( array( $this->event( self::timed( 'One', '2026-12-01 10:00:00' ) ), $this->event( self::timed( 'Two', '2026-12-01 11:00:00' ) ) ) );
+		$_GET['role'] = 'nonsense';
+		$_GET['ip']   = 'not-an-ip';
+
+		$html = $this->render();
+
+		$this->assertStringContainsString( 'One', $html );
+		$this->assertStringContainsString( 'Two', $html );
+		$this->assertStringNotContainsString( 'have since been deleted', $html );
+	}
+
+	public function test_the_ip_filter_matches_the_stored_address_exactly(): void {
+		Store::insert_many(
+			array(
+				$this->event( self::timed( 'From here', '2026-12-01 10:00:00' ) + array( 'ip' => '203.0.113.5' ) ),
+				$this->event( self::timed( 'From there', '2026-12-01 11:00:00' ) + array( 'ip' => '198.51.100.7' ) ),
+			)
+		);
+		$_GET['ip'] = '203.0.113.5';
+
+		$html = $this->render();
+
+		$this->assertStringContainsString( 'From here', $html );
+		$this->assertStringNotContainsString( 'From there', $html );
+	}
+
+	public function test_similar_events_links_carry_type_action_and_object_or_only_type_and_action(): void {
+		Store::insert_many(
+			array(
+				$this->event( self::timed( 'With object', '2026-12-01 10:00:00' ) ),
+				$this->event( self::timed( 'No object', '2026-12-01 11:00:00' ) + self::no_object( 'auth', 'login' ) ),
+			)
+		);
+
+		$html = html_entity_decode( $this->render() );
+
+		$this->assertStringContainsString( 'type=post&event_action=updated&object_type=post&object_id=42">Similar events', $html );
+		$this->assertStringContainsString( 'type=auth&event_action=login">Similar events', $html );
+	}
+
+	public function test_following_similar_events_shows_the_matching_rows_only(): void {
+		Store::insert_many(
+			array(
+				$this->event( self::timed( 'Same one', '2026-12-01 10:00:00' ) ),
+				$this->event( self::timed( 'Same two', '2026-12-01 11:00:00' ) ),
+				$this->event( self::timed( 'Other action', '2026-12-01 12:00:00' ) + array( 'action' => 'deleted' ) ),
+			)
+		);
+		$_GET = array(
+			'page'         => LogScreen::SLUG,
+			'type'         => 'post',
+			'event_action' => 'updated',
+			'object_type'  => 'post',
+			'object_id'    => '42',
+		);
+
+		$html = $this->render();
+
+		$this->assertStringContainsString( 'Same one', $html );
+		$this->assertStringContainsString( 'Same two', $html );
+		$this->assertStringNotContainsString( 'Other action', $html );
+	}
+
+	public function test_similar_events_links_add_no_query(): void {
+		Store::insert_many( array( $this->event( self::timed( 'One', '2026-12-01 10:00:00' ) ) ) );
+		list( $base ) = $this->count_queries();
+
+		Store::insert_many( array( $this->event( self::timed( 'Two', '2026-12-01 11:00:00' ) ), $this->event( self::timed( 'Three', '2026-12-01 12:00:00' ) ) ) );
+		list( $more ) = $this->count_queries();
+
+		$this->assertSame( $base, $more );
+	}
+
 	public function test_every_cell_of_an_event_row_carries_its_column_heading(): void {
 		Store::insert_many( array( $this->event( self::timed( 'One', '2026-12-01 10:00:00' ) ) ) );
 
@@ -586,6 +682,22 @@ class LogScreenTest extends StoreTestCase {
 		$before = $wpdb->num_queries;
 		$html   = $this->render();
 		return array( $wpdb->num_queries - $before, $html );
+	}
+
+	/**
+	 * Columns for an event without an object.
+	 *
+	 * @param string $type   Type.
+	 * @param string $action Action.
+	 * @return array<string, string>
+	 */
+	private static function no_object( string $type, string $action ): array {
+		return array(
+			'type'        => $type,
+			'action'      => $action,
+			'object_type' => '',
+			'object_id'   => '',
+		);
 	}
 
 	/**
