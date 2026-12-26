@@ -11,8 +11,8 @@ use Performant\ActivityLog\Store;
 use Performant\ActivityLog\StoreSchema;
 
 /**
- * The log screen, server-rendered, with Log, Settings and Support tabs (SettingsScreen and
- * SupportScreen print the other two).
+ * The log screen, server-rendered, with Log, Statistics, Settings and Support tabs (StatsScreen,
+ * SettingsScreen and SupportScreen print the others).
  * The Log tab: LogFilters above, LogTable, then WordPress's paging links. Five queries a view (the
  * failed-write option, the table check, the rows, the count, the user list; SPEC §8). When the
  * table is missing, this screen alone shows a notice with Repair (Must never 6); a failed write
@@ -106,28 +106,43 @@ final class LogScreen {
 		echo '<div class="wrap perflog">';
 		printf( '<h1>%s</h1>', esc_html__( 'Activity Log', 'performant-activity-log' ) );
 		WriteErrorNotice::render();
-		$tab = SettingsScreen::is_current() ? SettingsScreen::TAB : ( SupportScreen::is_current() ? SupportScreen::TAB : '' );
+		$tab = self::current_tab();
 		$this->render_tabs( $tab );
 		if ( SettingsScreen::TAB === $tab ) {
 			( new SettingsScreen() )->render();
 		} elseif ( SupportScreen::TAB === $tab ) {
 			( new SupportScreen() )->render();
-		} elseif ( Store::exists() ) {
-			$this->render_log();
-		} else {
+		} elseif ( ! Store::exists() ) {
 			$this->render_missing();
+		} elseif ( StatsScreen::TAB === $tab ) {
+			( new StatsScreen() )->render();
+		} else {
+			$this->render_log();
 		}
 		echo '</div>';
 	}
 
 	/**
-	 * Print the Log, Settings and Support tabs, WordPress's nav-tab-wrapper.
+	 * The current tab's `tab` value, '' for the Log.
+	 */
+	private static function current_tab(): string {
+		foreach ( array( SettingsScreen::class, SupportScreen::class, StatsScreen::class ) as $screen ) {
+			if ( $screen::is_current() ) {
+				return $screen::TAB;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Print the Log, Statistics, Settings and Support tabs, WordPress's nav-tab-wrapper.
 	 *
 	 * @param string $tab The current tab's `tab` value, '' for the Log.
 	 */
 	private function render_tabs( string $tab ): void {
 		$tabs = array(
 			array( LogFilters::url(), __( 'Log', 'performant-activity-log' ), '' === $tab ),
+			array( StatsScreen::url(), __( 'Statistics', 'performant-activity-log' ), StatsScreen::TAB === $tab ),
 			array( SettingsScreen::url(), __( 'Settings', 'performant-activity-log' ), SettingsScreen::TAB === $tab ),
 			array( SupportScreen::url(), __( 'Support', 'performant-activity-log' ), SupportScreen::TAB === $tab ),
 		);

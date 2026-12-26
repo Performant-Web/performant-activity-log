@@ -182,3 +182,52 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+/* Statistics tab (Admin\StatsChart): colours from the admin palette, each series also has a pattern. */
+.perflog-chart {
+	display: block;
+	max-inline-size: 960px;
+	margin: 16px 0 8px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+}
+
+.perflog-chart .perflog-axis {
+	font-size: 11px;
+	fill: #50575e;
+}
+
+.perflog-s0 { color: var(--wp-admin-theme-color, #2271b1); }
+.perflog-s1 { color: var(--wp-admin-theme-color-darker-20, #135e96); }
+.perflog-s2 { color: color-mix(in srgb, var(--wp-admin-theme-color, #2271b1) 60%, #fff); }
+.perflog-s3 { color: color-mix(in srgb, var(--wp-admin-theme-color, #2271b1) 70%, #000); }
+.perflog-s4 { color: var(--wp-admin-theme-color-darker-10, #135e96); }
+.perflog-s5 { color: color-mix(in srgb, var(--wp-admin-theme-color, #2271b1) 40%, #000); }
+.perflog-s6 { color: color-mix(in srgb, var(--wp-admin-theme-color, #2271b1) 75%, #fff); }
+.perflog-s7 { color: color-mix(in srgb, var(--wp-admin-theme-color, #2271b1) 50%, #000); }
+.perflog-s8 { color: #646970; }
+
+.perflog-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 16px;
+	margin: 0 0 8px;
+	padding: 0;
+	list-style: none;
+}
+
+.perflog-swatch {
+	vertical-align: middle;
+	border: 1px solid #c3c4c7;
+}
+
+.perflog-stats-table {
+	max-inline-size: 960px;
+	margin-block-end: 24px;
+}
+
+.perflog-stats-table caption {
+	padding: 4px 0;
+	font-weight: 600;
+	text-align: start;
+}
