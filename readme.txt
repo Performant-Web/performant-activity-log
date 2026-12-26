@@ -114,9 +114,11 @@ Comment moderation: comments approved, unapproved, marked as spam or not spam, t
 
 Users created, deleted, given a new role, and profile changes (which fields changed; the display name's old and new values). A changed email address or password is noted without either value.
 
-Plugins and themes installed, activated, updated and deleted; plugins can also be deactivated. Updates include the old and new version. Failed installs, updates and deletions, and translation updates, are not recorded.
+Plugins and themes installed, activated, updated and deleted; plugins can also be deactivated. Updates include the old and new version. Failed installs, updates and deletions are not recorded.
 
 WordPress core updates, with the old and new version. Failed updates are not recorded.
+
+Translation updates: each language pack that updated for a plugin, theme or WordPress, with its locale and version, one entry per pack and locale. A failed pack is not recorded.
 
 Settings changes: the setting's name and its old and new values, with secrets masked (a setting whose name looks secret, such as `mailserver_pass`, has both values masked). A value larger than 64 KB is kept as its size and a fingerprint (SHA-256).
 
@@ -152,6 +154,7 @@ The stable types, the actions each one records, its object type and the keys in 
 * `plugin`: actions `installed`, `updated`, `activated`, `deactivated`, `deleted`. Object `plugin` (the plugin file). Data: the plugin's `name` and `version` headers, `old_version` on an update, `network_wide` on multisite.
 * `theme`: actions `installed`, `updated`, `activated`, `deleted`. Object `theme`. Data: as for `plugin`.
 * `core`: action `updated`. Object `core`. Data: `old_version`, `version`.
+* `translation`: action `updated`. Object `plugin`, `theme` or `core` (the object ID is the plugin's or theme's slug, or `wordpress` for core). Data: `language` (the locale, such as `de_DE`), `type` and `version`.
 * `setting`: actions `added`, `updated`, `deleted`. Object `option` (the setting's name). Data: `old` and `new` (secrets masked), `network` on multisite.
 * `woocommerce`: products, actions `created`, `edited`, `published`, `trashed`, `restored`, `deleted`, object `product`, data `product_type`; orders, actions `created`, `edited`, `trashed`, `restored`, `deleted`, object `shop_order`, data `order_number`; stock, action `stock_changed`, object `product`, data `old`, `new`, `change`, `source`, `order_number` and `parent_id`; settings, action `settings_changed`, object `option`, data `old`, `new` and `tab`.
 * `network`: sites, actions `created`, `deleted`, `archived`, `unarchived`, `spammed`, `unspammed`, `deactivated`, `activated`, object `site`, data `url`; users, actions `added_to_site` (data `role`), `removed_from_site`, `super_admin_granted`, `super_admin_revoked`, object `user`, data `site_id` where a site is involved.
@@ -222,6 +225,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 
 = 0.1.0 =
 * In development.
+* Translation updates are recorded: one event per plugin, theme or WordPress language pack and locale that updated, with the locale and version.
 * Navigation menus created, renamed and deleted, their items added, removed and changed (one event per save) and their theme locations.
 * Widgets added, removed, moved and changed.
 * Categories, tags and other terms created, edited (with the old and new name, slug, description and parent) and deleted.

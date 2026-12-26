@@ -149,7 +149,7 @@ final class Extensions {
 	}
 
 	/**
-	 * An upgrader run ended: record what it installed or updated. Translations are not recorded.
+	 * An upgrader run ended: record what it installed or updated. Translations are Listeners\Translations' (F11).
 	 *
 	 * @param mixed $upgrader   The upgrader.
 	 * @param mixed $hook_extra What ran: type, action, and plugin(s) or theme(s).
