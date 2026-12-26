@@ -56,11 +56,11 @@ final class WooOrders {
 	private array $routes = array();
 
 	/**
-	 * The number of the order whose stock is being reduced, restored or adjusted, or ''.
+	 * The order whose stock is being reduced, restored or adjusted, if any.
 	 *
-	 * @var string
+	 * @var \WC_Order|null
 	 */
-	private string $stock_order = '';
+	private ?\WC_Order $stock_order = null;
 
 	/**
 	 * Hook up. Adding the hooks costs no query.
@@ -212,12 +212,23 @@ final class WooOrders {
 	}
 
 	/**
-	 * The number of the order whose stock is being changed right now, or '' (read-only, for `WooStock`).
+	 * The number of the order whose stock work is under way, if it has a line for this product or
+	 * variation, else '' (read-only, for `WooStock`). The line check keeps a stock-work note that
+	 * WooCommerce never closed from being put on an unrelated change.
 	 *
+	 * @param int $product_id The product or variation whose stock changed.
 	 * @return string
 	 */
-	public function stock_order(): string {
-		return $this->stock_order;
+	public function stock_order_for( int $product_id ): string {
+		if ( null === $this->stock_order ) {
+			return '';
+		}
+		foreach ( $this->stock_order->get_items() as $item ) {
+			if ( $item instanceof \WC_Order_Item_Product && in_array( $product_id, array( $item->get_product_id(), $item->get_variation_id() ), true ) ) {
+				return (string) $this->stock_order->get_order_number();
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -237,7 +248,7 @@ final class WooOrders {
 	 * @return mixed $can, unchanged.
 	 */
 	public function stock_starting( $can, $order = null ) {
-		$this->stock_order = $order instanceof \WC_Order ? (string) $order->get_order_number() : '';
+		$this->stock_order = $order instanceof \WC_Order ? $order : null;
 		return $can;
 	}
 
@@ -249,7 +260,7 @@ final class WooOrders {
 	 */
 	public function stock_allowed( $can ) {
 		if ( ! $can ) {
-			$this->stock_order = '';
+			$this->stock_order = null;
 		}
 		return $can;
 	}
@@ -261,7 +272,7 @@ final class WooOrders {
 	 */
 	public function item_saving( $item ): void {
 		$order             = $item instanceof \WC_Order_Item ? wc_get_order( $item->get_order_id() ) : null;
-		$this->stock_order = $order instanceof \WC_Order ? (string) $order->get_order_number() : '';
+		$this->stock_order = $order instanceof \WC_Order ? $order : null;
 	}
 
 	/**
@@ -271,14 +282,14 @@ final class WooOrders {
 	 */
 	public function refund_creating( $refund ): void {
 		$order             = $refund instanceof \WC_Order_Refund ? wc_get_order( $refund->get_parent_id() ) : null;
-		$this->stock_order = $order instanceof \WC_Order ? (string) $order->get_order_number() : '';
+		$this->stock_order = $order instanceof \WC_Order ? $order : null;
 	}
 
 	/**
 	 * The stock work on an order is over.
 	 */
 	public function stock_done(): void {
-		$this->stock_order = '';
+		$this->stock_order = null;
 	}
 
 	/**
