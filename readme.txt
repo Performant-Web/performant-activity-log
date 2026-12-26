@@ -150,6 +150,10 @@ The stable types, the actions each one records, its object type and the keys in 
 
 The hooks for developers: `perflog_record()` adds an event; `perflog_ignore` (`false`, the event) drops or keeps one; `perflog_ip` changes the stored address; `perflog_sensitive_patterns` and `perflog_sensitive_options` extend the masked names; `perflog_sensitive_value_patterns` adds value shapes (PCRE patterns) to mask; `perflog_view_capability` changes who can see the log; `perflog_loaded` runs once the plugin has loaded.
 
+= Can I see every change to one setting? =
+
+Yes. A setting event's Details has a History link to every recorded change of that option, newest first, with who, when, and before and after.
+
 = Can I read the log with WP-CLI? =
 
 Yes: `wp performant-log list` prints this site's events, newest first, 100 by default (`--limit=0` for all). Filter with `--user=<id, login or email>`, `--type=<type>` (such as `auth`, `content` or `setting`) and `--since=<date>` (such as `2026-12-01` or `"-7 days"`, in the site's timezone), and choose `--format=table`, `json` or `csv`. Times are shown in UTC. On multisite, `--url` picks the site. For example: `wp performant-log list --type=auth --since="-7 days" --format=csv`.
@@ -205,6 +209,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 
 = 0.1.0 =
 * In development.
+* Settings history: a setting event's Details has a History link to every recorded change of that option, newest first, with before and after.
 * Settings history masks values shaped like a key (a JWT, a long hexadecimal or base64 string) whatever the setting's name; the `perflog_sensitive_value_patterns` filter adds shapes.
 * New "Only record these settings" field on the Settings tab: list the option names to record, and other settings are skipped.
 * The Log tab fits a phone screen: below 782 px each event stacks its cells under their column names, and a Details diff shows Before above After.
