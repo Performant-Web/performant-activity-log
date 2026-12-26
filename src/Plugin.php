@@ -99,6 +99,9 @@ final class Plugin {
 		( new PrivacyExporter() )->hook();
 		( new PrivacyEraser() )->hook();
 
+		// Every request that routes REST: only the hook is added; the routes cost no query (F18).
+		Rest\EventsController::hook();
+
 		// WP-CLI only: a web request never loads the command's class.
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			Cli\ListCommand::register();

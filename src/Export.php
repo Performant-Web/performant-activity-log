@@ -123,7 +123,7 @@ final class Export {
 	 * @param array<string, mixed> $row Row from Store::query().
 	 * @return array<string, mixed>
 	 */
-	private static function item( array $row ): array {
+	public static function item( array $row ): array {
 		$names = array(
 			'user'    => 'user_label',
 			'browser' => 'ua_short',

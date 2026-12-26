@@ -145,6 +145,17 @@ Yes. Call `perflog_record()` (check `function_exists( 'perflog_record' )` first)
 
 The time, the user (or WP-CLI, Cron or System), the IP address and a short browser summary are filled in for you, and secrets in `data` are masked. The `perflog_ignore` filter (`false`, the event) can drop any event, or return `false` to keep one the default list would ignore. The `perflog_ip` filter changes the stored IP address, for example behind a trusted proxy: by default only the connecting address is used, never a forwarded header.
 
+= For developers: REST API =
+
+Read only, for administrators (or whoever `perflog_view_capability` allows). Authenticate with a cookie and nonce, or an application password. Nothing can be written over REST.
+
+* `GET /wp-json/performant-log/v1/events`: newest first. Parameters: `search`, `user_id`, `role`, `type`, `action`, `object_type`, `object_id`, `ip`, `after` and `before` (RFC 3339 dates), `page` (default 1) and `per_page` (1 to 100, default 10). The headers `X-WP-Total` and `X-WP-TotalPages` give the count.
+* `GET /wp-json/performant-log/v1/events/<id>`: one event; 404 for an unknown ID.
+
+Each event has `id`, `ts` (UTC), `user_id`, `user`, `type`, `action`, `object_type`, `object_id`, `summary`, `ip`, `browser` and `data` (an object), the same as the JSON export.
+
+`curl -u admin:"xxxx xxxx xxxx xxxx xxxx xxxx" "https://example.com/wp-json/performant-log/v1/events?type=content&per_page=20"`
+
 = For developers: event types =
 
 The stable types, the actions each one records, its object type and the keys in its `data`. The object type is the `object_type` the event stores; `data` keys are listed where an event has them. Your own types and actions are fine too.
@@ -234,6 +245,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 
 = 0.1.0 =
 * In development.
+* REST API: read-only `GET /performant-log/v1/events` and `/events/<id>`, with the log screen's filters, for administrators.
 * The log screen filters by Role and IP address, and each event's details link to Similar events; exports follow the filters.
 * WP-CLI: `wp performant-log list` takes `--role=<role>` and `--ip=<address>` filters, as the log screen does.
 * Failed emails are recorded, one entry per error code and source per 10 minutes, with no address, subject or message.
