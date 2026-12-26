@@ -15,7 +15,7 @@ namespace Performant\ActivityLog;
 final class Recorder {
 
 	/** The stable event types (F6). Other plugins may use their own. */
-	public const TYPES = array( 'auth', 'content', 'media', 'comment', 'taxonomy', 'menu', 'widget', 'user', 'plugin', 'theme', 'core', 'translation', 'site_editor', 'setting', 'woocommerce', 'network', 'privacy_request', 'system' );
+	public const TYPES = array( 'auth', 'content', 'media', 'comment', 'taxonomy', 'menu', 'widget', 'user', 'plugin', 'theme', 'core', 'translation', 'site_editor', 'setting', 'woocommerce', 'network', 'privacy_request', 'email', 'system' );
 
 	/** Events kept per request; later ones are counted in one overflow event. */
 	public const MAX_EVENTS = 100;
@@ -57,7 +57,7 @@ final class Recorder {
 	/**
 	 * Events to fold into a recent matching row at shutdown, each with its window and summary.
 	 *
-	 * @var array<int, array{event: array<string, mixed>, seconds: int, summary: callable(int): string}>
+	 * @var array<int, array{event: array<string, mixed>, seconds: int, summary: callable(int): string, data_keys: string[]}>
 	 */
 	private static array $collapsed = array();
 
@@ -88,16 +88,18 @@ final class Recorder {
 	 * @param array<string, mixed> $event   As for record(); its summary is the one for a count of 1.
 	 * @param int                  $seconds The window.
 	 * @param callable(int):string $summary The summary for a count above 1.
+	 * @param string[]             $data_keys Keys of the event's data that must match too.
 	 */
-	public static function collapse( array $event, int $seconds, callable $summary ): void {
+	public static function collapse( array $event, int $seconds, callable $summary, array $data_keys = array() ): void {
 		try {
 			$event = self::accept( $event );
 			if ( null !== $event ) {
 				$event['data']['count'] = 1;
 				self::$collapsed[]      = array(
-					'event'   => $event,
-					'seconds' => $seconds,
-					'summary' => $summary,
+					'event'     => $event,
+					'seconds'   => $seconds,
+					'summary'   => $summary,
+					'data_keys' => $data_keys,
 				);
 			}
 		} catch ( \Throwable $error ) {
@@ -128,7 +130,7 @@ final class Recorder {
 			$where    = static fn ( array $event ): array => array_replace( $event, array( 'ip' => IpAddress::stored( (string) $event['ip'], $setting ) ) );
 			$pending -= Store::insert_many( array_map( $where, $events ) );
 			foreach ( $collapsed as $item ) {
-				$pending -= Store::bump( self::COLLAPSE_MATCH, $item['seconds'], $where( $item['event'] ), $item['summary'] ) ? 1 : 0;
+				$pending -= Store::bump( self::COLLAPSE_MATCH, $item['seconds'], $where( $item['event'] ), $item['summary'], $item['data_keys'] ) ? 1 : 0;
 			}
 			$reason = Store::write_error();
 		} catch ( \Throwable $error ) {
