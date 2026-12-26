@@ -1,5 +1,4 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { settingsEvents } from './utils/debug-log';
 
 // Settings history with restore (F19, #253): change the Site Title, open its History, restore
 // the earlier value, confirm with the keyboard.
@@ -10,11 +9,13 @@ test.describe( 'Settings history restore', () => {
 
 	test.beforeEach( async ( { requestUtils } ) => {
 		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'active' } } );
-		original = settingsEvents( 'reset', 'a' ).trim();
+		const settings = await requestUtils.rest( { path: '/wp/v2/settings' } );
+		original = ( settings as { title: string } ).title;
+		await requestUtils.rest( { method: 'POST', path: '/wp/v2/settings', data: { title: 'a' } } );
 	} );
 
-	test.afterEach( () => {
-		settingsEvents( 'reset', original );
+	test.afterEach( async ( { requestUtils } ) => {
+		await requestUtils.rest( { method: 'POST', path: '/wp/v2/settings', data: { title: original } } );
 	} );
 
 	test( 'restoring the earlier site title shows both values, then a new row in the history', async ( { admin, page } ) => {
@@ -24,10 +25,11 @@ test.describe( 'Settings history restore', () => {
 		await expect( page.getByText( 'Settings saved.' ) ).toBeVisible();
 
 		await admin.visitAdminPage( 'tools.php?page=perflog' );
-		const event = page.locator( 'tr.perflog-event', { hasText: 'Changed setting blogname' } );
+		const event = page.locator( 'tr.perflog-event', { hasText: 'Changed setting blogname' } ).first();
 		await event.getByRole( 'button', { name: /^Details/ } ).click();
 		await event.locator( 'xpath=following-sibling::tr[1]' ).getByRole( 'link', { name: 'History' } ).click();
 		await expect( page.getByText( 'History of the setting blogname.' ) ).toBeVisible();
+		const before = await page.locator( 'tr.perflog-event' ).count();
 		const row = page.locator( 'tr.perflog-event' ).first();
 		await row.getByRole( 'button', { name: /^Details/ } ).click();
 		const details = row.locator( 'xpath=following-sibling::tr[1]' );
@@ -47,7 +49,7 @@ test.describe( 'Settings history restore', () => {
 		await page.keyboard.press( 'Enter' );
 
 		await expect( page.getByText( 'Setting restored.' ) ).toBeVisible();
-		await expect( page.locator( 'tr.perflog-event' ) ).toHaveCount( 2 );
+		await expect( page.locator( 'tr.perflog-event' ) ).toHaveCount( before + 1 );
 
 		await admin.visitAdminPage( 'options-general.php' );
 		await expect( page.getByRole( 'textbox', { name: 'Site Title' } ) ).toHaveValue( 'a' );
