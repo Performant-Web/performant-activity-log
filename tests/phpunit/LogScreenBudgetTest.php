@@ -94,6 +94,23 @@ class LogScreenBudgetTest extends StoreTestCase {
 		}
 	}
 
+	/**
+	 * SPEC §8 (F17): the table check and StoreStats' three queries.
+	 */
+	public function test_the_statistics_view_costs_four_queries_or_fewer(): void {
+		$this->seed();
+		foreach ( array( '7', '30', '90' ) as $days ) {
+			list( $queries, , $html ) = $this->measure(
+				array(
+					'tab'  => 'stats',
+					'days' => $days,
+				)
+			);
+			$this->assertLessThanOrEqual( 4, $queries, "Queries for the $days-day Statistics view." );
+			$this->assertStringContainsString( '<h2>Last', $html );
+		}
+	}
+
 	public function test_empty_table_first_page_is_within_budget(): void {
 		list( $queries, , $html ) = $this->measure( array() );
 

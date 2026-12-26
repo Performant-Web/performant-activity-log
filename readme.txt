@@ -27,6 +27,8 @@ Users created, deleted, given a new role, and profile changes.
 * WooCommerce products, orders and settings, when WooCommerce is active.
 * Multisite network actions: sites, users added to and removed from sites, and super admins.
 
+The Statistics tab shows events per day (stacked by type), events by type, the 10 most active users and failed logins per day for the last 7, 30 or 90 days, as charts drawn on the server with a table of the same figures under each; no script needed.
+
 Each event says who did it (a user, or WP-CLI, Cron or System), what changed, when, the IP address and a short browser summary. Browse them on one screen, newest first, with search, filters and a diff view; read them with `wp performant-log list`; or add your own with `perflog_record()`.
 
 = What it never does =
@@ -245,6 +247,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 
 = 0.1.0 =
 * In development.
+* New Statistics tab: events per day, by type, the most active users and failed logins per day, as charts with tables, drawn without script.
 * REST API: read-only `GET /performant-log/v1/events` and `/events/<id>`, with the log screen's filters, for administrators.
 * The log screen filters by Role and IP address, and each event's details link to Similar events; exports follow the filters.
 * WP-CLI: `wp performant-log list` takes `--role=<role>` and `--ip=<address>` filters, as the log screen does.

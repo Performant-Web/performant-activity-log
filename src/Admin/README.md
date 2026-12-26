@@ -1,4 +1,4 @@
-# src/Admin/: the log screen, its Settings and Support tabs and the Dashboard widget
+# src/Admin/: the log screen, its Statistics, Settings and Support tabs and the Dashboard widget
 
 Tools → Activity Log. `Plugin::boot()` calls `LogScreen::hook()` in the admin only. A view flows
 like this: `LogScreen::render()` checks the capability and the table, reads the filters from the
@@ -25,6 +25,8 @@ Details, including the four-query budget, are in [SPEC §7](../../SPEC.md#7-desi
 | `WriteErrorNotice` | The failed-write notice on the log screen, and its Dismiss. | `render()`; `dismiss()` on `admin_post_perflog_dismiss_write_error` (hooked by `LogScreen`). | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `SettingsScreen` | The Settings tab: the retention fields, the Dashboard switch and their save. | `hook()`; `save()` on `admin_post_perflog_save_settings`; `render()`, `url()`, `is_current()`, `can_save()`. | `tests/phpunit/SettingsTest.php`, `tests/e2e/settings-screen.spec.ts` |
 | `SupportScreen` | The Support tab: Copy diagnostics in a read-only textarea, and its copy button. | `hook()`; `enqueue()` on `admin_enqueue_scripts` (this tab only); `render()`, `markup()`, `url()`, `is_current()`. | `tests/phpunit/SupportScreenTest.php`, `tests/e2e/support.spec.ts` |
+| `StatsScreen` | The Statistics tab (F17): the 7, 30 or 90 day window as plain links, then the charts and tables from `StoreStats::window()`; the empty, failed and 403 states. | `render()`, `url()`, `is_current()`, `days()`. | `tests/phpunit/StatsScreenTest.php`, `tests/phpunit/LogScreenBudgetTest.php`, `tests/e2e/statistics.spec.ts` |
+| `StatsChart` | Pure: figures in, escaped HTML out. Inline SVG charts (events per day stacked by type, by type, failed logins per day), each with a pattern per series and a table of the same numbers; the top users as a table. | `per_day()`, `by_type()`, `failed_logins()`, `users()`, `series()`. | `tests/phpunit/StatsChartTest.php` |
 | `ExportHandler` | Export CSV and Export JSON on the Log tab, and their download. | `render_buttons()` with the filters and total; `url()`; `download()` on `admin_post_perflog_export` (hooked by `LogScreen`), `send()`, `headers()`. | `tests/phpunit/ExportHandlerTest.php`, `tests/e2e/export.spec.ts` |
 | `LogFilters` | The GET filter form and the query arguments it stands for. | `from_request()`, `query_args()`, `is_filtered()`, `page()`, `url()`, `render()`. | `tests/phpunit/LogScreenTest.php`, `tests/e2e/log-screen.spec.ts` |
 | `SettingsHistory` | The history view of one setting (F19): `&history=<option>` is the Log tab filtered to `object_type` `option` and that `object_id`; the History link in a setting row's Details. | `option_from()`, `url()`, `has_history()`; used by `LogFilters` and `LogTable`; no query of its own. | `tests/phpunit/SettingsHistoryTest.php`, `tests/phpunit/LogScreenTest.php`, `tests/phpunit/LogScreenBudgetTest.php` |
