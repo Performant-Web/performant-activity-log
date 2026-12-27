@@ -117,8 +117,9 @@ class StoreSummaryTest extends StoreTestCase {
 		$extensions = StoreSummary::week( self::SINCE, self::UNTIL )['extensions'];
 
 		$this->assertCount( 20, $extensions );
-		// All share one ts. The order comes from ORDER BY ts DESC, id DESC (src/StoreSummary.php).
-		// This test does not prove the id DESC term: on InnoDB the ts index read backwards gives the same order.
+		// All share one ts, so the order of the tie is what is checked. Mutation runs: `id ASC` in
+		// place of `id DESC` fails this test; removing `id DESC` survives it, because on InnoDB the
+		// ts index read backwards gives the same order. So this test does not prove the id DESC term.
 		$this->assertSame( array( 'theme', 'updated', 'Ext 25', '1.25' ), $extensions[0] );
 		$this->assertSame( array( 'plugin', 'updated', 'Ext 24', '1.24' ), $extensions[1] );
 		$this->assertSame( range( 25, 6 ), array_map( static fn( array $row ): int => (int) substr( $row[2], 4 ), $extensions ) );
