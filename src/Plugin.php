@@ -78,6 +78,8 @@ final class Plugin {
 		( new Listeners\PrivacyRequests() )->hook();
 		// Every request: a send can fail anywhere (a form, cron, WP-CLI); hooking costs no query.
 		( new Listeners\Mail() )->hook();
+		// Every request: the weekly Site Health check runs in WP-Cron; hooking costs no query.
+		( new Listeners\HealthStatus() )->hook();
 		// Multisite only: sites and network users change in the Network Admin, over WP-CLI and in a site's admin.
 		if ( is_multisite() ) {
 			( new Listeners\Network() )->hook();

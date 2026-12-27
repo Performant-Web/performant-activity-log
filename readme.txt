@@ -25,6 +25,7 @@ Users created, deleted, given a new role, and profile changes.
 * Plugins and themes installed, activated, updated and deleted, and WordPress core updates.
 * Settings changes, with the old and new values and secrets masked.
 * WooCommerce products, orders and settings, when WooCommerce is active.
+* Site Health status changes found by WordPress's weekly check (a test going from good to critical, say).
 * Multisite network actions: sites, users added to and removed from sites, and super admins.
 
 The Statistics tab shows events per day (stacked by type), events by type, the 10 most active users and failed logins per day for the last 7, 30 or 90 days, as charts drawn on the server with a table of the same figures under each; no script needed.
@@ -142,7 +143,7 @@ Each event stores who made the change (user ID and display name), what changed, 
 
 Yes. Call `perflog_record()` (check `function_exists( 'perflog_record' )` first) with an array:
 
-* `type`, `action` and `summary` are required. `type` and `action` are 1 to 40 characters of a-z, 0-9, `_` and `-`. The stable types are `auth`, `content`, `media`, `comment`, `taxonomy`, `menu`, `user`, `plugin`, `theme`, `core`, `setting`, `woocommerce`, `network` and `system`; you may use your own.
+* `type`, `action` and `summary` are required. `type` and `action` are 1 to 40 characters of a-z, 0-9, `_` and `-`. The stable types are `auth`, `content`, `media`, `comment`, `taxonomy`, `menu`, `user`, `plugin`, `theme`, `core`, `setting`, `woocommerce`, `network`, `site_health` and `system`; you may use your own.
 * `object_type`, `object_id`, `data` (an array), `user_id` and `user_label` are optional.
 
 The time, the user (or WP-CLI, Cron or System), the IP address and a short browser summary are filled in for you, and secrets in `data` are masked. The `perflog_ignore` filter (`false`, the event) can drop any event, or return `false` to keep one the default list would ignore. The `perflog_ip` filter changes the stored IP address, for example behind a trusted proxy: by default only the connecting address is used, never a forwarded header.
@@ -178,6 +179,7 @@ The stable types, the actions each one records, its object type and the keys in 
 * `setting`: actions `added`, `updated`, `deleted`. Object `option` (the setting's name). Data: `old` and `new` (secrets masked), `network` on multisite.
 * `woocommerce`: products, actions `created`, `edited`, `published`, `trashed`, `restored`, `deleted`, object `product`, data `product_type`; orders, actions `created`, `edited`, `trashed`, `restored`, `deleted`, object `shop_order`, data `order_number`; stock, action `stock_changed`, object `product`, data `old`, `new`, `change`, `source`, `order_number` and `parent_id`; settings, action `settings_changed`, object `option`, data `old`, `new` and `tab`.
 * `network`: sites, actions `created`, `deleted`, `archived`, `unarchived`, `spammed`, `unspammed`, `deactivated`, `activated`, object `site`, data `url`; users, actions `added_to_site` (data `role`), `removed_from_site`, `super_admin_granted`, `super_admin_revoked`, object `user`, data `site_id` where a site is involved.
+* `site_health`: actions `status_changed` (object `test`, the test's slug; data `old`, `new` among `good`, `recommended`, `critical`, and `label`) and `checked` (object `test`, no ID; data `tests`, test slug ⇒ status, for tests with no earlier event). Recorded from WordPress's weekly Site Health check only.
 * `email`: action `failed`. Object `mail` (no ID). Data: `recipients` (a count), `error_code`, `source` (the plugin folder, `theme` or the core screen, when known), `count` (failures folded into the row). Never an address, subject, message or error text.
 * `privacy_request`: actions `requested`, `confirmed`, `completed`, `failed`. Object `request` (the request's ID). Data: `kind` (`export` or `erase`). Never the requester's email address.
 * `system`: action `overflow`, recorded when a request records more than 100 events. Data: `not_recorded` (how many). Action `summary_failed`, recorded when the weekly summary email could not be sent. Data: `reason` (the mailer's message, without the address).
@@ -247,6 +249,7 @@ Deleting it from the Plugins screen removes the activity log, its settings and i
 
 = 0.1.0 =
 * In development.
+* Site Health status changes from WordPress's weekly check are recorded, with one baseline row on a fresh log.
 * New Statistics tab: events per day, by type, the most active users and failed logins per day, as charts with tables, drawn without script.
 * REST API: read-only `GET /performant-log/v1/events` and `/events/<id>`, with the log screen's filters, for administrators.
 * The log screen filters by Role and IP address, and each event's details link to Similar events; exports follow the filters.
