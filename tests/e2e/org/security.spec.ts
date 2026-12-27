@@ -7,8 +7,8 @@ import { submitLoginForm } from '../utils/login';
 // Org pain suite, security (QUALITY §3, SPEC §10, #42): every entry point of ours that reads the log
 // or changes something refuses anonymous users, subscribers and requests without a valid nonce, and
 // nothing changes. The entry points are the log screen, Repair, the settings save, Dismiss on the
-// failed-write notice, Export (#200, a GET that downloads the view) and the settings restore (#253);
-// the first test
+// failed-write notice, Export (#200, a GET that downloads the view), the settings restore (#253) and
+// the read-only REST routes for events (F18, #296); the first test
 // fails when one is added (a REST route, an admin-ajax or admin-post action), until it is added here.
 // tests/e2e/fixtures/security-probe.php lists our hooks and routes and gives a user's own nonce.
 const PLUGIN = 'performant-activity-log/performant-activity-log';
@@ -24,6 +24,10 @@ const NOT_ALLOWED = 'Sorry, you are not allowed to do that.';
 const EXPIRED = 'The link you followed has expired.';
 // Text of the seeded events (tests/e2e/fixtures/log-events.php): none may show in a refused answer.
 const EVENT_TEXT = [ 'Changed the site title', 'Updated “Post', 'Activated Akismet' ];
+// The REST routes of ours (F18): the namespace index and the two read routes. All read-only.
+const REST_ROUTES = [ '/performant-log/v1', '/performant-log/v1/events', '/performant-log/v1/events/(?P<id>\\d+)' ];
+const REST_EVENTS = '/wp-json/performant-log/v1/events';
+const REST_EVENT = `${ REST_EVENTS }/1`;
 const ATTEMPT = { retention_days: '7', max_rows: '2000' };
 
 type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string };
@@ -32,6 +36,11 @@ async function probe( request: APIRequestContext, nonceFor = '' ): Promise< Prob
 	const response = await request.get( `/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=${ nonceFor }` );
 	expect( response.status(), 'the security probe answers' ).toBe( 200 );
 	return ( await response.json() ) as Probe;
+}
+
+/** GET a REST route as the request's user; the nonce (core's `wp_rest`) is sent as the REST client does. None when `nonce` is null. */
+function restGet( request: APIRequestContext, path: string, nonce: string | null ) {
+	return request.get( path, { headers: null === nonce ? {} : { 'X-WP-Nonce': nonce }, maxRedirects: 0 } );
 }
 
 /** POST to admin-post.php as the request's user, without following the redirect. No nonce when `nonce` is null. */
@@ -76,9 +85,9 @@ test.describe( 'Org pain suite: our entry points refuse callers without the righ
 	} );
 
 	test.describe( 'as the administrator', () => {
-		test( 'the entry points are the six this spec checks', async ( { page } ) => {
+		test( 'the entry points are the seven this spec checks', async ( { page } ) => {
 			const found = await probe( page.request );
-			expect( found.rest, 'REST routes of ours (add them to this spec)' ).toEqual( [] );
+			expect( found.rest, 'REST routes of ours (add them to this spec)' ).toEqual( REST_ROUTES );
 			expect( found.ajax, 'admin-ajax actions of ours (add them to this spec)' ).toEqual( [] );
 			expect( found.admin_post, 'admin-post actions of ours (add them to this spec)' ).toEqual( [
 				`admin_post_${ DISMISS }`,
@@ -87,6 +96,17 @@ test.describe( 'Org pain suite: our entry points refuse callers without the righ
 				`admin_post_${ RESTORE }`,
 				`admin_post_${ SAVE }`,
 			] );
+		} );
+
+		test( 'REST: the events are read, and nothing is writable', async ( { page } ) => {
+			const nonce = ( await probe( page.request, 'wp_rest' ) ).nonce;
+			const read = await restGet( page.request, REST_EVENTS, nonce );
+			expect( read.status() ).toBe( 200 );
+			expect( await read.text() ).toContain( EVENT_TEXT[ 0 ] );
+			for ( const method of [ 'post', 'put', 'patch', 'delete' ] as const ) {
+				const response = await page.request[ method ]( REST_EVENTS, { headers: { 'X-WP-Nonce': nonce }, data: { summary: 'forged' } } );
+				expect( response.status(), `${ method } on the events route` ).toBe( 404 );
+			}
 		} );
 
 		test( 'the log screen shows the events: the refusals below are not an empty log', async ( { page } ) => {
@@ -229,6 +249,15 @@ test.describe( 'Org pain suite: our entry points refuse callers without the righ
 			expect( body ).toContain( NOT_ALLOWED );
 			expectNoEvents( body );
 		} );
+
+		test( 'REST, with the subscriber\'s own valid nonce: 403 for the list and for one event, no event', async ( { page } ) => {
+			const nonce = ( await probe( page.request, 'wp_rest' ) ).nonce;
+			for ( const path of [ REST_EVENTS, REST_EVENT ] ) {
+				const response = await restGet( page.request, path, nonce );
+				expect( response.status(), path ).toBe( 403 );
+				expectNoEvents( await response.text() );
+			}
+		} );
 	} );
 
 	test.describe( 'anonymous', () => {
@@ -274,6 +303,14 @@ test.describe( 'Org pain suite: our entry points refuse callers without the righ
 			const response = await exportGet( page.request, null );
 			expect( response.status() ).toBe( 400 );
 			expectNoEvents( await response.text() );
+		} );
+
+		test( 'REST: 401 for the list and for one event, no event', async ( { page } ) => {
+			for ( const path of [ REST_EVENTS, REST_EVENT ] ) {
+				const response = await restGet( page.request, path, null );
+				expect( response.status(), path ).toBe( 401 );
+				expectNoEvents( await response.text() );
+			}
 		} );
 	} );
 } );
