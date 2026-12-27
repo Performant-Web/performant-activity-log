@@ -43,6 +43,8 @@ test.describe( 'Org pain suite: no churn', () => {
 		const hpos = woocommerce && wpCli( 'option get woocommerce_custom_orders_table_enabled' ).trim() === 'yes';
 		const screens = woocommerce ? [ ...SCREENS, WOOCOMMERCE_SCREENS[ 0 ], WOOCOMMERCE_SCREENS[ hpos ? 1 : 2 ] ] : SCREENS;
 
+		// The weekly Site Health check writes F14's one baseline row on a fresh log; run it first (SPEC F14).
+		wpCli( 'cron event run wp_site_health_scheduled_check' );
 		const before = highestId();
 		for ( const screen of screens ) {
 			const response = await page.goto( `/wp-admin/${ screen }` );
