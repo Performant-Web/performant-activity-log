@@ -115,6 +115,9 @@ class WooSettingsListenerTest extends RecorderTestCase {
 		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE data LIKE %s", '%sk_live_abc%' ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
+	/**
+	 * Skips without WooCommerce; CI's `woocommerce` job is where it runs (#257).
+	 */
 	public function test_a_key_shaped_value_in_a_settings_tab_save_is_masked() {
 		$this->in_save(
 			'general',
