@@ -4,7 +4,7 @@
 | --- | --- |
 | Slug | `performant-activity-log` |
 | Status | approved (Mike, 12-12, factory#344) |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-28 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (as cm; factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-activity-log.md`; data in Performant-Web/plugin-scout |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -158,7 +158,6 @@ Mike, 2026-12-25 10:50 Toronto (issue #244): "whatever work needs to get done, o
 - `Listeners\Taxonomies` (`src/Listeners/Taxonomies.php`, F9): turns term hooks into `taxonomy` events; compares the term before and after the save, ignoring counts. A term deleted with its taxonomy's other terms (a bulk delete) is one event per term, within the buffer's cap.
 - `Listeners\Menus` (`src/Listeners/Menus.php`, F10): `menu` events. Menu saves in the Customizer and on Appearance → Menus are one event per save; items are compared as a set by ID, title and parent. Items are read once before the request's first item write (`wp_insert_post_data` for an added `nav_menu_item`, a `_menu_item_*` meta write for a changed one, because `wp_update_nav_menu_item()` writes the meta before `wp_update_post()`, or `before_delete_post`) and compared at `shutdown`; the locations are the `nav_menu_locations` key of `theme_mods_<stylesheet>`, and `Listeners\Settings` records no `setting` event when that is the only key that changed.
 - `Listeners\Widgets` (`src/Listeners/Widgets.php`, F10): `widget` events. The widget options (`sidebars_widgets`, and `widget_<id_base>` for classic and block widgets) arrive through `added_option` and `updated_option` with old and new values; the first old and last new of a request are compared at `shutdown` priority 0, so a widget added with its settings is one `added`. A move to `wp_inactive_widgets` is `removed`; a reorder within one sidebar records nothing. `updated` holds the settings masked by key (`Masker`) and value (`ValueMasker`). No query on a page load.
-- `Listeners\Widgets` (`src/Listeners/Widgets.php`, F10): `widget` events, comparing a sidebar's widget list and each widget's masked settings before and after a save.
 - `Listeners\Translations` (`src/Listeners/Translations.php`, F11): `translation` events from the upgrader hooks; the files' contents are never read.
 - `Listeners\PrivacyRequests` (`src/Listeners/PrivacyRequests.php`, F12): `privacy_request` events from changes of a request's status; reads the request's ID, kind and status only.
 - `Listeners\SiteEditor` (`src/Listeners/SiteEditor.php`, F13): `site_editor` events for the Site Editor's template, template-part, global-styles, pattern and font items; one event per save, a save that changes nothing records nothing.
@@ -190,7 +189,7 @@ Mike, 2026-12-25 10:50 Toronto (issue #244): "whatever work needs to get done, o
 ## 10. Privacy, security, install
 - No outside connections. Support context comes from Copy diagnostics (`Diagnostics`, §7), a block the user copies and pastes; nothing is sent. IPs are personal data: documented, optional, anonymisable, erased by the eraser.
 - The table is readable only by `manage_options` (filterable); the per-user view shows only the user's own rows.
-- Uninstall drops the table and options unless the user keeps the log. The Settings tab's "Keep the activity log when the plugin is deleted" (off by default; help text "Off: deleting the plugin deletes the log and its settings. This can't be undone.") keeps the table, `perflog_db_version` and `perflog_settings`; the cron event and every other option go either way (`Lifecycle`, §7).
+- Uninstall drops the table and options unless the user keeps the log. The Settings tab's "Keep the activity log when the plugin is deleted" (off by default; help text "Off: deleting the plugin deletes the log and its settings. This can't be undone.") keeps the table, `perflog_db_version` and `perflog_settings`; the two cron events and every other option go either way (`Lifecycle`, §7). Deactivation clears the two cron events and deletes nothing; what each step leaves behind, and how to go back to an earlier zip, is in `docs/ROLLBACK.md`.
 - On multisite the plugin is network-activated only (`Network: true`), so the table, settings, prune and network events always cover the whole network and the main site's `perflog_prune` is always scheduled (#153).
 
 ## 11. Decisions (Mike, 12-12; factory#344)
