@@ -145,6 +145,48 @@ class WeeklySummaryTest extends RecorderTestCase {
 		$this->assertSame( Settings::summary_address(), $this->mails[0]['to'] );
 	}
 
+	/**
+	 * Each figure in the mail equals a count from the test's own query on the table.
+	 */
+	public function test_every_figure_in_the_mail_equals_the_table(): void {
+		global $wpdb;
+		Settings::update( array( 'weekly_summary' => '1' ) );
+		$this->insert_known_events();
+
+		WeeklySummary::run();
+
+		$body  = $this->mails[0]['message'];
+		$table = \Performant\ActivityLog\Store::table();
+		$since = gmdate( 'Y-m-d H:i:s', time() - WEEK_IN_SECONDS );
+		$until = gmdate( 'Y-m-d H:i:s', time() + 60 );
+
+		$types = $wpdb->get_results( $wpdb->prepare( 'SELECT type, COUNT(*) AS n FROM %i WHERE ts BETWEEN %s AND %s GROUP BY type', $table, $since, $until ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertCount( 5, $types );
+		foreach ( $types as $row ) {
+			$this->assertStringContainsString( "  {$row['type']}: " . number_format_i18n( (int) $row['n'] ) . "\n", $body, "events of type {$row['type']}" );
+		}
+
+		$failed = 0;
+		foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT data FROM %i WHERE type = 'auth' AND action = 'login_failed' AND ts BETWEEN %s AND %s", $table, $since, $until ) ) as $json ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$data    = json_decode( (string) $json, true );
+			$failed += (int) ( $data['count'] ?? 1 );
+		}
+		$this->assertSame( 7, $failed, 'the fixture itself' );
+		$this->assertStringContainsString( 'Failed logins: ' . number_format_i18n( $failed ) . "\n", $body );
+
+		$users = $wpdb->get_results( $wpdb->prepare( 'SELECT MAX(user_label) AS label, COUNT(*) AS n FROM %i WHERE user_id > 0 AND ts BETWEEN %s AND %s GROUP BY user_id ORDER BY n DESC, label ASC', $table, $since, $until ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertCount( 2, $users );
+		foreach ( $users as $row ) {
+			$this->assertStringContainsString( "  {$row['label']}: {$row['n']} " . ( 1 === (int) $row['n'] ? 'event' : 'events' ) . "\n", $body, "events of {$row['label']}" );
+		}
+
+		$changes = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE type IN ('plugin', 'theme') AND ts BETWEEN %s AND %s", $table, $since, $until ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( 2, $changes, 'the fixture itself' );
+		$this->assertSame( $changes, substr_count( $body, "\n  Plugin " ) + substr_count( $body, "\n  Theme " ) );
+		$this->assertStringContainsString( 'Plugin Akismet updated to 5.4', $body );
+		$this->assertStringContainsString( 'Theme Twenty Twenty-Five activated', $body );
+	}
+
 	public function test_a_run_after_six_days_sends_again(): void {
 		Settings::update( array( 'weekly_summary' => '1' ) );
 		update_option( WeeklySummary::LAST_OPTION, time() - 6 * DAY_IN_SECONDS - 1, false );
@@ -201,6 +243,41 @@ class WeeklySummaryTest extends RecorderTestCase {
 		$this->assertSame( 'SMTP Error: Could not send to [address].', $failures[0]['data']['reason'] );
 		$this->assertStringNotContainsStringIgnoringCase( 'owner@example.com', wp_json_encode( $failures[0] ) );
 		$this->assertSame( $next, wp_next_scheduled( WeeklySummary::HOOK ), 'the next attempt is the weekly run' );
+	}
+
+	/**
+	 * Known events inside the week: 3 content and 2 setting by two users, three failed-login rows
+	 * (a collapsed one counts its data.count), a plugin update and a theme activation.
+	 */
+	private function insert_known_events(): void {
+		$now    = time();
+		$events = array();
+		$make   = static function ( string $type, string $action, int $user, string $label, array $data = array() ) use ( $now, &$events ): void {
+			$events[] = array(
+				'ts'         => gmdate( 'Y-m-d H:i:s', $now - HOUR_IN_SECONDS * ( 2 + count( $events ) ) ),
+				'user_id'    => $user,
+				'user_label' => $label,
+				'type'       => $type,
+				'action'     => $action,
+				'summary'    => 'Known event ' . count( $events ),
+				'data'       => $data,
+			);
+		};
+		for ( $i = 0; $i < 3; $i++ ) {
+			$make( 'content', 'updated', 1, 'admin' );
+		}
+		$make( 'setting', 'updated', 1, 'admin' );
+		$make( 'setting', 'updated', 2, 'editor_jo' );
+		$make( 'auth', 'login_failed', 0, 'System', array( 'count' => 4 ) );
+		$make( 'auth', 'login_failed', 0, 'System', array( 'count' => 2 ) );
+		$make( 'auth', 'login_failed', 0, 'System' );
+		$akismet = array(
+			'name'    => 'Akismet',
+			'version' => '5.4',
+		);
+		$make( 'plugin', 'updated', 1, 'admin', $akismet );
+		$make( 'theme', 'activated', 1, 'admin', array( 'name' => 'Twenty Twenty-Five' ) );
+		\Performant\ActivityLog\Store::insert_many( $events );
 	}
 
 	/**
