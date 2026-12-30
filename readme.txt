@@ -1,4 +1,5 @@
 === Performant Activity Log ===
+Contributors: performantweb
 Tags: activity log, audit log, user activity, security, history
 Requires at least: 6.8
 Tested up to: 7.2
