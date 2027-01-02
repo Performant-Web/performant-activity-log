@@ -386,7 +386,7 @@ class NetworkListenerTest extends RecorderTestCase {
 		foreach ( $GLOBALS['wp_filter']['remove_user_from_blog']->callbacks ?? array() as $callbacks ) {
 			foreach ( $callbacks as $callback ) {
 				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof Network ) {
-					$property = new \ReflectionProperty( Network::class, 'removals' );
+					$property = perflog_accessible( new \ReflectionProperty( Network::class, 'removals' ) );
 					if ( PHP_VERSION_ID < 80100 ) {
 						// PHP 8.0 needs it; since 8.1 it does nothing, and 8.5 deprecates it.
 						$property->setAccessible( true );

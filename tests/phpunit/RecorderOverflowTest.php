@@ -32,7 +32,7 @@ class RecorderOverflowTest extends RecorderTestCase {
 	public function test_the_displacing_event_is_appended_after_the_kept_settings() {
 		$this->record_settings( Recorder::MAX_EVENTS );
 		perflog_record( $this->activated() );
-		$buffer = new \ReflectionProperty( Recorder::class, 'buffer' );
+		$buffer = perflog_accessible( new \ReflectionProperty( Recorder::class, 'buffer' ) );
 		if ( PHP_VERSION_ID < 80100 ) {
 			// PHP 8.0 needs it; since 8.1 it does nothing, and 8.5 deprecates it.
 			$buffer->setAccessible( true );

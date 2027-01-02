@@ -243,7 +243,7 @@ class PrunerMultisiteTest extends StoreTestCase {
 	 * The status line's text from the log screen on the current site, or null when there is none.
 	 */
 	private function status_line(): ?string {
-		$method = new \ReflectionMethod( LogScreen::class, 'render_status' );
+		$method = perflog_accessible( new \ReflectionMethod( LogScreen::class, 'render_status' ) );
 		if ( PHP_VERSION_ID < 80100 ) {
 			// PHP 8.0 needs it; since 8.1 it does nothing, and 8.5 deprecates it.
 			$method->setAccessible( true );

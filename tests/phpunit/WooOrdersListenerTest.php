@@ -357,7 +357,7 @@ class WooOrdersListenerTest extends RecorderTestCase {
 			array( WooOrderEdits::class, 'fresh', self::edits() ),
 		);
 		foreach ( $state as list( $class, $name, $instance ) ) {
-			$property = new \ReflectionProperty( $class, $name );
+			$property = perflog_accessible( new \ReflectionProperty( $class, $name ) );
 			if ( PHP_VERSION_ID < 80100 ) {
 				// PHP 8.0 needs it; since 8.1 it does nothing, and 8.5 deprecates it.
 				$property->setAccessible( true );

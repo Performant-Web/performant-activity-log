@@ -118,7 +118,7 @@ class RecorderIpSettingTest extends RecorderTestCase {
 		do_action( 'admin_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's hook, fired as core does.
 
 		set_current_screen( 'front' );
-		$property = new \ReflectionProperty( \WP_Privacy_Policy_Content::class, 'policy_content' );
+		$property = perflog_accessible( new \ReflectionProperty( \WP_Privacy_Policy_Content::class, 'policy_content' ) );
 		if ( PHP_VERSION_ID < 80100 ) {
 			// PHP 8.0 needs it; since 8.1 it does nothing, and 8.5 deprecates it.
 			$property->setAccessible( true );

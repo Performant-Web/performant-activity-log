@@ -260,7 +260,7 @@ class PrunerTest extends StoreTestCase {
 	 * @param bool                                                      $filtered Whether the view is filtered.
 	 */
 	private function render_status_html( array $result, bool $filtered ): string {
-		$method = new \ReflectionMethod( LogScreen::class, 'render_status' );
+		$method = perflog_accessible( new \ReflectionMethod( LogScreen::class, 'render_status' ) );
 		if ( PHP_VERSION_ID < 80100 ) {
 			// PHP 8.0 needs it; since 8.1 it does nothing, and 8.5 deprecates it.
 			$method->setAccessible( true );
