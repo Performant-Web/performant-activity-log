@@ -187,7 +187,7 @@ class SiteHealthTest extends StoreTestCase {
 	 * @param bool $booted Value.
 	 */
 	private function set_booted( bool $booted ): void {
-		$flag = new ReflectionProperty( Plugin::class, 'booted' );
+		$flag = perflog_accessible( new ReflectionProperty( Plugin::class, 'booted' ) );
 		if ( PHP_VERSION_ID < 80100 ) {
 			// PHP 8.0 needs it; since 8.1 it does nothing, and 8.5 deprecates it.
 			$flag->setAccessible( true );

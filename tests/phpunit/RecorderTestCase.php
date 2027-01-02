@@ -60,7 +60,7 @@ abstract class RecorderTestCase extends StoreTestCase {
 			'collapsed' => array(),
 		);
 		foreach ( $state as $name => $value ) {
-			$property = new \ReflectionProperty( Recorder::class, $name );
+			$property = perflog_accessible( new \ReflectionProperty( Recorder::class, $name ) );
 			if ( PHP_VERSION_ID < 80100 ) {
 				// PHP 8.0 needs it; since 8.1 it does nothing, and 8.5 deprecates it.
 				$property->setAccessible( true );
